@@ -1,0 +1,319 @@
+package dev.aegisps.guard;
+
+import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.alert.AlertService;
+import dev.aegisps.config.MessageService;
+import dev.aegisps.config.Settings;
+import dev.aegisps.log.PacketDebugLogger;
+import dev.aegisps.util.Reflect;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelPipeline;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.IllegalPluginAccessException;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Glue between Netty handlers, the connection guard, alerts, commands and the
+ * Bukkit main thread. All mutable runtime state lives here.
+ */
+public final class GuardRuntime {
+    public static final String FRAME_HANDLER = "aegisps_frame";
+    public static final String PACKET_HANDLER = "aegisps_packets";
+
+    private final AegisPacketShieldPlugin plugin;
+    private final GuardMetrics metrics;
+    private final AlertService alerts;
+    private final PacketDebugLogger debugLogger;
+    private final IpBlockStore blockStore;
+    private final ConnectionGuard guard;
+    private final Set<ConnectionSession> sessions = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean bindingWarned = new AtomicBoolean();
+    private final AtomicLong lastInspectionWarning = new AtomicLong(Long.MIN_VALUE);
+
+    private volatile MessageService messages;
+    private volatile boolean active = true;
+
+    public GuardRuntime(
+            AegisPacketShieldPlugin plugin,
+            Settings settings,
+            MessageService messages,
+            PacketDebugLogger debugLogger
+    ) {
+        this.plugin = plugin;
+        this.messages = messages;
+        this.debugLogger = debugLogger;
+        this.metrics = new GuardMetrics();
+        this.alerts = new AlertService(plugin, () -> this.messages);
+        this.blockStore = new IpBlockStore(new File(plugin.getDataFolder(), "blocked-ips.yml"), plugin.getLogger());
+        this.blockStore.load();
+        this.guard = new ConnectionGuard(settings, blockStore, metrics, alerts, System::nanoTime);
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public Settings settings() {
+        return guard.settings();
+    }
+
+    public MessageService messages() {
+        return messages;
+    }
+
+    public GuardMetrics metrics() {
+        return metrics;
+    }
+
+    public ConnectionGuard guard() {
+        return guard;
+    }
+
+    public AlertService alerts() {
+        return alerts;
+    }
+
+    public PacketDebugLogger debugLogger() {
+        return debugLogger;
+    }
+
+    public int sessionCount() {
+        return sessions.size();
+    }
+
+    /** Adds or replaces a persistent block. Used by /aps banip and tests. */
+    public boolean blockIp(String ipKey, long expiresAtMillis, String reason) {
+        return blockStore.block(ipKey, expiresAtMillis, reason, System.currentTimeMillis());
+    }
+
+    public boolean unblockIp(String ipKey) {
+        return blockStore.unblock(ipKey);
+    }
+
+    public List<IpBlockStore.BlockEntry> blockedIps() {
+        return blockStore.list(System.currentTimeMillis());
+    }
+
+    /**
+     * Called on the Netty event loop from GuardChannelInitializer. Registers
+     * the session for cleanup as soon as the channel's close future fires.
+     */
+    public ConnectionSession openSession(Channel channel) {
+        ConnectionSession session = guard.openSession(channel);
+        if (session == null) {
+            return null;
+        }
+        channel.attr(ConnectionSession.ATTRIBUTE).set(session);
+        sessions.add(session);
+        channel.closeFuture().addListener(future -> onSessionClosed(session));
+        return session;
+    }
+
+    private void onSessionClosed(ConnectionSession session) {
+        sessions.remove(session);
+        session.channel().attr(ConnectionSession.ATTRIBUTE).set(null);
+        session.release();
+    }
+
+    /**
+     * @param kick whether to deliver the configured kick screen before closing
+     */
+    public void handleViolation(ConnectionSession session, String check, String detail, boolean kick) {
+        if (!active) {
+            session.closeNow();
+            return;
+        }
+        Settings settings = guard.settings();
+        if (session.ipTracked() && settings.connectionGuard().autoBlock().enabled()
+                && settings.connectionGuard().autoBlock().blockOnPacketViolation()) {
+            guard.autoBlockIp(session.ipKey(),
+                    "packet exploit: " + check,
+                    settings.connectionGuard().autoBlock().durationSeconds());
+        }
+        alerts.alert("packet", settings.alertCooldownSeconds(), "alert-packet",
+                "player", session.playerName(),
+                "ip", session.ipKey(),
+                "check", check,
+                "detail", detail);
+        if (!kick) {
+            session.closeNow();
+            return;
+        }
+        UUID playerId = session.playerId();
+        if (playerId == null) {
+            session.closeNow();
+            return;
+        }
+        Runnable kickTask = () -> {
+            if (!active) {
+                session.closeNow();
+                return;
+            }
+            Player player = Bukkit.getPlayer(playerId);
+            if (player != null && player.isOnline()) {
+                try {
+                    player.kick(messages.component("kick", "check", check, "detail", detail));
+                } catch (RuntimeException e) {
+                    session.closeNow();
+                }
+            } else {
+                session.closeNow();
+            }
+        };
+        if (Bukkit.isPrimaryThread()) {
+            kickTask.run();
+            return;
+        }
+        try {
+            Bukkit.getScheduler().runTask(plugin, kickTask);
+        } catch (IllegalPluginAccessException | IllegalStateException e) {
+            session.closeNow();
+        }
+    }
+
+    public void reload(Settings newSettings, MessageService newMessages) {
+        this.messages = newMessages;
+        guard.reload(newSettings);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            ConnectionSession session = sessionFor(player);
+            if (session != null) {
+                session.refreshBypass(player, newSettings);
+            }
+        }
+    }
+
+    /** Called from PlayerJoinEvent on the main thread. */
+    public void bindPlayer(Player player) {
+        ConnectionSession session = sessionFor(player);
+        if (session == null) {
+            return;
+        }
+        session.bind(player, guard.settings());
+    }
+
+    /**
+     * Resolves the session attached to a CraftPlayer's Netty channel. This is
+     * only called from the main thread (join, reload, commands).
+     */
+    public ConnectionSession sessionFor(Player player) {
+        try {
+            Object handle = Reflect.call(player, "getHandle");
+            Object packetListener = Reflect.getField(handle, "connection");
+            Object connection = Reflect.getField(packetListener, "connection");
+            Object channel = Reflect.getField(connection, "channel");
+            if (channel instanceof Channel nettyChannel) {
+                return nettyChannel.attr(ConnectionSession.ATTRIBUTE).get();
+            }
+        } catch (RuntimeException e) {
+            if (bindingWarned.compareAndSet(false, true)) {
+                plugin.getLogger().warning("AegisPacketShield: failed to resolve the player's Netty channel ("
+                        + e.getMessage() + "). Packet-guard keeps running, but kicks will close the connection "
+                        + "directly. Check server version compatibility.");
+            }
+        }
+        return null;
+    }
+
+    /** Rate-limited warning for payload accessor changes after a server update. */
+    public void reportInspectionFailure(String packetName, RuntimeException error) {
+        long now = System.nanoTime();
+        long previous = lastInspectionWarning.get();
+        if (previous != Long.MIN_VALUE && now - previous < 60_000_000_000L) {
+            return;
+        }
+        if (lastInspectionWarning.compareAndSet(previous, now)) {
+            plugin.getLogger().warning("AegisPacketShield: failed to inspect payload for packet " + packetName
+                    + " (" + error.getMessage() + "). Rate limits remain active; "
+                    + "check compatibility with Paper 1.21.1.");
+        }
+    }
+
+    /**
+     * Disconnects every session whose guard key matches, used after a manual
+     * /aps banip. Must be called from the main thread.
+     */
+    public void evictIp(String ipKey, Component kickMessage) {
+        for (ConnectionSession session : sessions) {
+            if (!ipKey.equals(session.ipKey()) || !session.beginClosing()) {
+                continue;
+            }
+            UUID playerId = session.playerId();
+            if (playerId != null) {
+                Player player = Bukkit.getPlayer(playerId);
+                if (player != null && player.isOnline()) {
+                    try {
+                        player.kick(kickMessage);
+                        continue;
+                    } catch (RuntimeException ignored) {
+                        // fall through to a hard close
+                    }
+                }
+            }
+            session.closeNow();
+        }
+    }
+
+    /**
+     * Stops all protection logic and removes plugin handlers from live channels.
+     * Called once during plugin disable.
+     */
+    public void deactivate() {
+        if (!active) {
+            return;
+        }
+        active = false;
+        List<ConnectionSession> snapshot = new ArrayList<>(sessions);
+        Map<io.netty.channel.EventLoop, List<Channel>> byLoop = new IdentityHashMap<>();
+        for (ConnectionSession session : snapshot) {
+            Channel channel = session.channel();
+            byLoop.computeIfAbsent(channel.eventLoop(), ignored -> new ArrayList<>()).add(channel);
+        }
+        for (Map.Entry<io.netty.channel.EventLoop, List<Channel>> entry : byLoop.entrySet()) {
+            try {
+                Future<?> removal = entry.getKey().submit(() -> {
+                    for (Channel channel : entry.getValue()) {
+                        ChannelPipeline pipeline = channel.pipeline();
+                        if (pipeline.get(FRAME_HANDLER) != null) {
+                            pipeline.remove(FRAME_HANDLER);
+                        }
+                        if (pipeline.get(PACKET_HANDLER) != null) {
+                            pipeline.remove(PACKET_HANDLER);
+                        }
+                    }
+                });
+                removal.get(1L, TimeUnit.SECONDS);
+            } catch (Exception ignored) {
+                // Best effort during shutdown; handlers check active=false and pass through.
+            }
+        }
+        sessions.clear();
+        for (ConnectionSession session : snapshot) {
+            session.channel().attr(ConnectionSession.ATTRIBUTE).set(null);
+            session.release();
+        }
+    }
+
+    public void maintenance() {
+        guard.maintenance();
+    }
+
+    public void shutdown() {
+        alerts.close();
+        guard.flush();
+        debugLogger.close();
+    }
+}

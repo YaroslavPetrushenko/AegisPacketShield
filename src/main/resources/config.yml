@@ -1,0 +1,131 @@
+# AegisPacketShield 1.0.1 - connection and packet protection for Paper 1.21.1.
+# Every value is validated at load time. On error the plugin refuses to start
+# (or rejects /aps reload) instead of running with invalid limits.
+# See README.md for the full guide and limitations.
+
+connection-guard:
+  # Outer perimeter: limits new TCP connections before Minecraft decodes them.
+  enabled: true
+  # Enable ONLY when the server runs behind Velocity/BungeeCord. The plugin then
+  # sees the proxy IP, so IP limits and attack mode are disabled while packet-guard
+  # keeps protecting players. A blacklist still takes priority over the whitelist.
+  behind-proxy: false
+  # Whitelisted IPs bypass connection-rate limits and attack/panic mode.
+  # Exact IPv4/IPv6 literals (IPv6 is grouped by the prefix below) and "*" are supported.
+  whitelist: []
+  # IPv6 addresses are grouped by prefix so rotating inside a /64 does not help attackers.
+  ipv6-prefix-length: 64
+  # 0 disables the per-IP concurrent connection limit.
+  max-connections-per-ip: 6
+  handshake-rate-per-ip: 2.0
+  handshake-burst-per-ip: 4
+  # 0 disables the global concurrent TCP connection limit.
+  max-connections: 2000
+  # Global limit on new connections (protects against distributed bot joins).
+  global-handshake-rate: 250.0
+  global-handshake-burst: 500
+  # Upper bound on IP records kept in memory. Idle records are evicted first;
+  # if the table is still full, new IPs are rejected.
+  max-tracked-ips: 50000
+  auto-block:
+    # Temporary auto-block for IPs that repeatedly violate connection limits.
+    enabled: true
+    violations: 8
+    window-seconds: 60
+    duration-seconds: 300
+    # Also block the IP for packet/frame violations (exploits). Off by default:
+    # other players behind the same NAT may be affected.
+    block-on-packet-violation: false
+
+attack-mode:
+  # Automatic overload mode: rejects new connections (except whitelisted ones) for a while.
+  enabled: true
+  # This many global connection-limit rejections within the window enable attack mode.
+  activation-threshold: 25
+  # This many frames dropped by the global limit within the window enable attack mode.
+  frame-drop-threshold: 500
+  window-seconds: 10
+  duration-seconds: 30
+  reject-new-connections: true
+
+frame-guard:
+  # Limits on decompressed frames before packet decoding (cheap pre-NBT filtering).
+  enabled: true
+  # Maximum size of one frame. The vanilla limit is 2 MiB; do not exceed 2097152.
+  max-frame-bytes: 524288
+  frames-per-second: 100.0
+  frame-burst: 200
+  bytes-per-second: 524288.0
+  byte-burst: 2097152
+  # Server-wide frame budget. Excess frames are dropped without closing the connection;
+  # persistent senders are removed by the per-session limits.
+  global-frames-per-second: 100000.0
+  global-frame-burst: 200000
+
+packet-guard:
+  # Checks on decoded packets: rate, payload and field limits.
+  enabled: true
+  bypass-permission: "aegisps.bypass"
+  # Lowercase player names allowed to bypass packet-guard without the permission.
+  bypass-players: []
+  debug-log-max-packets: 5000
+  total:
+    rate: 150.0
+    burst: 300
+  # Format: check_name: { rate: packets/sec, burst: bucket capacity }
+  # burst is the maximum immediate spike; it must be at least 1.
+  rate-limits:
+    chat: { rate: 3.0, burst: 5 }
+    command: { rate: 3.0, burst: 5 }
+    command-suggestions: { rate: 10.0, burst: 15 }
+    custom-payload: { rate: 20.0, burst: 30 }
+    container-click: { rate: 25.0, burst: 40 }
+    container-button: { rate: 10.0, burst: 15 }
+    place-recipe: { rate: 2.0, burst: 3 }
+    recipe-book: { rate: 5.0, burst: 8 }
+    edit-book: { rate: 1.0, burst: 2 }
+    creative-slot: { rate: 20.0, burst: 30 }
+    use-item: { rate: 15.0, burst: 25 }
+    player-action: { rate: 20.0, burst: 30 }
+    player-command: { rate: 10.0, burst: 15 }
+    player-input: { rate: 30.0, burst: 45 }
+    interact: { rate: 20.0, burst: 30 }
+    movement: { rate: 45.0, burst: 70 }
+    vehicle: { rate: 30.0, burst: 45 }
+    swing: { rate: 40.0, burst: 60 }
+    keep-alive: { rate: 2.0, burst: 3 }
+    pong: { rate: 2.0, burst: 3 }
+    set-carried-item: { rate: 10.0, burst: 15 }
+    rename-item: { rate: 1.0, burst: 2 }
+    sign-update: { rate: 1.0, burst: 2 }
+    command-block: { rate: 1.0, burst: 2 }
+    structure-block: { rate: 1.0, burst: 2 }
+    beacon: { rate: 1.0, burst: 2 }
+    jigsaw: { rate: 1.0, burst: 2 }
+    client-command: { rate: 2.0, burst: 3 }
+    chat-ack: { rate: 10.0, burst: 15 }
+    chat-session: { rate: 0.5, burst: 1 }
+    resource-pack: { rate: 2.0, burst: 3 }
+    cookie: { rate: 2.0, burst: 3 }
+    client-information: { rate: 1.0, burst: 2 }
+    custom-query: { rate: 2.0, burst: 3 }
+  payload-limits:
+    chat-chars: 256
+    command-chars: 1024
+    suggestion-chars: 512
+    rename-chars: 64
+    sign-line-chars: 384
+    command-block-chars: 2048
+    book-pages: 30
+    book-page-chars: 1024
+    book-total-chars: 18000
+    book-title-chars: 32
+    container-click-slots: 64
+    custom-payload-bytes: 8192
+    custom-payload-brand-chars: 128
+    # Exact channel IDs, for example "minecraft:brand" or "mod:channel".
+    blocked-custom-channels: []
+
+alerts:
+  # Minimum interval between alerts of the same category (seconds).
+  cooldown-seconds: 5.0

@@ -1,0 +1,11 @@
+target/
+dist/
+.tools/
+run/
+logs/
+.idea/
+.vscode/
+*.iml
+*.log
+.DS_Store
+Thumbs.db

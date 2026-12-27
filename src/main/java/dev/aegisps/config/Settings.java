@@ -1,0 +1,391 @@
+package dev.aegisps.config;
+
+import dev.aegisps.util.IpUtils;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Immutable, validated view of config.yml. Loading is deliberately strict: a
+ * typo or an out-of-range value rejects the whole file, so the plugin never runs
+ * with silently missing limits.
+ */
+public record Settings(
+        ConnectionGuardConfig connectionGuard,
+        AttackMode attackMode,
+        FrameGuardConfig frameGuard,
+        PacketGuardConfig packetGuard,
+        double alertCooldownSeconds
+) {
+    /** The rate-limit keys packet-guard expects to find in config.yml. */
+    public static final List<String> RATE_LIMIT_KEYS = List.of(
+            "chat", "command", "command-suggestions", "custom-payload",
+            "container-click", "container-button", "place-recipe", "recipe-book",
+            "edit-book", "creative-slot", "use-item", "player-action", "player-command",
+            "player-input", "interact", "movement", "vehicle", "swing", "keep-alive",
+            "pong", "set-carried-item", "rename-item", "sign-update", "command-block",
+            "structure-block", "beacon", "jigsaw", "client-command", "chat-ack",
+            "chat-session", "resource-pack", "cookie", "client-information", "custom-query"
+    );
+
+    public Settings {
+        connectionGuard = java.util.Objects.requireNonNull(connectionGuard, "connectionGuard");
+        attackMode = java.util.Objects.requireNonNull(attackMode, "attackMode");
+        frameGuard = java.util.Objects.requireNonNull(frameGuard, "frameGuard");
+        packetGuard = java.util.Objects.requireNonNull(packetGuard, "packetGuard");
+    }
+
+    public static Settings load(FileConfiguration config) {
+        Reader root = new Reader(config, "");
+        int ipv6Prefix = root.integerRange("connection-guard.ipv6-prefix-length", 1, 128);
+        Set<String> whitelist = normalizeWhitelist(
+                root.stringList("connection-guard.whitelist"), ipv6Prefix, "connection-guard.whitelist");
+
+        Reader autoBlockSection = root.section("connection-guard.auto-block");
+        AutoBlockConfig autoBlock = new AutoBlockConfig(
+                autoBlockSection.bool("enabled"),
+                autoBlockSection.integerRange("violations", 1, 1_000_000),
+                autoBlockSection.integerRange("window-seconds", 1, 86_400),
+                autoBlockSection.integerRange("duration-seconds", 1, 31_536_000),
+                autoBlockSection.bool("block-on-packet-violation")
+        );
+
+        ConnectionGuardConfig connection = new ConnectionGuardConfig(
+                root.bool("connection-guard.enabled"),
+                root.bool("connection-guard.behind-proxy"),
+                whitelist,
+                ipv6Prefix,
+                root.integerRange("connection-guard.max-connections-per-ip", 0, 1_000_000),
+                root.positiveDouble("connection-guard.handshake-rate-per-ip", 1e9),
+                root.positiveDouble("connection-guard.handshake-burst-per-ip", 1e9, 1.0),
+                root.integerRange("connection-guard.max-connections", 0, 10_000_000),
+                root.positiveDouble("connection-guard.global-handshake-rate", 1e9),
+                root.positiveDouble("connection-guard.global-handshake-burst", 1e9, 1.0),
+                root.integerRange("connection-guard.max-tracked-ips", 100, 10_000_000),
+                autoBlock
+        );
+
+        AttackMode attack = new AttackMode(
+                root.bool("attack-mode.enabled"),
+                root.integerRange("attack-mode.activation-threshold", 1, 10_000_000),
+                root.integerRange("attack-mode.frame-drop-threshold", 1, 100_000_000),
+                root.integerRange("attack-mode.window-seconds", 1, 86_400),
+                root.integerRange("attack-mode.duration-seconds", 1, 86_400),
+                root.bool("attack-mode.reject-new-connections")
+        );
+
+        FrameGuardConfig frames = new FrameGuardConfig(
+                root.bool("frame-guard.enabled"),
+                root.integerRange("frame-guard.max-frame-bytes", 64, 2_097_152),
+                root.positiveDouble("frame-guard.frames-per-second", 1e9),
+                root.positiveDouble("frame-guard.frame-burst", 1e9, 1.0),
+                root.positiveDouble("frame-guard.bytes-per-second", 1e9),
+                root.positiveDouble("frame-guard.byte-burst", 1e9, 1.0),
+                root.positiveDouble("frame-guard.global-frames-per-second", 1e9),
+                root.positiveDouble("frame-guard.global-frame-burst", 1e9, 1.0)
+        );
+
+        Reader ratesSection = root.section("packet-guard.rate-limits");
+        Map<String, BucketSpec> limits = new LinkedHashMap<>();
+        for (String key : RATE_LIMIT_KEYS) {
+            if (!ratesSection.has(key)) {
+                throw new SettingsException("Missing rate-limit section: packet-guard.rate-limits." + key);
+            }
+            limits.put(key, new BucketSpec(
+                    ratesSection.positiveDouble(key + ".rate", 1e9),
+                    ratesSection.positiveDouble(key + ".burst", 1e9, 1.0)
+            ));
+        }
+
+        Reader payload = root.section("packet-guard.payload-limits");
+        PayloadLimits payloadLimits = new PayloadLimits(
+                payload.integerRange("chat-chars", 1, 1_000_000),
+                payload.integerRange("command-chars", 1, 1_000_000),
+                payload.integerRange("suggestion-chars", 1, 1_000_000),
+                payload.integerRange("rename-chars", 1, 1_000_000),
+                payload.integerRange("sign-line-chars", 1, 1_000_000),
+                payload.integerRange("command-block-chars", 1, 1_000_000),
+                payload.integerRange("book-pages", 1, 1_000),
+                payload.integerRange("book-page-chars", 1, 1_000_000),
+                payload.integerRange("book-total-chars", 1, 10_000_000),
+                payload.integerRange("book-title-chars", 1, 1_000_000),
+                payload.integerRange("container-click-slots", 1, 100_000),
+                payload.integerRange("custom-payload-bytes", 0, 2_097_152),
+                payload.integerRange("custom-payload-brand-chars", 1, 1_000_000),
+                normalizeLowerSet(payload.stringList("blocked-custom-channels"))
+        );
+
+        Set<String> bypassPlayers = normalizeLowerSet(root.stringList("packet-guard.bypass-players"));
+        String bypassPermission = root.nonEmptyString("packet-guard.bypass-permission");
+        BucketSpec total = new BucketSpec(
+                root.positiveDouble("packet-guard.total.rate", 1e9),
+                root.positiveDouble("packet-guard.total.burst", 1e9, 1.0)
+        );
+        PacketGuardConfig packets = new PacketGuardConfig(
+                root.bool("packet-guard.enabled"),
+                bypassPermission,
+                bypassPlayers,
+                root.integerRange("packet-guard.debug-log-max-packets", 1, 1_000_000),
+                total,
+                Collections.unmodifiableMap(limits),
+                payloadLimits
+        );
+
+        double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
+        return new Settings(connection, attack, frames, packets, alertCooldown);
+    }
+
+    private static Set<String> normalizeWhitelist(List<String> raw, int ipv6Prefix, String path) {
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String entry : raw) {
+            String value = entry.trim();
+            if (value.equals("*")) {
+                normalized.add("*");
+                continue;
+            }
+            String key = IpUtils.parseLiteralKey(value, ipv6Prefix);
+            if (key == null) {
+                throw new SettingsException("Invalid IP in " + path + ": '" + entry
+                        + "' (expected a bare IPv4/IPv6 literal; IPv6 is grouped by the configured prefix)");
+            }
+            normalized.add(key);
+        }
+        return Collections.unmodifiableSet(normalized);
+    }
+
+    private static Set<String> normalizeLowerSet(List<String> raw) {
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String entry : raw) {
+            String value = entry.trim().toLowerCase(Locale.ROOT);
+            if (!value.isEmpty()) {
+                normalized.add(value);
+            }
+        }
+        return Collections.unmodifiableSet(normalized);
+    }
+
+    public record BucketSpec(double rate, double burst) {
+    }
+
+    public record AutoBlockConfig(
+            boolean enabled,
+            int violations,
+            int windowSeconds,
+            int durationSeconds,
+            boolean blockOnPacketViolation
+    ) {
+    }
+
+    public record ConnectionGuardConfig(
+            boolean enabled,
+            boolean behindProxy,
+            Set<String> whitelist,
+            int ipv6PrefixLength,
+            int maxConnectionsPerIp,
+            double handshakeRatePerIp,
+            double handshakeBurstPerIp,
+            int maxConnections,
+            double globalHandshakeRate,
+            double globalHandshakeBurst,
+            int maxTrackedIps,
+            AutoBlockConfig autoBlock
+    ) {
+    }
+
+    public record AttackMode(
+            boolean enabled,
+            int activationThreshold,
+            int frameDropThreshold,
+            int windowSeconds,
+            int durationSeconds,
+            boolean rejectNewConnections
+    ) {
+    }
+
+    public record FrameGuardConfig(
+            boolean enabled,
+            int maxFrameBytes,
+            double framesPerSecond,
+            double frameBurst,
+            double bytesPerSecond,
+            double byteBurst,
+            double globalFramesPerSecond,
+            double globalFrameBurst
+    ) {
+    }
+
+    public record PacketGuardConfig(
+            boolean enabled,
+            String bypassPermission,
+            Set<String> bypassPlayers,
+            int debugLogMaxPackets,
+            BucketSpec total,
+            Map<String, BucketSpec> rateLimits,
+            PayloadLimits payloadLimits
+    ) {
+    }
+
+    public record PayloadLimits(
+            int chatChars,
+            int commandChars,
+            int suggestionChars,
+            int renameChars,
+            int signLineChars,
+            int commandBlockChars,
+            int bookPages,
+            int bookPageChars,
+            int bookTotalChars,
+            int bookTitleChars,
+            int containerClickSlots,
+            int customPayloadBytes,
+            int customPayloadBrandChars,
+            Set<String> blockedCustomChannels
+    ) {
+    }
+
+    public static final class SettingsException extends RuntimeException {
+        public SettingsException(String message) {
+            super(message);
+        }
+
+        public SettingsException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /**
+     * Path-aware reader with explicit type checks. Errors contain the full YAML
+     * path so a misconfiguration can be fixed without reading the source.
+     */
+    private static final class Reader {
+        private final ConfigurationSection section;
+        private final String prefix;
+
+        private Reader(ConfigurationSection section, String prefix) {
+            this.section = section;
+            this.prefix = prefix;
+        }
+
+        private Object raw(String key) {
+            Object value;
+            try {
+                value = section.get(key);
+            } catch (RuntimeException e) {
+                throw error(key, "failed to read the value (" + e.getMessage() + ")");
+            }
+            if (value == null) {
+                throw error(key, "key is missing");
+            }
+            return value;
+        }
+
+        boolean has(String key) {
+            return section.isConfigurationSection(key);
+        }
+
+        Reader section(String key) {
+            Object value = raw(key);
+            if (!(value instanceof ConfigurationSection child)) {
+                throw error(key, "expected a section");
+            }
+            return new Reader(child, prefix + key + ".");
+        }
+
+        boolean bool(String key) {
+            Object value = raw(key);
+            if (!(value instanceof Boolean flag)) {
+                throw error(key, "expected true or false");
+            }
+            return flag;
+        }
+
+        int integerRange(String key, int min, int max) {
+            Object value = raw(key);
+            if (!(value instanceof Number number)
+                    || (number instanceof Double d && (!Double.isFinite(d) || d != Math.rint(d)))
+                    || (number instanceof Float f && (!Float.isFinite(f) || f != Math.rint(f)))) {
+                throw error(key, "expected an integer");
+            }
+            long asLong = number.longValue();
+            if (asLong < Integer.MIN_VALUE || asLong > Integer.MAX_VALUE) {
+                throw error(key, "integer is outside the supported range");
+            }
+            int result = (int) asLong;
+            if (result < min || result > max) {
+                throw error(key, "allowed range: " + min + ".." + max + ", got " + result);
+            }
+            return result;
+        }
+
+        double positiveDouble(String key, double max) {
+            return positiveDouble(key, max, 0.0);
+        }
+
+        double positiveDouble(String key, double max, double minInclusive) {
+            double value = decimal(key);
+            if (value > max || value < minInclusive || (minInclusive > 0.0 && value == 0.0)) {
+                throw error(key, "allowed range: " + (minInclusive > 0.0 ? ">= " + minInclusive : "> 0")
+                        + " and <= " + max + ", got " + value);
+            }
+            if (minInclusive == 0.0 && value <= 0.0) {
+                throw error(key, "expected a number > 0, got " + value);
+            }
+            return value;
+        }
+
+        double decimalRange(String key, double min, double max) {
+            double value = decimal(key);
+            if (value < min || value > max) {
+                throw error(key, "allowed range: " + min + ".." + max + ", got " + value);
+            }
+            return value;
+        }
+
+        private double decimal(String key) {
+            Object value = raw(key);
+            if (!(value instanceof Number number)) {
+                throw error(key, "expected a number");
+            }
+            double result = number.doubleValue();
+            if (!Double.isFinite(result)) {
+                throw error(key, "number must be finite");
+            }
+            return result;
+        }
+
+        String nonEmptyString(String key) {
+            Object value = raw(key);
+            if (!(value instanceof String text) || text.isBlank()) {
+                throw error(key, "expected a non-empty string");
+            }
+            return text.trim();
+        }
+
+        List<String> stringList(String key) {
+            Object value = raw(key);
+            if (!(value instanceof List<?> list)) {
+                throw error(key, "expected a list of strings");
+            }
+            List<String> result = new ArrayList<>(list.size());
+            for (Object item : list) {
+                if (!(item instanceof String text)) {
+                    throw error(key, "list items must be strings");
+                }
+                result.add(text);
+            }
+            return result;
+        }
+
+        private SettingsException error(String key, String reason) {
+            return new SettingsException("Configuration error: " + prefix + key + ": " + reason);
+        }
+    }
+}

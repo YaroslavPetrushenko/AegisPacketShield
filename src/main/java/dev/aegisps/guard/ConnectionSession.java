@@ -1,0 +1,215 @@
+package dev.aegisps.guard;
+
+import dev.aegisps.config.Settings;
+import dev.aegisps.config.Settings.FrameGuardConfig;
+import io.netty.channel.Channel;
+import io.netty.util.AttributeKey;
+import org.bukkit.entity.Player;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Per-connection state shared by the frame and packet handlers. One instance is
+ * attached to the Netty channel via a channel attribute.
+ */
+public final class ConnectionSession {
+    public static final AttributeKey<ConnectionSession> ATTRIBUTE =
+            AttributeKey.valueOf("aegisps:session");
+
+    private final Channel channel;
+    private final String ipKey;
+    private final boolean ipTracked;
+    private final ConnectionGuard.IpState state;
+    private final ConnectionGuard guard;
+
+    private final AtomicBoolean closing = new AtomicBoolean();
+    private final AtomicBoolean released = new AtomicBoolean();
+
+    private volatile UUID playerId;
+    private volatile String playerName;
+    private volatile boolean bypass;
+
+    private volatile long debugUntilNanos;
+    private final AtomicInteger debugBudget = new AtomicInteger();
+
+    private volatile Budgets budgets;
+    private final Object budgetLock = new Object();
+
+    ConnectionSession(
+            Channel channel,
+            String ipKey,
+            boolean ipTracked,
+            ConnectionGuard.IpState state,
+            ConnectionGuard guard,
+            GuardMetrics metrics
+    ) {
+        this.channel = channel;
+        this.ipKey = ipKey;
+        this.ipTracked = ipTracked;
+        this.state = state;
+        this.guard = guard;
+    }
+
+    public Channel channel() {
+        return channel;
+    }
+
+    public String ipKey() {
+        return ipKey;
+    }
+
+    public boolean ipTracked() {
+        return ipTracked;
+    }
+
+    ConnectionGuard.IpState state() {
+        return state;
+    }
+
+    public UUID playerId() {
+        return playerId;
+    }
+
+    public String playerName() {
+        String name = playerName;
+        return name == null ? "unknown" : name;
+    }
+
+    public boolean bypassed() {
+        return bypass;
+    }
+
+    /** Called on the main thread from PlayerJoinEvent. */
+    public void bind(Player player, Settings settings) {
+        this.playerId = player.getUniqueId();
+        this.playerName = player.getName();
+        refreshBypass(player, settings);
+    }
+
+    public void refreshBypass(Player player, Settings settings) {
+        Settings.PacketGuardConfig packet = settings.packetGuard();
+        boolean listed = packet.bypassPlayers().contains(player.getName().toLowerCase(Locale.ROOT));
+        boolean permitted = !packet.bypassPermission().isBlank()
+                && player.hasPermission(packet.bypassPermission());
+        this.bypass = listed || permitted;
+    }
+
+    public boolean isClosing() {
+        return closing.get();
+    }
+
+    /** Marks the session as failing and stops further reads without closing yet. */
+    public boolean beginClosing() {
+        boolean first = closing.compareAndSet(false, true);
+        if (first) {
+            channel.config().setAutoRead(false);
+        }
+        return first;
+    }
+
+    public void closeNow() {
+        beginClosing();
+        channel.close();
+    }
+
+    public void enableDebug(int seconds, int maxPackets) {
+        debugUntilNanos = System.nanoTime() + seconds * 1_000_000_000L;
+        debugBudget.set(Math.max(0, maxPackets));
+    }
+
+    public void disableDebug() {
+        debugUntilNanos = 0L;
+        debugBudget.set(0);
+    }
+
+    public boolean isDebugging() {
+        return System.nanoTime() < debugUntilNanos && debugBudget.get() > 0;
+    }
+
+    public boolean takeDebugSlot() {
+        int previous = debugBudget.getAndUpdate(value -> value > 0 ? value - 1 : 0);
+        return previous > 0;
+    }
+
+    /**
+     * Checks per-frame limits. The global bucket lives in ConnectionGuard.
+     */
+    FrameVerdict tryFrame(int bytes, Settings settings, long generation) {
+        Budgets current = budgets(settings, generation);
+        FrameGuardConfig frameGuard = settings.frameGuard();
+        if (bytes > frameGuard.maxFrameBytes()) {
+            return FrameVerdict.TOO_LARGE;
+        }
+        if (!current.frames.tryAcquire()) {
+            return FrameVerdict.FRAME_RATE;
+        }
+        if (!current.bytes.tryAcquire(Math.max(1, bytes))) {
+            return FrameVerdict.BYTE_RATE;
+        }
+        if (!guard.tryAcquireGlobalFrame()) {
+            return FrameVerdict.GLOBAL_RATE;
+        }
+        return FrameVerdict.ALLOW;
+    }
+
+    Budgets budgets(Settings settings, long generation) {
+        Budgets current = budgets;
+        if (current == null || current.generation != generation) {
+            synchronized (budgetLock) {
+                current = budgets;
+                if (current == null || current.generation != generation) {
+                    current = new Budgets(generation, settings);
+                    budgets = current;
+                }
+            }
+        }
+        return current;
+    }
+
+    /** Called exactly once when the channel closes. */
+    void release() {
+        if (released.compareAndSet(false, true)) {
+            guard.releaseSession(this);
+        }
+    }
+
+    public enum FrameVerdict {
+        ALLOW,
+        TOO_LARGE,
+        FRAME_RATE,
+        BYTE_RATE,
+        GLOBAL_RATE
+    }
+
+    /**
+     * Token buckets for one configuration generation. Rebuilt lazily after
+     * /aps reload so new limits apply to existing sessions too.
+     */
+    static final class Budgets {
+        final long generation;
+        final TokenBucket frames;
+        final TokenBucket bytes;
+        final TokenBucket packets;
+        final Map<String, TokenBucket> limits;
+
+        Budgets(long generation, Settings settings) {
+            this.generation = generation;
+            FrameGuardConfig frame = settings.frameGuard();
+            this.frames = new TokenBucket(frame.framesPerSecond(), frame.frameBurst(), System::nanoTime);
+            this.bytes = new TokenBucket(frame.bytesPerSecond(), frame.byteBurst(), System::nanoTime);
+            Settings.BucketSpec total = settings.packetGuard().total();
+            this.packets = new TokenBucket(total.rate(), total.burst(), System::nanoTime);
+            Map<String, TokenBucket> built = new HashMap<>();
+            for (Map.Entry<String, Settings.BucketSpec> entry : settings.packetGuard().rateLimits().entrySet()) {
+                Settings.BucketSpec spec = entry.getValue();
+                built.put(entry.getKey(), new TokenBucket(spec.rate(), spec.burst(), System::nanoTime));
+            }
+            this.limits = Map.copyOf(built);
+        }
+    }
+}

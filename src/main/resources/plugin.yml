@@ -1,0 +1,46 @@
+name: AegisPacketShield
+version: '${project.version}'
+main: dev.aegisps.AegisPacketShieldPlugin
+api-version: '1.21'
+description: 'Application-layer anti-DDoS and packet-exploit protection for Paper 1.21.1.'
+authors: [AegisPacketShield]
+folia-supported: false
+
+commands:
+  aegisps:
+    description: 'Manage AegisPacketShield protection.'
+    usage: '/aegisps help'
+    aliases: [aps, ag]
+
+permissions:
+  aegisps.admin:
+    description: 'Full access to all AegisPacketShield commands and alerts.'
+    default: op
+    children:
+      aegisps.command.status: true
+      aegisps.command.reload: true
+      aegisps.command.banip: true
+      aegisps.command.debug: true
+      aegisps.command.panic: true
+      aegisps.alerts: true
+  aegisps.command.status:
+    description: 'View protection status and counters (/aps status).'
+    default: false
+  aegisps.command.reload:
+    description: 'Reload config.yml and messages.yml (/aps reload).'
+    default: false
+  aegisps.command.banip:
+    description: 'Manage the IP blocklist (/aps banip, unbanip, listips).'
+    default: false
+  aegisps.command.debug:
+    description: 'Enable per-player packet debug logging (/aps debug).'
+    default: false
+  aegisps.command.panic:
+    description: 'Control panic mode (/aps panic).'
+    default: false
+  aegisps.alerts:
+    description: 'Receive and toggle security alerts.'
+    default: op
+  aegisps.bypass:
+    description: 'Bypass packet-guard checks (connection and frame limits still apply).'
+    default: false
