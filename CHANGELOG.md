@@ -4,6 +4,36 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2026-12-27
+
+### Added
+
+- **PacketEvents compatibility runtime** for Paper, Purpur, Spigot and Bukkit-based servers on Minecraft 1.21.x
+  (installed PacketEvents 2.15.1+ required). Native Paper 1.21.1 remains available without any dependency.
+- `runtime-mode` config option: `auto`, `native`, or `packetevents`. `auto` selects native on Paper 1.21.1
+  and PacketEvents everywhere else; native failure on Paper falls back to PacketEvents when available.
+- Cross-platform legacy-chat message converter for the compatibility runtime, so the same English
+  `messages.yml` works on Spigot/Bukkit without Adventure.
+- Compatibility packet rules using PacketEvents wrappers: 34 packet-family limits, payload checks for chat,
+  commands, tab-complete, books, signs, command blocks, custom payloads/client brand, container clicks, and
+  blocked custom channels.
+- `softdepend: [packetevents]` and fail-closed startup message when PacketEvents is missing.
+
+### Validation
+
+- Native Paper 1.21.1 smoke test: **11/11** checks passed after the runtime split.
+- PacketEvents compatibility smoke tests: **12/12** on Paper 1.21.1 (forced), Paper 1.21.4, Paper 1.21.8,
+  Paper 1.21.11, Spigot 1.21.1 and Spigot 1.21.11.
+- PacketEvents payload validation suite: **10/10** on Paper 1.21.11 and **10/10** on Spigot 1.21.11.
+- 24 unit tests continue to pass.
+
+### Notes
+
+- Compatibility mode admits connections on the first handshake packet instead of before the Minecraft
+  pipeline, and payload-check coverage depends on PacketEvents wrapper support. Native Paper 1.21.1 retains
+  the pre-pipeline admission and pre-decode frame guard.
+- No runtime dependencies are shaded; PacketEvents is installed separately and remains GPL-3.0.
+
 ## [1.0.1] - 2026-12-27
 
 First public release, published as **AegisPacketShield** (the working title was AegisGuard).
@@ -50,5 +80,6 @@ First public release, published as **AegisPacketShield** (the working title was 
 
 - Initial private working build (never published). Superseded by 1.0.1.
 
+[2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [1.0.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.1
 [1.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.0

@@ -1,7 +1,13 @@
-# AegisPacketShield 1.0.1 - connection and packet protection for Paper 1.21.1.
+# AegisPacketShield 2.0.0 - connection and packet protection for Minecraft 1.21.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
+
+# Runtime backend:
+#   auto         - native Netty/Packet pipeline on Paper 1.21.1, PacketEvents compatibility mode elsewhere
+#   native       - force the Paper 1.21.1 native runtime (fails closed on unsupported servers)
+#   packetevents - force PacketEvents compatibility mode (requires the PacketEvents plugin)
+runtime-mode: auto
 
 connection-guard:
   # Outer perimeter: limits new TCP connections before Minecraft decodes them.

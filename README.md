@@ -4,173 +4,108 @@
 [![Modrinth](https://img.shields.io/modrinth/v/aegis-packet-shield?label=modrinth&logo=modrinth)](https://modrinth.com/plugin/aegis-packet-shield)
 [![Downloads](https://img.shields.io/modrinth/dt/aegis-packet-shield?label=downloads&logo=modrinth)](https://modrinth.com/plugin/aegis-packet-shield)
 [![License](https://img.shields.io/github/license/YaroslavPetrushenko/AegisPacketShield)](LICENSE)
-[![Paper 1.21.1](https://img.shields.io/badge/Paper-1.21.1-2b8cff)](https://papermc.io/)
-[![Java 21](https://img.shields.io/badge/Java-21-orange)](https://adoptium.net/)
 
 ![AegisPacketShield banner](assets/banner.png)
 
-**Application-layer anti-DDoS and packet-exploit protection for Paper 1.21.1.**
+**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x on Paper, Purpur, Spigot and Bukkit-based servers.**
 
-AegisPacketShield is a fail-closed, zero-dependency server shield that rejects abusive
-connections before Minecraft allocates a decoder, rate-limits decompressed frames before
-packet decoding, and inspects decoded packets before the vanilla handler sees them. It is an independent,
-modern alternative to classic packet guards such as LPX - not a fork or copy of LPX.
+AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. On **Paper 1.21.1** it uses a zero-dependency native Netty runtime. On **Paper 1.21.4–1.21.11, Purpur and Spigot 1.21.x** it uses a PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once.
 
-[**Download on Modrinth**](https://modrinth.com/plugin/aegis-packet-shield) ·
-[Report a bug](https://github.com/YaroslavPetrushenko/AegisPacketShield/issues) ·
-[Source code](https://github.com/YaroslavPetrushenko/AegisPacketShield)
+It is an independent, modern alternative to classic packet guards such as LPX AntiPacketExploit; it is not a fork or copy of LPX.
 
-## Why AegisPacketShield?
+## Two runtimes, one plugin
 
-- **Stops junk earlier.** Connection admission happens before the Minecraft pipeline exists.
-  Oversized frames and frame floods are rejected before the packet decoder.
-- **Protects the handlers you already run.** 34 per-packet-type rate limits and payload
-  checks catch chat floods, book abuse, oversized custom payloads, tab-complete spam,
-  command-block abuse and more.
-- **Survives a real botnet.** Per-IP and global token buckets, IPv6 `/64` grouping,
-  automatic IP blocks, an overload-triggered attack mode and a manual panic switch.
-- **Fails closed.** Invalid configuration or a failed Netty hook disables the plugin with a
-  clear log message instead of running silently unprotected.
-- **No runtime dependencies.** Only Paper 1.21.1 and Java 21 are required.
+| | Native runtime | PacketEvents compatibility runtime |
+|---|---|---|
+| Server | Paper 1.21.1 | Paper, Purpur, Spigot and Bukkit-based servers on 1.21.x (also runs on newer PacketEvents-supported versions) |
+| Extra plugin | None | [PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+ |
+| How selected | `runtime-mode: auto` on Paper 1.21.1, or `native` | `runtime-mode: auto` on every other server, or `packetevents` |
+| Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet, before login/authentication |
+| Packet size/rate limits | Frame guard before packet decoding, after Paper's decompressor | Per-packet size/rate guard via PacketEvents events |
+| Packet rate + payload checks | 34 packet families + field validation via Paper 1.21.1 internals | Same 34 families + field validation via version-independent PacketEvents wrappers |
+| IP blocklist, whitelist, auto-block, attack mode, panic | Yes | Yes |
+| Fail-closed startup | Yes | Yes |
 
-## At a glance
+`runtime-mode` in `config.yml`:
 
-| | |
-|---|---|
-| Server | Paper 1.21.1 (tested on build 133; Java 21) |
-| Loader | Paper; `api-version: 1.21` |
-| Runtime dependencies | None |
-| Command | `/aegisps` (aliases `/aps`, `/ag`) |
-| Permissions | `aegisps.admin` and granular `aegisps.*` nodes |
-| Storage | `config.yml`, `messages.yml`, `blocked-ips.yml`, `alerts.yml`, optional debug logs |
-| License | MIT |
-| Folia | Not supported |
-
-## How it works
-
-```text
-TCP accept
-  └─ ServerBootstrapAcceptor (Netty)
-       └─ GuardChannelInitializer
-            ├─ ConnectionGuard.openSession()
-            │    ├─ IP blocklist
-            │    ├─ whitelist
-            │    ├─ panic / attack mode
-            │    ├─ max connections, per-IP cap, per-IP handshake bucket
-            │    ├─ global handshake bucket
-            │    └─ reject → close before any vanilla pipeline is built
-            └─ Paper's ChannelInitializer
-                 ├─ splitter
-                 ├─ decompression         ← Paper's CompressionDecoder (inserted at login)
-                 ├─ FrameGuardHandler    ← frame size, frame rate, byte rate
-                 ├─ decoder              ← packet id + payload codec
-                 ├─ PacketGuardHandler   ← 34 rate limits + payload validation
-                 └─ packet_handler       ← vanilla Minecraft handlers
+```yaml
+# auto         - native runtime on Paper 1.21.1, PacketEvents runtime everywhere else
+# native       - force Paper 1.21.1 native runtime (refuses unsupported servers)
+# packetevents - force the compatibility runtime (PacketEvents plugin required)
+runtime-mode: auto
 ```
 
-The shield has three layers:
+If native mode cannot install its hook on Paper 1.21.1, `auto` falls back to the PacketEvents runtime when PacketEvents is installed; otherwise the plugin disables itself with an explanatory error.
 
-### 1. Connection guard - before Minecraft
+## Features
 
-- Per-IP concurrent connection cap and handshake token bucket.
-- Global concurrent TCP cap and global handshake budget for distributed bot joins.
-- IPv6 addresses are grouped by prefix (`/64` by default), so rotating inside one subnet
-  does not bypass limits.
-- Persistent IP blocklist with temporary and permanent entries.
-- Optional automatic temporary IP blocks after repeated connection-limit violations.
-- Overload-triggered **attack mode** that rejects new non-whitelisted connections.
-- Manual **panic mode** for an operator-controlled emergency stop.
-- Whitelisted IPs bypass connection limits and attack/panic mode; the blacklist still wins.
+- **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic mode.
+- **Frame/packet-size guard:** maximum packet size, per-connection frame/packet rate and byte rate, plus a server-wide budget. Native mode enforces this before packet decoding; compatibility mode enforces the same limits on inbound packets through PacketEvents.
+- **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
+- **Operations:** `/aps status`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; rate-limited staff alerts and a content-free debug log.
+- **Fail-closed:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with a clear log message instead of leaving the server silently unprotected.
+- **No bundled runtime dependencies:** the same jar stays small; PacketEvents is used as a separate plugin when needed.
 
-### 2. Frame guard - before the packet decoder
+## Compatibility matrix
 
-- Maximum frame size (512 KiB by default; vanilla allows up to 2 MiB).
-- Per-session frame rate and receive-byte rate.
-- Server-wide frame budget: excess frames are dropped rather than resetting every player,
-  while persistent senders are removed by per-session limits.
+| Server core | 1.21.1 | 1.21.4 | 1.21.8 | 1.21.11 | Runtime |
+|---|---|---|---|---|---|
+| Paper | ✅ tested | ✅ tested | ✅ tested | ✅ tested | Native on 1.21.1; PacketEvents on the rest |
+| Spigot | ✅ tested | not in automated matrix | not in automated matrix | ✅ tested | PacketEvents |
+| Purpur | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
+| Bukkit-based forks | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
 
-At channel initialization the guard is added right after Paper's frame splitter. Once
-compression is negotiated, Paper inserts its decompressor directly after the splitter, so
-the guard runs after decompression and before packet-id decoding. This means frame limits
-are enforced on decompressed frames before the packet decoder and NBT parsing; the
-compressed frame itself is bounded by Paper's native limits.
+Automated compatibility smoke coverage: startup, lifecycle, in-game join, payload violation kick, handshake-flood auto-block, `/aps unbanip`, `/aps status`, `/aps reload` on Paper 1.21.1 native (**11/11**), Paper 1.21.1 PacketEvents (**12/12**), Paper 1.21.4/1.21.8/1.21.11 (**12/12** each), Spigot 1.21.1/1.21.11 (**12/12** each), plus a dedicated PacketEvents payload suite on Paper 1.21.11 and Spigot 1.21.11 (**10/10** each).
 
-### 3. Packet guard - before the vanilla handler
-
-- Global packet budget plus 34 configurable packet-family limits:
-  chat, commands, tab-complete, custom payloads, container clicks/buttons, recipes,
-  books, creative slots, item use, player actions/commands/input, interactions, movement,
-  vehicles, swings, keep-alive, pong, held item, item rename, signs, command blocks,
-  structure blocks, beacons, jigsaw, client commands, chat acknowledgements/sessions,
-  resource packs, cookies, client information and custom query answers.
-- Payload checks for message/command lengths, sign lines, book pages/length/total/title,
-  changed container slots, custom payload size and client brand length.
-- Blocked custom payload channels by exact identifier.
-- Bypass via `aegisps.bypass` or `bypass-players` (packet guard only).
-- Violations produce a clear kick screen and a rate-limited staff alert.
-
-## See it in action
-
-![Protection status card](assets/status-demo.png)
-
-![Architecture diagram](assets/architecture.png)
+**Folia is not supported.** Only 1.21.x is in the automated matrix; newer server versions supported by PacketEvents may work through the compatibility runtime, but are not part of the tested matrix.
 
 ## Installation
 
-1. Download [`AegisPacketShield-1.0.1.jar`](https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/latest)
-   or build it from source.
-2. Put the jar into your server's `plugins/` directory.
-3. Restart the server (do not use `/reload`).
-4. First start creates:
-   - `plugins/AegisPacketShield/config.yml`
-   - `plugins/AegisPacketShield/messages.yml`
-   - `plugins/AegisPacketShield/blocked-ips.yml` after the first IP block
-   - `plugins/AegisPacketShield/alerts.yml` after the first `/aps alerts` toggle
-   - `plugins/AegisPacketShield/logs/packet-debug-YYYY-MM-DD.log` after `/aps debug`
-5. Verify the hook in the console:
+### Paper 1.21.1 (recommended, fastest path)
+
+1. Install Paper 1.21.1 and Java 21.
+2. Put `AegisPacketShield-2.0.0.jar` into `plugins/`.
+3. Restart. No other plugin is required.
+4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield: Netty hook installed on 1 listener(s).
-[AegisPacketShield] AegisPacketShield 1.0.1 enabled. connection-guard=true, frame-guard=true, packet-guard=true
+[AegisPacketShield] AegisPacketShield 2.0.0 initialized the native Paper 1.21.1 runtime.
+[AegisPacketShield] AegisPacketShield 2.0.0 enabled in native-paper mode.
 ```
 
-If the hook or configuration cannot be installed, the plugin disables itself and logs the
-reason. It never silently runs without protection.
+### Paper/Purpur/Spigot 1.21.x with PacketEvents
+
+1. Install Java 21 and your server core for Minecraft 1.21.x.
+2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
+3. Put `AegisPacketShield-2.0.0.jar` into `plugins/` and restart.
+4. Check the console:
+
+```text
+[AegisPacketShield] AegisPacketShield 2.0.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.0.0 enabled in packetevents-compat mode.
+```
+
+If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
 
 ## Commands
 
 Main command: `/aegisps` — aliases `/aps`, `/ag`.
 
-| Command | What it does | Permission |
+| Command | Purpose | Permission |
 |---|---|---|
 | `/aps help` | Show available subcommands | — |
-| `/aps status` | TPS, online players, active sessions, protection state, counters | `aegisps.command.status` |
+| `/aps status` | TPS, online players, sessions, protection state and counters | `aegisps.command.status` |
 | `/aps reload` | Reload `config.yml` and `messages.yml`; old settings stay on error | `aegisps.command.reload` |
 | `/aps alerts` | Toggle security alerts for yourself (persisted) | `aegisps.alerts` |
-| `/aps banip <ip> [duration\|perm] [reason]` | Block an IP and disconnect active sessions from it | `aegisps.command.banip` |
+| `/aps banip <ip> [duration\|perm] [reason]` | Block an IP and kick matching sessions | `aegisps.command.banip` |
 | `/aps unbanip <ip>` | Remove an IP from the blocklist | `aegisps.command.banip` |
 | `/aps listips [page]` | List blocked IPs (8 per page) | `aegisps.command.banip` |
-| `/aps debug <player> [seconds]` | Log one player's packet classes and sizes; `0` disables | `aegisps.command.debug` |
-| `/aps panic [on\|off] [seconds]` | Reject all new non-whitelisted connections; `off` also clears attack mode | `aegisps.command.panic` |
+| `/aps debug <player> [seconds]` | Content-free packet log for one player; `0` disables | `aegisps.command.debug` |
+| `/aps panic [on\|off] [seconds]` | Reject new non-whitelisted connections; `off` also clears attack mode | `aegisps.command.panic` |
 
-Examples:
+Durations: `30s`, `10m`, `2h`, `7d`, `2w`, combinations like `1h30m`, or `perm`/`permanent`/`forever`. Without a duration the ban is permanent. If the token after the IP is not a duration, it starts the reason.
 
-```text
-/aps banip 203.0.113.7 2h connection flood
-/aps banip 2001:db8:1:2::10 perm
-/aps banip 198.51.100.20 griefing
-/aps unbanip 203.0.113.7
-/aps debug Steve 90
-/aps panic on 60
-```
-
-Durations: `30s`, `10m`, `2h`, `7d`, `2w`, combinations such as `1h30m`, or `perm` /
-`permanent` / `forever`. If no duration is given, the block is permanent. If the second
-argument is not a duration, it is treated as the start of the reason.
-
-For IPv6, the key is the prefix configured by `connection-guard.ipv6-prefix-length`
-(`/64` by default). For example, banning `2001:db8:1:2::10` blocks the whole
-`2001:db8:1:2:0:0:0:0/64` group, which is also what `/aps listips` shows.
+IPv6 is grouped by `connection-guard.ipv6-prefix-length` (`/64` default), so `/aps banip 2001:db8:1:2::10 perm` blocks the whole `2001:db8:1:2:0:0:0:0/64` group.
 
 ## Permissions
 
@@ -182,180 +117,74 @@ For IPv6, the key is the prefix configured by `connection-guard.ipv6-prefix-leng
 | `aegisps.command.banip` | `/aps banip`, `unbanip`, `listips` | false |
 | `aegisps.command.debug` | `/aps debug` | false |
 | `aegisps.command.panic` | `/aps panic` | false |
-| `aegisps.alerts` | Receive and toggle security alerts | OP |
+| `aegisps.alerts` | Receive and toggle alerts | OP |
 | `aegisps.bypass` | Bypass packet guard (not connection/frame limits) | false |
-
-The top-level command has no permission node: each subcommand checks its own permission.
-You can grant only `aegisps.alerts` or only `aegisps.command.status` if that is all a staff
-member needs.
 
 ## Configuration
 
-[`config.yml`](src/main/resources/config.yml) is fully commented in English. Every value is
-validated at load time: a missing key, wrong type or out-of-range value rejects the file
-with the exact YAML path. After `/aps reload`, new limits also apply to existing sessions
-(their token buckets are rebuilt lazily).
+All settings live in [config.yml](src/main/resources/config.yml) with English comments. Every key is validated at load; an invalid value rejects the file with the exact YAML path. `/aps reload` applies validated settings to new and existing sessions.
 
-Key settings:
+Key settings (defaults):
 
-| Setting | Default | Purpose |
+| Setting | Default | Meaning |
 |---|---:|---|
-| `connection-guard.enabled` | `true` | Enable pre-Minecraft TCP admission |
-| `connection-guard.behind-proxy` | `false` | Server is behind Velocity/BungeeCord; disable IP limits and IP bans |
-| `connection-guard.whitelist` | `[]` | IPs / IPv6 prefixes / `*` that bypass limits and attack mode |
-| `connection-guard.ipv6-prefix-length` | `64` | IPv6 grouping for limits and bans |
+| `runtime-mode` | `auto` | `auto`, `native` or `packetevents` |
+| `connection-guard.enabled` | `true` | Enable connection admission |
+| `connection-guard.behind-proxy` | `false` | Disable IP limits/IP bans/panic when running behind Velocity/BungeeCord |
+| `connection-guard.whitelist` | `[]` | Trusted IPs/IPv6 prefix keys or `*` |
 | `connection-guard.max-connections-per-ip` | `6` | Concurrent connections per IP; `0` disables |
-| `connection-guard.handshake-rate-per-ip` / `handshake-burst-per-ip` | `2.0` / `4` | Per-IP new-connection rate and burst |
-| `connection-guard.max-connections` | `2000` | Global concurrent TCP cap; `0` disables |
-| `connection-guard.global-handshake-rate` / `global-handshake-burst` | `250.0` / `500` | Global new-connection rate and burst |
-| `connection-guard.max-tracked-ips` | `50000` | Memory bound for IP records |
-| `connection-guard.auto-block.*` | see file | Auto-block after 8 violations in 60s for 300s; optional IP block on packet violations |
-| `attack-mode.activation-threshold` | `25` | Global handshake rejections in the window that trigger attack mode |
-| `attack-mode.frame-drop-threshold` | `500` | Global frame drops in the window that trigger attack mode |
-| `attack-mode.window-seconds` / `duration-seconds` | `10` / `30` | Detection window and attack-mode duration |
-| `attack-mode.reject-new-connections` | `true` | Reject new connections during attack mode (whitelist still passes) |
-| `frame-guard.max-frame-bytes` | `524288` | Maximum frame before the decoder (hard cap 2 MiB) |
-| `frame-guard.frames-per-second` / `frame-burst` | `100.0` / `200` | Per-session frame limit |
+| `connection-guard.handshake-rate-per-ip` / `handshake-burst-per-ip` | `2.0` / `4` | Per-IP connection rate/burst |
+| `connection-guard.max-connections` | `2000` | Global concurrent connections; `0` disables |
+| `connection-guard.global-handshake-rate` / `global-handshake-burst` | `250.0` / `500` | Global connection rate/burst |
+| `connection-guard.auto-block.*` | see file | Auto-block after 8 violations in 60s for 300s |
+| `attack-mode.activation-threshold` / `frame-drop-threshold` | `25` / `500` | Overload counts that enable attack mode |
+| `attack-mode.window-seconds` / `duration-seconds` | `10` / `30` | Detection window and duration |
+| `frame-guard.max-frame-bytes` | `524288` | Maximum packet/frame size (hard cap 2 MiB) |
+| `frame-guard.frames-per-second` / `frame-burst` | `100.0` / `200` | Per-session frame/packet rate |
 | `frame-guard.bytes-per-second` / `byte-burst` | `524288.0` / `2097152` | Per-session receive rate |
-| `frame-guard.global-frames-per-second` / `global-frame-burst` | `100000.0` / `200000` | Server-wide frame budget |
-| `packet-guard.enabled` | `true` | Enable decoded-packet checks |
-| `packet-guard.bypass-permission` | `aegisps.bypass` | Permission for packet-guard bypass |
-| `packet-guard.bypass-players` | `[]` | Names that bypass packet guard without the permission |
-| `packet-guard.total.rate` / `burst` | `150.0` / `300` | Total packet budget per player |
-| `packet-guard.rate-limits.*` | see file | Per-family packet rates and bursts |
-| `packet-guard.payload-limits.*` | see file | Maximum field sizes and blocked custom channels |
-| `alerts.cooldown-seconds` | `5.0` | Minimum interval between same-category alerts; suppressed alerts are folded into a counter |
+| `frame-guard.global-frames-per-second` / `global-frame-burst` | `100000.0` / `200000` | Server-wide budget |
+| `packet-guard.total.rate` / `burst` | `150.0` / `300` | Total packets per player |
+| `packet-guard.rate-limits.*` | see file | 34 per-family limits |
+| `packet-guard.payload-limits.*` | see file | Field limits and blocked custom channels |
+| `alerts.cooldown-seconds` | `5.0` | Same-category alert cooldown |
 
-`rate` is packets per second; `burst` is the number of tokens that may be spent immediately.
-For example, `rate: 3.0, burst: 5` allows five packets at once and then sustains three
-packets per second. `burst` must be at least `1`.
+`rate` is packets per second; `burst` is the immediate token capacity (at least 1). Example: `chat: { rate: 3.0, burst: 5 }` allows five chat packets immediately, then averages three per second.
 
-### Running behind a proxy
+### Behind a proxy
 
-If Velocity or BungeeCord sits in front of Paper, the plugin sees the proxy's TCP address,
-not the player's. Set:
+If Velocity or BungeeCord fronts Paper/Spigot, the plugin sees the proxy's address. Set:
 
 ```yaml
 connection-guard:
   behind-proxy: true
 ```
 
-Then:
-
-- `connection-guard` (IP limits, global admission, IP bans, panic) is skipped so the whole
-  proxy is not blocked as one IP;
-- `frame-guard` and `packet-guard` keep working;
-- the global frame budget and attack-mode alerts may still trigger, but new proxy
-  connections are not rejected by this plugin;
-- `/aps banip` and `/aps panic on` are not an effective anti-DDoS control through a proxy -
-  use firewall, scrubbing and rate limits on the proxy itself.
-
-Even when the proxy forwards real client IPs via PROXY protocol, Paper decodes that header
-after AegisPacketShield has admitted the TCP connection, so the outer perimeter still needs
-`behind-proxy: true`.
+Then per-IP limits, global connection admission, IP bans and panic are skipped (so the proxy is not blocked as one IP); frame/packet guards keep working. Put DDoS protection and connection limits on the proxy/host. `behind-proxy` behavior is the same in both runtimes.
 
 ## Security validation
 
-Version 1.0.1 was tested as an external attacker against a live Paper 1.21.1 build 133
-server in offline mode. The temporary test server, attack scripts and test worlds are not
-part of this repository and were removed after testing.
+The native Paper 1.21.1 runtime was red-team tested as an external attacker on Paper 1.21.1 build 133:
 
-**Network layer — 28/28 checks passed**
+- **28/28 network checks**: single-IP burst auto-block, slowloris, malformed/state-confused connections, a 700-source distributed handshake flood (attack mode activated, TPS stayed 20.00, ~3 MB working-set growth), recovery after attack mode, and IP-ban persistence across restart.
+- **23/23 in-game protocol checks**: boundary tests at limit and limit+1 for rename, brand, custom payload, books, command blocks, commands, tab-complete and container clicks; rate-limit checks for chat, command suggestions, custom payload, swing, command, movement and container clicks; 12-bot legitimate-rate mixed load with no false kicks.
+- Fixed in 1.0.1 and retained in 2.0.0: nested movement packets are classified for the `movement` limit, and the client-brand length limit works with Paper's `DiscardedPayload` decoding.
 
-- Single IP: 16 rapid connection attempts, only 4 survived the handshake; the source was
-  automatically blocked after repeated violations and appeared in `/aps listips`.
-- `/aps unbanip` restored access; a manual ban survived a full server restart and remained
-  enforced after restart.
-- Slowloris: 24 half-open sessions from distinct loopback IPs held for a while; console
-  and normal status pings stayed responsive, and sessions were released on disconnect.
-- 10 malformed / state-confused protocol inputs (random bytes, legacy ping, invalid VarInt,
-  huge declared frame, invalid next state, wrong protocol state, etc.) caused no crash and
-  no plugin exceptions.
-- Distributed flood: 700 connections from 700 distinct loopback IPs; 528 were served and 185
-  rejected, attack mode activated automatically. Console status answered in 76 ms with TPS
-  20.00 and roughly 3 MB working-set growth. Attack mode expired after 30 s and new joins
-  recovered automatically.
-- 12 ordinary joins from distinct IPs succeeded after the attack; no plugin stack traces.
-
-**Game layer over the real 1.21.1 protocol — 23/23 checks passed**
-
-- Boundary values: the packet at the limit passes, limit + 1 is kicked with the expected
-  check:
-  - item rename 64 / 65 characters;
-  - client brand 128 / 129 characters;
-  - unknown custom payload 8192 / 8193 bytes;
-  - book 30 / 31 pages and 18000 / 18018 characters;
-  - command-block command 2048 / 2049 characters;
-  - chat command 1024 / 1025 characters;
-  - tab-complete text 512 / 513 characters;
-  - container changed slots 64 / 65;
-  - blocked custom payload channel.
-- Rate limits fired for `chat`, `command-suggestions`, `custom-payload`, `swing`, `command`,
-  `movement` and `container-click`.
-- 12 bots generated mixed legitimate-rate traffic (movement, swings, tab-complete, custom
-  payload, chat): 3288 packets processed, all 12 stayed online, TPS 20.00, no false kicks.
-- A normal player could still join and chat after all attack scenarios; no plugin errors.
-
-**Fixed in 1.0.1 thanks to red-team testing**
-
-1. Nested packet subclasses (for example `ServerboundMovePlayerPacket$StatusOnly`) were
-   not classified, so the `movement` rate limit did not apply. Packet names are now derived
-   from binary names and normalized to the outer packet type; regression tests cover all
-   four movement subclasses.
-2. Paper 1.21.1 decodes every serverbound `custom_payload` as `DiscardedPayload`, so the
-   `BrandPayload` branch was unreachable and `custom-payload-brand-chars` had no effect.
-   Brand length is now decoded from the payload buffer as a Minecraft string (VarInt byte
-   length + UTF-8) without moving buffer indices; unit tests cover ASCII, multibyte UTF-8
-   and malformed buffers.
+Version 2.0.0 adds the PacketEvents compatibility runtime and was tested through live servers across the matrix above: startup/lifecycle, real protocol join, payload-violation kick, handshake-burst auto-block, unblock, status and reload on Paper 1.21.1 (native and PacketEvents), Paper 1.21.4, Paper 1.21.8, Paper 1.21.11, Spigot 1.21.1 and Spigot 1.21.11. The dedicated PacketEvents payload suite passed 10/10 on both Paper 1.21.11 and Spigot 1.21.11.
 
 ### Honest limitations
 
-- This is **L7 / Minecraft-application protection**. It cannot stop volumetric L3/L4 attacks
-  (UDP floods, SYN floods, link saturation). Use hosting firewall/scrubbing or a protected
-  proxy for that.
-- TCP connections still complete before the plugin can reject them at the application
-  layer. The win is that rejected clients never get a Minecraft decoder or player object.
-- A distributed low-and-slow attack that stays below configured thresholds is
-  indistinguishable from legitimate traffic by packet counters alone. Tune
-  `global-handshake-*` and `attack-mode.*` for your server, and keep upstream DDoS
-  protection on the proxy/host.
-- Slowloris sessions within per-IP budgets occupy slots until Paper's read timeout;
-  `max-connections` and `max-connections-per-ip` bound the scale but do not eliminate the
-  timeout. Lower Paper's `timeout` if this is a concern.
-- Network decompression happens in Paper's `CompressionDecoder` immediately after the
-  frame splitter, before the frame guard. Paper's compressed/uncompressed bounds still
-  apply, and the frame guard caps the decompressed frame before packet-id decoding and NBT
-  parsing, but this is not a pre-decompression compression-bomb filter.
-- Aggressive limits can affect heavy modded clients, schematic printers, Geyser/Bedrock
-  clients and large books/commands. Tune `rate-limits` / `payload-limits` on a test server
-  and use `aegisps.bypass` or `bypass-players` for trusted builders. Bypass removes only
-  packet-guard checks; use `connection-guard.whitelist` for the outer perimeter.
-- `connection-guard.whitelist` deliberately bypasses connection limits and attack mode.
-  Only add addresses you control. IP auto-blocks and manual bans apply to everyone behind
-  the same NAT; `block-on-packet-violation` is off by default for that reason.
-- Payload checks use Paper 1.21.1 NMS packet accessors. If a future server build changes
-  them, that payload check fails open with a once-per-minute warning, while rate limits and
-  frame guard continue to work. Only Paper 1.21.1 is supported and tested.
-- Vanilla Paper already throttles book editing (once per second) and long tab-complete
-  requests from non-OP players; those checks may trigger before the plugin's own limit.
-- Special characters / MiniMessage tags in usernames were rejected by Paper itself before
-  the player entered the game. Do not rely on this alone if you use custom proxy plugins
-  that inject unvalidated display names into messages.
-- A plugin is not an anti-cheat, does not inspect NBT/item contents for illegal creative
-  items, and does not replace a full server-hardening review.
+- This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
+- **Native Paper 1.21.1** rejects connections before Minecraft creates a decoder and checks frames before packet decoding (after Paper's decompressor). **PacketEvents mode** admits connections on the first inbound handshake packet and checks decoded packets, so rejected clients have already received a minimal Netty/Minecraft pipeline. It is not equivalent to a network firewall.
+- Packet payload checks in compatibility mode depend on PacketEvents wrappers and library support for that server version. A wrapper failure fails open with a rate-limited warning while packet-rate and packet-size limits stay active. Payload-check coverage on future server versions is best-effort until PacketEvents adds mappings.
+- A distributed low-and-slow attack below configured thresholds looks like normal traffic to counters. Tune thresholds and keep upstream protection.
+- Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
+- `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
+- Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions. Folia is not supported.
+- Native mode is only validated on Paper 1.21.1 (build 133). On any other version/loader the plugin deliberately uses PacketEvents compatibility mode.
 
 ## Privacy and logs
 
-- `/aps debug` writes only time, username, IP key, packet class and content-free metrics
-  (lengths, page/slot counts, channel name) to
-  `plugins/AegisPacketShield/logs/packet-debug-YYYY-MM-DD.log`. Chat, command and book text
-  is never recorded.
-- Each `/aps debug` activation has a packet limit (`debug-log-max-packets`, 5000 by
-  default). A bounded queue of 4096 events drops entries instead of stalling Netty threads.
-- IP addresses and block reasons live in `blocked-ips.yml`; they are visible to staff with
-  `aegisps.alerts` / command permissions.
-- Debug logging is opt-in and expires automatically. Delete old files under `logs/` if you
-  do not need them.
+`/aps debug` writes only time, username, IP guard key, packet class/type and content-free metadata (sizes) to `plugins/AegisPacketShield/logs/packet-debug-YYYY-MM-DD.log`; chat, command and book text is never recorded. Each activation is capped by `debug-log-max-packets` (5000) and the writer has a bounded queue so disk stalls cannot block Netty threads. Delete old log files when no longer needed.
 
 ## Building from source
 
@@ -364,16 +193,12 @@ Requirements: JDK 21 and Maven 3.9+.
 ```powershell
 git clone https://github.com/YaroslavPetrushenko/AegisPacketShield.git
 cd AegisPacketShield
-mvn clean test package
+mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-1.0.1.jar`. Runtime dependencies are not shaded: Paper API
-and Netty are `provided` by the server.
+Output: `target/AegisPacketShield-2.0.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper 1.21.1; compatibility mode needs the PacketEvents plugin.
 
-The project has **24 unit tests**: token bucket (burst, refill, fractional rates, multiple
-permits, concurrent callers), IPv4/IPv6 grouping and literal parsing, duration parsing and
-formatting, strict `config.yml` validation, nested packet classification and brand
-decoding.
+Unit tests (**24**) cover the token bucket (bursts, refill, fractional rates, multi-permit and concurrency), IPv4/IPv6 grouping, duration parsing/formatting, strict config validation, nested packet classification and native brand-length decoding. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 
@@ -382,39 +207,26 @@ AegisPacketShield/
 ├─ pom.xml
 ├─ README.md
 ├─ CHANGELOG.md
+├─ SECURITY.md
 ├─ LICENSE
-├─ assets/                         # icon, banner and Modrinth gallery images
+├─ assets/                         # icon, banner and gallery images
 ├─ modrinth.md                     # Modrinth project body
+├─ scripts/generate_assets.py      # reproducible Pillow asset generator
 ├─ .github/workflows/build.yml     # CI + jar artifact
 └─ src/
-   ├─ main/
-   │  ├─ java/dev/aegisps/
-   │  │  ├─ AegisPacketShieldPlugin.java
-   │  │  ├─ alert/AlertService.java
-   │  │  ├─ command/AegisCommand.java
-   │  │  ├─ config/{Settings,MessageService}.java
-   │  │  ├─ guard/{ConnectionGuard,ConnectionSession,FrameGuardHandler,
-   │  │  │         PacketGuardHandler,PacketInspector,GuardRuntime,
-   │  │  │         GuardMetrics,TokenBucket,IpBlockStore}.java
-   │  │  ├─ listener/PlayerConnectionListener.java
-   │  │  ├─ log/PacketDebugLogger.java
-   │  │  ├─ network/{NetworkInjector,GuardChannelInitializer}.java
-   │  │  └─ util/{IpUtils,TimeFormat,DurationParser,Reflect}.java
+   ├─ main/java/dev/aegisps/
+   │  ├─ AegisPacketShieldPlugin.java   # common entry point
+   │  ├─ NativeBootstrap.java           # Paper 1.21.1 native runtime
+   │  ├─ compat/                         # PacketEvents compatibility runtime
+   │  ├─ alert/, command/, config/, guard/, listener/, log/, network/, util/
    │  └─ resources/{plugin.yml,config.yml,messages.yml}
    └─ test/java/dev/aegisps/...
 ```
 
 ## Contributing and security reports
 
-- Open an issue for bugs and feature requests:
-  <https://github.com/YaroslavPetrushenko/AegisPacketShield/issues>.
-- Report security vulnerabilities privately through GitHub's **Report a vulnerability**
-  button instead of a public issue.
-- Pull requests are welcome. Run `mvn clean verify` and keep user-facing text and comments
-  in English.
-- When reporting a compatibility issue, include the exact Paper build, Java version, full
-  plugin list and the relevant AegisPacketShield log lines.
+Open bugs/feature requests at <https://github.com/YaroslavPetrushenko/AegisPacketShield/issues>. Report vulnerabilities privately via GitHub Security Advisories. Pull requests are welcome; run `mvn clean verify` and keep user-facing text/comments in English. Include server core/version, Java version, full plugin list and relevant log lines in bug reports.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). PacketEvents is a separate GPL-3.0 project; it is not bundled in this repository's jar.

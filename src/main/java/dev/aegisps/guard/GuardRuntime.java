@@ -311,9 +311,22 @@ public final class GuardRuntime {
         guard.maintenance();
     }
 
+    /** Validates config.yml and messages.yml, then swaps them atomically. */
+    public void reloadFromDisk() throws Exception {
+        File configFile = new File(plugin.getDataFolder(), "config.yml");
+        File messagesFile = new File(plugin.getDataFolder(), "messages.yml");
+        org.bukkit.configuration.file.FileConfiguration config;
+        try (java.io.Reader reader = java.nio.file.Files.newBufferedReader(
+                configFile.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+            config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(reader);
+        }
+        Settings newSettings = Settings.load(config);
+        MessageService newMessages = MessageService.load(messagesFile);
+        reload(newSettings, newMessages);
+    }
+
     public void shutdown() {
         alerts.close();
         guard.flush();
-        debugLogger.close();
     }
 }

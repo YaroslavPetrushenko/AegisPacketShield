@@ -153,7 +153,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
         }
         long started = System.nanoTime();
         try {
-            plugin.reloadAegis();
+            runtime.reloadFromDisk();
             long millis = Math.max(0L, (System.nanoTime() - started) / 1_000_000L);
             send(sender, "reload-success", "ms", Long.toString(millis));
         } catch (Exception e) {

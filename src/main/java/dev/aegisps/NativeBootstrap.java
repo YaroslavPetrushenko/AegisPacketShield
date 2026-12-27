@@ -1,0 +1,122 @@
+package dev.aegisps;
+
+import dev.aegisps.command.AegisCommand;
+import dev.aegisps.config.MessageService;
+import dev.aegisps.config.Settings;
+import dev.aegisps.guard.GuardRuntime;
+import dev.aegisps.listener.PlayerConnectionListener;
+import dev.aegisps.log.PacketDebugLogger;
+import dev.aegisps.network.NetworkInjector;
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.util.Locale;
+
+/**
+ * Validated Paper 1.21.1 runtime using the native Netty pipeline hook. Keeping
+ * this bootstrap separate means no native/Adventure classes are loaded on
+ * Spigot or non-1.21.1 servers.
+ */
+public final class NativeBootstrap implements RuntimeHandle {
+    private final AegisPacketShieldPlugin plugin;
+    private final GuardRuntime runtime;
+    private final NetworkInjector injector;
+    private final BukkitTask maintenanceTask;
+
+    private NativeBootstrap(
+            AegisPacketShieldPlugin plugin,
+            GuardRuntime runtime,
+            NetworkInjector injector,
+            BukkitTask maintenanceTask
+    ) {
+        this.plugin = plugin;
+        this.runtime = runtime;
+        this.injector = injector;
+        this.maintenanceTask = maintenanceTask;
+    }
+
+    public static boolean isSupportedPlatform() {
+        return "Paper".equalsIgnoreCase(Bukkit.getName()) && "1.21.1".equals(serverVersion());
+    }
+
+    public static String serverVersion() {
+        String bukkitVersion = Bukkit.getBukkitVersion();
+        int dash = bukkitVersion.indexOf('-');
+        return dash > 0 ? bukkitVersion.substring(0, dash) : bukkitVersion;
+    }
+
+    public static RuntimeHandle start(
+            AegisPacketShieldPlugin plugin,
+            Settings settings,
+            PacketDebugLogger debugLogger
+    ) throws Exception {
+        MessageService messages = MessageService.load(new File(plugin.getDataFolder(), "messages.yml"));
+        GuardRuntime runtime = new GuardRuntime(plugin, settings, messages, debugLogger);
+        NetworkInjector injector = new NetworkInjector(plugin, runtime);
+        boolean hookAttempted = false;
+        try {
+            hookAttempted = true;
+            if (!injector.install()) {
+                throw new IllegalStateException("Native Netty hook could not be installed");
+            }
+            plugin.getServer().getPluginManager().registerEvents(new PlayerConnectionListener(runtime), plugin);
+            PluginCommand command = plugin.getCommand("aegisps");
+            if (command == null) {
+                throw new IllegalStateException("Command 'aegisps' is not declared in plugin.yml");
+            }
+            AegisCommand executor = new AegisCommand(plugin, runtime);
+            command.setExecutor(executor);
+            command.setTabCompleter(executor);
+            BukkitTask task = plugin.getServer().getScheduler()
+                    .runTaskTimerAsynchronously(plugin, runtime::maintenance, 600L, 600L);
+            plugin.getLogger().info("AegisPacketShield " + plugin.getDescription().getVersion()
+                    + " initialized the native Paper 1.21.1 runtime. "
+                    + "connection-guard=" + (settings.connectionGuard().enabled()
+                    && !settings.connectionGuard().behindProxy())
+                    + ", frame-guard=" + settings.frameGuard().enabled()
+                    + ", packet-guard=" + settings.packetGuard().enabled());
+            return new NativeBootstrap(plugin, runtime, injector, task);
+        } catch (Throwable failure) {
+            try {
+                runtime.deactivate();
+            } catch (Throwable ignored) {
+                // startup failure cleanup
+            }
+            if (hookAttempted) {
+                try {
+                    injector.uninstall();
+                } catch (Throwable ignored) {
+                    // startup failure cleanup
+                }
+            }
+            try {
+                runtime.shutdown();
+            } catch (Throwable ignored) {
+                // startup failure cleanup
+            }
+            if (failure instanceof Exception exception) {
+                throw exception;
+            }
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    @Override
+    public String modeName() {
+        return "native-paper";
+    }
+
+    @Override
+    public void deactivate() {
+        maintenanceTask.cancel();
+        runtime.deactivate();
+        injector.uninstall();
+    }
+
+    @Override
+    public void shutdown() {
+        runtime.shutdown();
+    }
+}

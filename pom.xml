@@ -6,11 +6,11 @@
 
     <groupId>dev.aegisps</groupId>
     <artifactId>aegis-packet-shield</artifactId>
-    <version>1.0.1</version>
+    <version>2.0.0</version>
     <packaging>jar</packaging>
 
     <name>AegisPacketShield</name>
-    <description>Application-layer anti-DDoS and packet-exploit protection for Paper 1.21.1</description>
+    <description>Application-layer anti-DDoS and packet-exploit protection for Paper, Purpur and Spigot on Minecraft 1.21.x</description>
 
     <properties>
         <java.version>21</java.version>
@@ -26,6 +26,10 @@
             <id>papermc</id>
             <url>https://repo.papermc.io/repository/maven-public/</url>
         </repository>
+        <repository>
+            <id>codemc-releases</id>
+            <url>https://repo.codemc.io/repository/maven-public/</url>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -40,6 +44,13 @@
             <groupId>io.netty</groupId>
             <artifactId>netty-transport</artifactId>
             <version>${netty.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- Optional at runtime: the PacketEvents plugin provides this API for the compatibility runtime. -->
+        <dependency>
+            <groupId>com.github.retrooper</groupId>
+            <artifactId>packetevents-api</artifactId>
+            <version>2.15.1</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

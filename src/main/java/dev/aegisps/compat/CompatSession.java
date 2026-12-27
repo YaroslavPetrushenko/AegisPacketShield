@@ -1,0 +1,191 @@
+package dev.aegisps.compat;
+
+import dev.aegisps.config.Settings;
+import dev.aegisps.guard.TokenBucket;
+import io.netty.channel.Channel;
+import io.netty.util.AttributeKey;
+import org.bukkit.entity.Player;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Per-connection state for the PacketEvents compatibility runtime. */
+final class CompatSession {
+    static final AttributeKey<CompatSession> ATTRIBUTE = AttributeKey.valueOf("aegisps:compat_session");
+
+    private final Channel channel;
+    private final String ipKey;
+    private final CompatRuntime.IpState state;
+    private final CompatRuntime runtime;
+    private final boolean tracked;
+
+    private final AtomicBoolean closing = new AtomicBoolean();
+    private final AtomicBoolean released = new AtomicBoolean();
+    private volatile UUID playerId;
+    private volatile String playerName;
+    private volatile boolean bypass;
+
+    private volatile long debugUntilNanos;
+    private final AtomicInteger debugBudget = new AtomicInteger();
+    private volatile Budgets budgets;
+    private final Object budgetLock = new Object();
+
+    CompatSession(Channel channel, String ipKey, CompatRuntime.IpState state, CompatRuntime runtime, boolean tracked) {
+        this.channel = channel;
+        this.ipKey = ipKey;
+        this.state = state;
+        this.runtime = runtime;
+        this.tracked = tracked;
+    }
+
+    Channel channel() {
+        return channel;
+    }
+
+    String ipKey() {
+        return ipKey;
+    }
+
+    CompatRuntime.IpState state() {
+        return state;
+    }
+
+    boolean tracked() {
+        return tracked;
+    }
+
+    UUID playerId() {
+        return playerId;
+    }
+
+    String playerName() {
+        String name = playerName;
+        return name == null ? "unknown" : name;
+    }
+
+    boolean bypassed() {
+        return bypass;
+    }
+
+    void bind(Player player, Settings settings) {
+        playerId = player.getUniqueId();
+        playerName = player.getName();
+        refreshBypass(player, settings);
+    }
+
+    void refreshBypass(Player player, Settings settings) {
+        Settings.PacketGuardConfig packet = settings.packetGuard();
+        boolean listed = packet.bypassPlayers().contains(player.getName().toLowerCase(Locale.ROOT));
+        boolean permitted = !packet.bypassPermission().isBlank()
+                && player.hasPermission(packet.bypassPermission());
+        bypass = listed || permitted;
+    }
+
+    boolean isClosing() {
+        return closing.get();
+    }
+
+    boolean beginClosing() {
+        boolean first = closing.compareAndSet(false, true);
+        if (first) {
+            try {
+                channel.config().setAutoRead(false);
+            } catch (RuntimeException ignored) {
+                // channel already closed
+            }
+        }
+        return first;
+    }
+
+    void closeNow() {
+        beginClosing();
+        channel.close();
+    }
+
+    void enableDebug(int seconds, int maxPackets) {
+        debugUntilNanos = System.nanoTime() + seconds * 1_000_000_000L;
+        debugBudget.set(Math.max(0, maxPackets));
+    }
+
+    void disableDebug() {
+        debugUntilNanos = 0L;
+        debugBudget.set(0);
+    }
+
+    boolean isDebugging() {
+        return System.nanoTime() < debugUntilNanos && debugBudget.get() > 0;
+    }
+
+    boolean takeDebugSlot() {
+        int previous = debugBudget.getAndUpdate(value -> value > 0 ? value - 1 : 0);
+        return previous > 0;
+    }
+
+    FrameVerdict tryFrame(int bytes, Settings settings, long generation) {
+        Budgets current = budgets(settings, generation);
+        if (bytes > settings.frameGuard().maxFrameBytes()) {
+            return FrameVerdict.TOO_LARGE;
+        }
+        if (!current.frames.tryAcquire()) {
+            return FrameVerdict.FRAME_RATE;
+        }
+        if (!current.bytes.tryAcquire(Math.max(1, bytes))) {
+            return FrameVerdict.BYTE_RATE;
+        }
+        return FrameVerdict.ALLOW;
+    }
+
+    Budgets budgets(Settings settings, long generation) {
+        Budgets current = budgets;
+        if (current == null || current.generation != generation) {
+            synchronized (budgetLock) {
+                current = budgets;
+                if (current == null || current.generation != generation) {
+                    current = new Budgets(generation, settings);
+                    budgets = current;
+                }
+            }
+        }
+        return current;
+    }
+
+    void release() {
+        if (released.compareAndSet(false, true)) {
+            runtime.releaseSession(this);
+        }
+    }
+
+    enum FrameVerdict {
+        ALLOW,
+        TOO_LARGE,
+        FRAME_RATE,
+        BYTE_RATE
+    }
+
+    static final class Budgets {
+        final long generation;
+        final TokenBucket frames;
+        final TokenBucket bytes;
+        final TokenBucket packets;
+        final Map<String, TokenBucket> limits;
+
+        Budgets(long generation, Settings settings) {
+            this.generation = generation;
+            Settings.FrameGuardConfig frame = settings.frameGuard();
+            frames = new TokenBucket(frame.framesPerSecond(), frame.frameBurst(), System::nanoTime);
+            bytes = new TokenBucket(frame.bytesPerSecond(), frame.byteBurst(), System::nanoTime);
+            Settings.BucketSpec total = settings.packetGuard().total();
+            packets = new TokenBucket(total.rate(), total.burst(), System::nanoTime);
+            Map<String, TokenBucket> built = new HashMap<>();
+            for (Map.Entry<String, Settings.BucketSpec> entry : settings.packetGuard().rateLimits().entrySet()) {
+                Settings.BucketSpec spec = entry.getValue();
+                built.put(entry.getKey(), new TokenBucket(spec.rate(), spec.burst(), System::nanoTime));
+            }
+            limits = Map.copyOf(built);
+        }
+    }
+}

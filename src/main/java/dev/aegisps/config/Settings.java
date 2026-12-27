@@ -19,12 +19,19 @@ import java.util.Set;
  * with silently missing limits.
  */
 public record Settings(
+        RuntimeMode runtimeMode,
         ConnectionGuardConfig connectionGuard,
         AttackMode attackMode,
         FrameGuardConfig frameGuard,
         PacketGuardConfig packetGuard,
         double alertCooldownSeconds
 ) {
+    public enum RuntimeMode {
+        AUTO,
+        NATIVE,
+        PACKETEVENTS
+    }
+
     /** The rate-limit keys packet-guard expects to find in config.yml. */
     public static final List<String> RATE_LIMIT_KEYS = List.of(
             "chat", "command", "command-suggestions", "custom-payload",
@@ -45,6 +52,13 @@ public record Settings(
 
     public static Settings load(FileConfiguration config) {
         Reader root = new Reader(config, "");
+        RuntimeMode runtimeMode = switch (root.nonEmptyString("runtime-mode").toLowerCase(Locale.ROOT)) {
+            case "auto" -> RuntimeMode.AUTO;
+            case "native" -> RuntimeMode.NATIVE;
+            case "packetevents" -> RuntimeMode.PACKETEVENTS;
+            default -> throw new SettingsException(
+                    "Configuration error: runtime-mode: expected auto, native or packetevents");
+        };
         int ipv6Prefix = root.integerRange("connection-guard.ipv6-prefix-length", 1, 128);
         Set<String> whitelist = normalizeWhitelist(
                 root.stringList("connection-guard.whitelist"), ipv6Prefix, "connection-guard.whitelist");
@@ -140,7 +154,7 @@ public record Settings(
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
-        return new Settings(connection, attack, frames, packets, alertCooldown);
+        return new Settings(runtimeMode, connection, attack, frames, packets, alertCooldown);
     }
 
     private static Set<String> normalizeWhitelist(List<String> raw, int ipv6Prefix, String path) {

@@ -4,12 +4,16 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 1.0.1 | Paper 1.21.1 (Java 21) | Supported and red-team tested |
+| 2.0.0 native | Paper 1.21.1 (Java 21) | Supported and red-team tested |
+| 2.0.0 compatibility | Paper/Purpur/Spigot/Bukkit-based 1.21.x with PacketEvents 2.15.1+ | Supported; live smoke-tested on Paper and Spigot |
+| 1.0.1 | Paper 1.21.1 (Java 21) | Superseded |
 | Anything else | Other server versions/loaders | Not supported |
 
-AegisPacketShield relies on Paper 1.21.1's Netty pipeline names and NMS packet accessors. It
-refuses to start if the pipeline hook cannot be installed. Payload inspection fails open with a
-rate-limited warning if a packet accessor changes; rate limits and frame checks keep working.
+AegisPacketShield's native runtime relies on Paper 1.21.1's Netty pipeline names and NMS packet
+accessors. It refuses to start if the native pipeline hook cannot be installed. The PacketEvents
+compatibility runtime relies on PacketEvents 2.15.1+ for protocol mapping; a wrapper failure passes
+that packet through with a rate-limited warning while rate limits and packet-size limits remain
+active. Missing PacketEvents on a compatibility server fails closed.
 
 ## Reporting a vulnerability
 

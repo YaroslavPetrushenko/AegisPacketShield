@@ -1,0 +1,421 @@
+package dev.aegisps.compat;
+
+import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.config.Settings;
+import dev.aegisps.guard.GuardMetrics;
+import dev.aegisps.guard.IpBlockStore;
+import dev.aegisps.guard.IpBlockStore.BlockEntry;
+import dev.aegisps.util.DurationParser;
+import dev.aegisps.util.IpUtils;
+import dev.aegisps.util.TimeFormat;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/** Legacy-chat command implementation for the PacketEvents compatibility runtime. */
+public final class CompatCommand implements CommandExecutor, TabCompleter {
+    private static final int LIST_PAGE_SIZE = 8;
+    private static final List<String> SUBCOMMANDS = List.of(
+            "help", "status", "reload", "alerts", "banip", "unbanip", "listips", "debug", "panic");
+
+    private final AegisPacketShieldPlugin plugin;
+    private final CompatRuntime runtime;
+
+    public CompatCommand(AegisPacketShieldPlugin plugin, CompatRuntime runtime) {
+        this.plugin = plugin;
+        this.runtime = runtime;
+    }
+
+    @Override
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
+                             @NotNull String label, @NotNull String[] args) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            help(sender);
+            return true;
+        }
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "status" -> status(sender);
+            case "reload" -> reload(sender);
+            case "alerts" -> alerts(sender);
+            case "banip" -> banIp(sender, args);
+            case "unbanip" -> unbanIp(sender, args);
+            case "listips" -> listIps(sender, args);
+            case "debug" -> debug(sender, args);
+            case "panic" -> panic(sender, args);
+            default -> send(sender, "unknown-subcommand");
+        }
+        return true;
+    }
+
+    private boolean require(CommandSender sender, String permission) {
+        if (sender.hasPermission(permission)) {
+            return true;
+        }
+        send(sender, "no-permission");
+        return false;
+    }
+
+    private void send(CommandSender sender, String key, String... placeholders) {
+        sender.sendMessage(runtime.messages().prefixed(key, placeholders));
+    }
+
+    private void sendPlain(CommandSender sender, String key, String... placeholders) {
+        sender.sendMessage(runtime.messages().component(key, placeholders));
+    }
+
+    private void help(CommandSender sender) {
+        send(sender, "help-header");
+        sendPlainIf(sender, "aegisps.command.status", "help-status");
+        sendPlainIf(sender, "aegisps.command.reload", "help-reload");
+        sendPlainIf(sender, "aegisps.alerts", "help-alerts");
+        sendPlainIf(sender, "aegisps.command.banip", "help-banip");
+        sendPlainIf(sender, "aegisps.command.banip", "help-unbanip");
+        sendPlainIf(sender, "aegisps.command.banip", "help-listips");
+        sendPlainIf(sender, "aegisps.command.debug", "help-debug");
+        sendPlainIf(sender, "aegisps.command.panic", "help-panic");
+        sendPlain(sender, "help-footer");
+    }
+
+    private void sendPlainIf(CommandSender sender, String permission, String key) {
+        if (sender.hasPermission(permission)) {
+            sendPlain(sender, key);
+        }
+    }
+
+    private void status(CommandSender sender) {
+        if (!require(sender, "aegisps.command.status")) {
+            return;
+        }
+        LegacyMessages messages = runtime.messages();
+        Settings settings = runtime.settings();
+        GuardMetrics metrics = runtime.metrics();
+        Settings.ConnectionGuardConfig connection = settings.connectionGuard();
+        boolean guardEffective = connection.enabled() && !connection.behindProxy();
+        send(sender, "status-header");
+        sendPlain(sender, "status-tps",
+                "tps", String.format(Locale.ROOT, "%.2f", currentTps()),
+                "online", Integer.toString(Bukkit.getOnlinePlayers().size()),
+                "sessions", Integer.toString(runtime.sessionCount()));
+        sendPlain(sender, "status-protect",
+                "state", messages.component(guardEffective ? "enabled-word" : "disabled-word"),
+                "attack", messages.component(runtime.isUnderAttack() ? "attack-word" : "no-attack-word"),
+                "panic", messages.component(runtime.isPanicActive() ? "panic-word" : "no-panic-word"));
+        sendPlain(sender, "status-connections",
+                "accepted", Long.toString(metrics.connectionsAccepted.sum()),
+                "rejected", Long.toString(metrics.connectionsRejected.sum()),
+                "blocked", Long.toString(metrics.rejectedBlockedIp.sum()),
+                "rate", Long.toString(metrics.rejectedRateLimit.sum()),
+                "attack", Long.toString(metrics.rejectedAttack.sum()),
+                "capacity", Long.toString(metrics.rejectedCapacity.sum()));
+        sendPlain(sender, "status-frames",
+                "frames", Long.toString(metrics.framesTotal.sum()),
+                "frame_violations", Long.toString(metrics.frameViolations.sum()),
+                "global_drops", Long.toString(metrics.globalFrameDrops.sum()));
+        sendPlain(sender, "status-packets",
+                "packets", Long.toString(metrics.packetsTotal.sum()),
+                "packet_rate", Long.toString(metrics.packetRateViolations.sum()),
+                "payload", Long.toString(metrics.payloadViolations.sum()));
+        sendPlain(sender, "status-blocks",
+                "blocked_ips", Long.toString(runtime.blocks().count(System.currentTimeMillis())),
+                "tracked_ips", Long.toString(runtime.trackedIpStates()),
+                "auto_blocks", Long.toString(metrics.autoBlocks.sum()));
+        sendPlain(sender, "status-end", "generation", Long.toString(runtime.generation()));
+    }
+
+    private static double currentTps() {
+        try {
+            Object value = Bukkit.getServer().getClass().getMethod("getTPS").invoke(Bukkit.getServer());
+            if (value instanceof double[] values && values.length > 0) {
+                return Math.min(20.0, Math.max(0.0, values[0]));
+            }
+        } catch (Throwable ignored) {
+            // Older or minimal server implementations may not expose TPS.
+        }
+        return 20.0;
+    }
+
+    private void reload(CommandSender sender) {
+        if (!require(sender, "aegisps.command.reload")) {
+            return;
+        }
+        long started = System.nanoTime();
+        try {
+            runtime.reloadFromDisk();
+            long millis = Math.max(0L, (System.nanoTime() - started) / 1_000_000L);
+            send(sender, "reload-success", "ms", Long.toString(millis));
+        } catch (Exception e) {
+            String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            send(sender, "reload-failed", "error", reason);
+        }
+    }
+
+    private void alerts(CommandSender sender) {
+        if (!require(sender, "aegisps.alerts")) {
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            send(sender, "player-only");
+            return;
+        }
+        boolean enabled = runtime.alerts().toggle(player);
+        send(sender, enabled ? "alerts-enabled" : "alerts-disabled");
+    }
+
+    private void banIp(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.banip")) {
+            return;
+        }
+        if (args.length < 2) {
+            send(sender, "help-banip");
+            return;
+        }
+        LegacyMessages messages = runtime.messages();
+        String ipKey = IpUtils.parseLiteralKey(args[1],
+                runtime.settings().connectionGuard().ipv6PrefixLength());
+        if (ipKey == null) {
+            send(sender, "banip-invalid-ip", "input", args[1]);
+            return;
+        }
+        Duration duration = Duration.ZERO;
+        String reason;
+        if (args.length >= 3 && DurationParser.looksLikeDuration(args[2])) {
+            duration = DurationParser.parse(args[2]);
+            if (duration == null) {
+                send(sender, "banip-invalid-duration", "input", args[2]);
+                return;
+            }
+            reason = args.length >= 4 ? joinFrom(args, 3) : messages.plain("reason-admin-default");
+        } else {
+            reason = args.length >= 3 ? joinFrom(args, 2) : messages.plain("reason-admin-default");
+        }
+        long now = System.currentTimeMillis();
+        long expiresAt = duration.isZero() ? 0L : now + duration.toMillis();
+        runtime.blockIp(ipKey, expiresAt, reason);
+        String durationText = duration.isZero()
+                ? messages.plain("duration-permanent")
+                : TimeFormat.humanSeconds(Math.max(1L, duration.toSeconds()));
+        runtime.evictIp(ipKey, messages.component("ip-banned-kick", "duration", durationText, "reason", reason));
+        send(sender, "banip-success", "ip", ipKey, "duration", durationText, "reason", reason);
+        if (runtime.settings().connectionGuard().behindProxy()) {
+            send(sender, "banip-proxy-warning");
+        }
+    }
+
+    private void unbanIp(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.banip")) {
+            return;
+        }
+        if (args.length < 2) {
+            send(sender, "help-unbanip");
+            return;
+        }
+        String ipKey = IpUtils.parseLiteralKey(args[1],
+                runtime.settings().connectionGuard().ipv6PrefixLength());
+        if (ipKey == null) {
+            send(sender, "banip-invalid-ip", "input", args[1]);
+            return;
+        }
+        if (runtime.unblockIp(ipKey)) {
+            send(sender, "unbanip-success", "ip", ipKey);
+        } else {
+            send(sender, "unbanip-not-found", "ip", ipKey);
+        }
+    }
+
+    private void listIps(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.banip")) {
+            return;
+        }
+        LegacyMessages messages = runtime.messages();
+        List<BlockEntry> entries = runtime.blockedIps();
+        if (entries.isEmpty()) {
+            send(sender, "listips-empty");
+            return;
+        }
+        int page = 1;
+        if (args.length >= 2) {
+            try {
+                page = Integer.parseInt(args[1]);
+            } catch (NumberFormatException e) {
+                page = -1;
+            }
+        }
+        int pages = (entries.size() + LIST_PAGE_SIZE - 1) / LIST_PAGE_SIZE;
+        if (page < 1 || page > pages) {
+            send(sender, "listips-invalid-page");
+            return;
+        }
+        send(sender, "listips-header", "page", Integer.toString(page), "pages", Integer.toString(pages));
+        long now = System.currentTimeMillis();
+        int from = (page - 1) * LIST_PAGE_SIZE;
+        int to = Math.min(entries.size(), from + LIST_PAGE_SIZE);
+        for (int i = from; i < to; i++) {
+            BlockEntry entry = entries.get(i);
+            String duration = entry.permanent()
+                    ? messages.plain("duration-permanent")
+                    : TimeFormat.humanSeconds(Math.max(1L, (entry.expiresAtMillis() - now + 999L) / 1000L));
+            sendPlain(sender, "listips-entry", "ip", entry.ip(), "duration", duration, "reason", entry.reason());
+        }
+        sendPlain(sender, "listips-footer", "page", Integer.toString(page), "pages", Integer.toString(pages));
+    }
+
+    private void debug(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.debug")) {
+            return;
+        }
+        if (args.length < 2) {
+            send(sender, "help-debug");
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            send(sender, "debug-player-not-found", "player", args[1]);
+            return;
+        }
+        int seconds = 60;
+        if (args.length >= 3) {
+            try {
+                seconds = Integer.parseInt(args[2]);
+            } catch (NumberFormatException e) {
+                send(sender, "help-debug");
+                return;
+            }
+        }
+        if (seconds < 0 || seconds > 3600) {
+            send(sender, "help-debug");
+            return;
+        }
+        CompatSession session = runtime.sessionFor(target);
+        if (session == null) {
+            send(sender, "debug-unavailable", "player", target.getName());
+            return;
+        }
+        if (seconds == 0) {
+            session.disableDebug();
+            send(sender, "debug-disabled", "player", target.getName());
+        } else {
+            session.enableDebug(seconds, runtime.settings().packetGuard().debugLogMaxPackets());
+            send(sender, "debug-enabled", "player", target.getName(), "seconds", Integer.toString(seconds));
+            plugin.getLogger().info("AegisPacketShield: packet debug log enabled for " + target.getName()
+                    + " for " + seconds + "s (limit " + runtime.settings().packetGuard().debugLogMaxPackets()
+                    + " packets; file logs/packet-debug-*.log)");
+        }
+    }
+
+    private void panic(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.panic")) {
+            return;
+        }
+        Settings.ConnectionGuardConfig connection = runtime.settings().connectionGuard();
+        boolean available = connection.enabled() && !connection.behindProxy();
+        if (args.length == 1) {
+            if (runtime.isPanicActive()) {
+                send(sender, "panic-status-on", "seconds", Long.toString(runtime.panicRemainingSeconds()));
+            } else {
+                send(sender, "panic-status-off");
+            }
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        if (action.equals("off")) {
+            runtime.stopPanic();
+            runtime.resetAttackMode();
+            send(sender, "panic-disabled");
+            return;
+        }
+        if (!action.equals("on")) {
+            send(sender, "panic-usage");
+            return;
+        }
+        if (!available) {
+            send(sender, "panic-unavailable");
+            return;
+        }
+        int seconds = runtime.settings().attackMode().durationSeconds();
+        if (args.length >= 3) {
+            try {
+                seconds = Integer.parseInt(args[2]);
+            } catch (NumberFormatException e) {
+                send(sender, "panic-usage");
+                return;
+            }
+            if (seconds < 1 || seconds > 86_400) {
+                send(sender, "panic-usage");
+                return;
+            }
+        }
+        runtime.startPanic(seconds);
+        send(sender, "panic-enabled", "seconds", Integer.toString(seconds));
+        plugin.getLogger().warning("AegisPacketShield: administrator " + sender.getName()
+                + " enabled panic mode for " + seconds + "s.");
+    }
+
+    private static String joinFrom(String[] args, int from) {
+        return String.join(" ", Arrays.copyOfRange(args, from, args.length));
+    }
+
+    @Override
+    public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
+                                                @NotNull String alias, @NotNull String[] args) {
+        if (args.length == 1) {
+            List<String> result = new ArrayList<>();
+            String prefix = args[0].toLowerCase(Locale.ROOT);
+            for (String sub : SUBCOMMANDS) {
+                String permission = permissionFor(sub);
+                if ((permission == null || sender.hasPermission(permission))
+                        && sub.startsWith(prefix)) {
+                    result.add(sub);
+                }
+            }
+            return result;
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase(Locale.ROOT);
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            if (sub.equals("debug") && sender.hasPermission("aegisps.command.debug")) {
+                return filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), prefix);
+            }
+            if (sub.equals("panic") && sender.hasPermission("aegisps.command.panic")) {
+                return filter(List.of("on", "off"), prefix);
+            }
+            if (sub.equals("unbanip") && sender.hasPermission("aegisps.command.banip")) {
+                return filter(runtime.blockedIps().stream().map(BlockEntry::ip).toList(), prefix);
+            }
+        }
+        return List.of();
+    }
+
+    private static String permissionFor(String sub) {
+        return switch (sub) {
+            case "help" -> null;
+            case "status" -> "aegisps.command.status";
+            case "reload" -> "aegisps.command.reload";
+            case "alerts" -> "aegisps.alerts";
+            case "banip", "unbanip", "listips" -> "aegisps.command.banip";
+            case "debug" -> "aegisps.command.debug";
+            case "panic" -> "aegisps.command.panic";
+            default -> "aegisps.admin";
+        };
+    }
+
+    private static List<String> filter(List<String> values, String prefix) {
+        List<String> result = new ArrayList<>();
+        for (String value : values) {
+            if (value.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+}
