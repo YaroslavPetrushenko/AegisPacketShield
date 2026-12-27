@@ -121,6 +121,6 @@ Read the [full validation and setup guide](https://github.com/YaroslavPetrushenk
 - [Source code, full docs and configuration reference](https://github.com/YaroslavPetrushenko/AegisPacketShield)
 - [Issue tracker](https://github.com/YaroslavPetrushenko/AegisPacketShield/issues)
 - [Latest release](https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/latest)
-- [MIT License](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/LICENSE)
+- [License](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/LICENSE) — source-available, all rights reserved. Code is public for viewing only; reuse requires prior written permission. Releases published before this change remain under MIT for those releases.
 
 Built for server owners who are tired of choosing between lag, crashes and guesswork.

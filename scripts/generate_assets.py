@@ -341,7 +341,7 @@ def generate_banner() -> None:
     draw.text((76 * scale, 358 * scale), "Pre-decoder frame limits  ·  34 packet rate limits  ·  persistent IP blocks",
               font=body, fill=(158, 182, 209, 255))
 
-    chips = ["Zero dependencies", "Fail-closed startup", "IPv6 /64 aware", "MIT licensed"]
+    chips = ["Zero dependencies", "Fail-closed startup", "IPv6 /64 aware", "Source-available"]
     chip_font = font(SANS_SEMI, 16.5, scale)
     chip_x = 76.0
     chip_y = 420.0

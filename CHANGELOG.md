@@ -4,6 +4,15 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- License changed from MIT to the Source-Available Proprietary License (All Rights Reserved).
+  The source remains publicly viewable; copying, modification, and redistribution now require
+  prior written permission. Releases published before this change remain under MIT for those
+  releases.
+
 ## [2.0.0] - 2026-12-27
 
 ### Added

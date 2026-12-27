@@ -3,7 +3,7 @@
 [![Build](https://github.com/YaroslavPetrushenko/AegisPacketShield/actions/workflows/build.yml/badge.svg)](https://github.com/YaroslavPetrushenko/AegisPacketShield/actions/workflows/build.yml)
 [![Modrinth](https://img.shields.io/modrinth/v/aegis-packet-shield?label=modrinth&logo=modrinth)](https://modrinth.com/plugin/aegis-packet-shield)
 [![Downloads](https://img.shields.io/modrinth/dt/aegis-packet-shield?label=downloads&logo=modrinth)](https://modrinth.com/plugin/aegis-packet-shield)
-[![License](https://img.shields.io/github/license/YaroslavPetrushenko/AegisPacketShield)](LICENSE)
+[![License: All Rights Reserved](https://img.shields.io/badge/license-All%20Rights%20Reserved-red)](LICENSE)
 
 ![AegisPacketShield banner](assets/banner.png)
 
@@ -232,4 +232,4 @@ Open bugs/feature requests at <https://github.com/YaroslavPetrushenko/AegisPacke
 
 ## License
 
-MIT — see [LICENSE](LICENSE). PacketEvents is a separate GPL-3.0 project; it is not bundled in this repository's jar.
+All rights reserved — source-available, not open source. The code is public for viewing only; copying, modifying, or redistributing the source or builds requires prior written permission. Official compiled builds may be used on Minecraft servers. See [LICENSE](LICENSE). Releases published before this license change remain under MIT for those releases. PacketEvents is a separate GPL-3.0 project; it is not bundled in this repository's jar.
