@@ -7,9 +7,9 @@
 
 ![AegisPacketShield banner](assets/banner.png)
 
-**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x on Paper, Purpur, Spigot and Bukkit-based servers.**
+**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.1.x on Paper, Purpur, Spigot and Bukkit-based servers.**
 
-AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. On **Paper 1.21.1** it uses a zero-dependency native Netty runtime. On **Paper 1.21.4–1.21.11, Purpur and Spigot 1.21.x** it uses a PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once.
+AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. On **Paper 1.21.1** it uses a zero-dependency native Netty runtime. On **Paper 1.21.4–1.21.11 and 26.1.2, plus Purpur, Spigot and Bukkit-based servers on 1.21.x/26.1.2**, it uses a PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once.
 
 It is an independent, modern alternative to classic packet guards such as LPX AntiPacketExploit; it is not a fork or copy of LPX.
 
@@ -17,7 +17,7 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 
 | | Native runtime | PacketEvents compatibility runtime |
 |---|---|---|
-| Server | Paper 1.21.1 | Paper, Purpur, Spigot and Bukkit-based servers on 1.21.x (also runs on newer PacketEvents-supported versions) |
+| Server | Paper 1.21.1 | Paper, Purpur, Spigot and Bukkit-based servers on 1.21.x and 26.x (26.1.2 tested; 26.2+ untested) |
 | Extra plugin | None | [PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+ |
 | How selected | `runtime-mode: auto` on Paper 1.21.1, or `native` | `runtime-mode: auto` on every other server, or `packetevents` |
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet, before login/authentication |
@@ -48,16 +48,16 @@ If native mode cannot install its hook on Paper 1.21.1, `auto` falls back to the
 
 ## Compatibility matrix
 
-| Server core | 1.21.1 | 1.21.4 | 1.21.8 | 1.21.11 | Runtime |
-|---|---|---|---|---|---|
-| Paper | ✅ tested | ✅ tested | ✅ tested | ✅ tested | Native on 1.21.1; PacketEvents on the rest |
-| Spigot | ✅ tested | not in automated matrix | not in automated matrix | ✅ tested | PacketEvents |
-| Purpur | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
-| Bukkit-based forks | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
+| Server core | 1.21.1 | 1.21.4 | 1.21.8 | 1.21.11 | 26.1.2 | Runtime |
+|---|---|---|---|---|---|---|
+| Paper | ✅ tested | ✅ tested | ✅ tested | ✅ tested | ✅ tested | Native on 1.21.1; PacketEvents on the rest |
+| Spigot | ✅ tested | not in automated matrix | not in automated matrix | ✅ tested | ✅ tested | PacketEvents |
+| Purpur | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
+| Bukkit-based forks | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
 
-Automated compatibility smoke coverage: startup, lifecycle, in-game join, payload violation kick, handshake-flood auto-block, `/aps unbanip`, `/aps status`, `/aps reload` on Paper 1.21.1 native (**11/11**), Paper 1.21.1 PacketEvents (**12/12**), Paper 1.21.4/1.21.8/1.21.11 (**12/12** each), Spigot 1.21.1/1.21.11 (**12/12** each), plus a dedicated PacketEvents payload suite on Paper 1.21.11 and Spigot 1.21.11 (**10/10** each).
+Automated compatibility smoke coverage: startup, lifecycle, in-game join, payload violation kick, handshake-flood auto-block, `/aps unbanip`, `/aps status`, `/aps reload` on Paper 1.21.1 native (**11/11**), Paper 1.21.1 PacketEvents (**12/12**), Paper 1.21.4/1.21.8/1.21.11 (**12/12** each), Paper 26.1.2 with Java 25 (**12/12**), Spigot 1.21.1/1.21.11 (**12/12** each) and Spigot 26.1.2 with Java 25 (**12/12**). The dedicated PacketEvents payload suite passed **10/10** on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
 
-**Folia is not supported.** Only 1.21.x is in the automated matrix; newer server versions supported by PacketEvents may work through the compatibility runtime, but are not part of the tested matrix.
+**Folia is not supported.** Automated coverage includes Minecraft 1.21.x and 26.1.2 (PacketEvents 2.15.1; Java 25 for 26.1.2). Paper 26.4 with Java 25 passed a startup/enable smoke test only; 26.2–26.4 are not covered by live join or payload suites and remain outside the automated matrix.
 
 ## Installation
 
@@ -73,9 +73,9 @@ Automated compatibility smoke coverage: startup, lifecycle, in-game join, payloa
 [AegisPacketShield] AegisPacketShield 2.0.0 enabled in native-paper mode.
 ```
 
-### Paper/Purpur/Spigot 1.21.x with PacketEvents
+### Paper/Purpur/Spigot 1.21.x and 26.1.2 with PacketEvents
 
-1. Install Java 21 and your server core for Minecraft 1.21.x.
+1. Install Java 21 (for 1.21.x) or Java 25 (for 26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
 3. Put `AegisPacketShield-2.0.0.jar` into `plugins/` and restart.
 4. Check the console:
@@ -86,6 +86,8 @@ Automated compatibility smoke coverage: startup, lifecycle, in-game join, payloa
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
+
+Paper 26.1.2 and Spigot 26.1.2 were validated with Java 25 and PacketEvents 2.15.1. PacketEvents must also support your exact server build.
 
 ## Commands
 
@@ -169,7 +171,7 @@ The native Paper 1.21.1 runtime was red-team tested as an external attacker on P
 - **23/23 in-game protocol checks**: boundary tests at limit and limit+1 for rename, brand, custom payload, books, command blocks, commands, tab-complete and container clicks; rate-limit checks for chat, command suggestions, custom payload, swing, command, movement and container clicks; 12-bot legitimate-rate mixed load with no false kicks.
 - Fixed in 1.0.1 and retained in 2.0.0: nested movement packets are classified for the `movement` limit, and the client-brand length limit works with Paper's `DiscardedPayload` decoding.
 
-Version 2.0.0 adds the PacketEvents compatibility runtime and was tested through live servers across the matrix above: startup/lifecycle, real protocol join, payload-violation kick, handshake-burst auto-block, unblock, status and reload on Paper 1.21.1 (native and PacketEvents), Paper 1.21.4, Paper 1.21.8, Paper 1.21.11, Spigot 1.21.1 and Spigot 1.21.11. The dedicated PacketEvents payload suite passed 10/10 on both Paper 1.21.11 and Spigot 1.21.11.
+Version 2.0.0 adds the PacketEvents compatibility runtime and was tested through live servers across the matrix above: startup/lifecycle, real protocol join, payload-violation kick, handshake-burst auto-block, unblock, status and reload on Paper 1.21.1 (native and PacketEvents), Paper 1.21.4, Paper 1.21.8, Paper 1.21.11, Paper 26.1.2 (Java 25), Spigot 1.21.1, Spigot 1.21.11 and Spigot 26.1.2 (Java 25). The dedicated PacketEvents payload suite passed 10/10 on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
 
 ### Honest limitations
 
@@ -181,6 +183,7 @@ Version 2.0.0 adds the PacketEvents compatibility runtime and was tested through
 - `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
 - Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions. Folia is not supported.
 - Native mode is only validated on Paper 1.21.1 (build 133). On any other version/loader the plugin deliberately uses PacketEvents compatibility mode.
+- Paper 26.4 (Java 25) was smoke-tested for startup and runtime initialization only. Live join and payload suites were not run on 26.2–26.4 because the protocol test client did not support those versions; treat them as untested until confirmed on your build.
 
 ## Privacy and logs
 

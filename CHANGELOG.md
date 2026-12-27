@@ -8,7 +8,7 @@ All notable changes to AegisPacketShield are documented here. The format follows
 
 ### Added
 
-- **PacketEvents compatibility runtime** for Paper, Purpur, Spigot and Bukkit-based servers on Minecraft 1.21.x
+- **PacketEvents compatibility runtime** for Paper, Purpur, Spigot and Bukkit-based servers on Minecraft 1.21.x and 26.1.2
   (installed PacketEvents 2.15.1+ required). Native Paper 1.21.1 remains available without any dependency.
 - `runtime-mode` config option: `auto`, `native`, or `packetevents`. `auto` selects native on Paper 1.21.1
   and PacketEvents everywhere else; native failure on Paper falls back to PacketEvents when available.
@@ -26,12 +26,17 @@ All notable changes to AegisPacketShield are documented here. The format follows
   Paper 1.21.11, Spigot 1.21.1 and Spigot 1.21.11.
 - PacketEvents payload validation suite: **10/10** on Paper 1.21.11 and **10/10** on Spigot 1.21.11.
 - 24 unit tests continue to pass.
+- Post-release validation: Paper 26.1.2 and Spigot 26.1.2 each passed **12/12** smoke checks and
+  **10/10** payload checks with Java 25 and PacketEvents 2.15.1. Paper 26.4 (Java 25) passed a
+  startup/enable smoke test only; live join and payload tests were not possible with the test client.
 
 ### Notes
 
 - Compatibility mode admits connections on the first handshake packet instead of before the Minecraft
   pipeline, and payload-check coverage depends on PacketEvents wrapper support. Native Paper 1.21.1 retains
   the pre-pipeline admission and pre-decode frame guard.
+- Minecraft 26.1.2 requires Java 25 and PacketEvents 2.15.1. Versions 26.2–26.4 remain outside the live
+  test matrix; run a staging test before production use.
 - No runtime dependencies are shaded; PacketEvents is installed separately and remains GPL-3.0.
 
 ## [1.0.1] - 2026-12-27
