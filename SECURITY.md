@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.23.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds paginated `/aps violations [page]` history |
-| 2.23.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; `/aps violations` live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.24.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds per-session rate Violation Level with drop/decay/kick-threshold enforcement |
+| 2.24.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; Violation Level live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.23.0 | Same supported cores as 2.24.0 | Superseded; rate violations kick on first excess packet/frame |
 | 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
 | 2.21.0 | Same supported cores as 2.22.0 | Superseded; manual/API mutations wait for maintenance/shutdown flush |
 | 2.20.0 | Same supported cores as 2.21.0 | Superseded; no `/aps why` diagnostics |
@@ -281,6 +282,24 @@ the newest 8 entries in order, page 2 with the oldest 2 entries, invalid-page
 handling, help output and clean shutdowns without plugin errors. No packet,
 frame, connection, adaptive-rate-policy, strike-policy, proxy or benchmark
 semantics changed from 2.22.0.
+
+Version 2.24.0 adds a per-session Violation Level (VL) for rate limits. Excess
+rate-limited packets/frames are dropped and add 1 VL; 1 VL decays every
+`decay-seconds` without another violation; the session is kicked only when VL
+reaches `kick-at` (default 5 VL, 30 s decay). Payload, oversized-frame and
+malformed pre-zlib violations remain immediate kicks. `violation-level.enabled:
+false` restores immediate rate kicks, and configs without the section use the
+new defaults. **85 unit tests** pass, including RateViolationLevel
+accumulation/cap/decay/reset and config defaults/fallback/range validation.
+**18/18 live checks** passed on the final build: 9/9 on Paper 26.4.1 native and
+9/9 on Purpur 26.4 auto PacketEvents 2.15.1. With excess valid `name_item`
+packets, the session stayed alive below the threshold, stayed below after a
+1.4 s decay interval plus three more excess packets, then was kicked on the
+fifth accumulated VL with `packet-rate:rename-item`; a payload violation still
+kicked immediately with `rename-item-length`. `/aps status` reported 6 rate
+violations, 1 payload violation, zero auto-blocks, and shutdowns were clean.
+This intentionally changes rate-kick timing from 2.23.0; payload/oversize/
+pre-zlib checks remain immediate.
 
 ## Reporting a vulnerability
 

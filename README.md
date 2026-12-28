@@ -47,6 +47,7 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 - **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake budgets and every session's frame, byte, total-packet and packet-family budgets in 5% steps down to `min-rate-scale`, then recovers linearly after `recovery-seconds` of calm. Repeat auto-blocks for the same IP guard key escalate by `escalation-multiplier` up to `max-block-seconds`; strike history is persisted in `block-strikes.yml` across restarts, bounded by `max-strike-entries`, and manual unban forgets it.
 - **Proxy forwarding:** behind Velocity (modern or legacy forwarding) or BungeeCord, the plugin resolves the server-forwarded client address for logged-in players and uses it as the IP guard key for the blocklist, per-IP session limit, packet auto-blocks, eviction, alerts and debug logs. Optional `proxy.trusted-proxies` IP/CIDR allowlist restricts which TCP peers may supply forwarded addresses. Pre-login admission, handshake limits, attack mode and panic remain on the proxy/host.
 - **Frame/packet-size guard:** both runtimes enforce compressed and declared decompressed size caps before zlib, then enforce decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget. Native mode does the second stage before packet decoding; compatibility mode (Spigot/Purpur/Bukkit and fallback) does it through PacketEvents events.
+- **Rate Violation Level (VL):** excess rate-limited packets/frames are dropped instead of disconnecting on the first burst. Each excess packet/frame adds 1 VL, 1 VL decays every `decay-seconds`, and the session is kicked at `kick-at` (default 5 VL / 30 s). Payload, oversized-frame and malformed pre-zlib violations still kick immediately; `violation-level.enabled: false` restores immediate rate kicks.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks, structure/jigsaw, recipe/cookie fields and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps violations`, `/aps why`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, paginated violation history, per-IP diagnostics, rate-limited staff alerts and a content-free debug log.
 - **Developer API:** a public `AegisPacketShieldApi` service with live counters, recent violations, blocklist access and composition summaries, active strike-history summaries and block/unblock control; available from both runtimes with async/Folia-safe methods.
@@ -106,25 +107,25 @@ Server jar hashes, test-client details, the full check list and scope limits are
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.23.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.24.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.23.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.23.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.24.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.24.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.23.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.24.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.23.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.23.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.24.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.24.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -227,11 +228,14 @@ Key settings (defaults):
 | `frame-guard.bytes-per-second` / `byte-burst` | `524288.0` / `2097152` | Per-session receive rate |
 | `frame-guard.global-frames-per-second` / `global-frame-burst` | `100000.0` / `200000` | Server-wide budget |
 | `packet-guard.total.rate` / `burst` | `150.0` / `300` | Total packets per player |
+| `packet-guard.violation-level.enabled` / `kick-at` / `decay-seconds` | `true` / `5` / `30` | Drop excess rate packets, add 1 VL, decay 1 VL per decay interval, kick at kick-at |
 | `packet-guard.rate-limits.*` | see file | 34 per-family limits |
 | `packet-guard.payload-limits.*` | see file | Field limits (chat/commands/books/signs/containers/payloads/structure/jigsaw/recipes/cookies) and blocked custom channels |
 | `alerts.cooldown-seconds` | `5.0` | Same-category alert cooldown |
 
 `rate` is packets per second; `burst` is the immediate token capacity (at least 1). Example: `chat: { rate: 3.0, burst: 5 }` allows five chat packets immediately, then averages three per second.
+
+Rate-limit violations use a per-session Violation Level. The violating packet or frame is dropped, the corresponding `packetRateViolations`/`frameViolations` counter is incremented, and VL rises by 1; a session is disconnected only when VL reaches `kick-at`. VL decays by 1 every `decay-seconds` without another violation, so short legitimate bursts are less likely to cause a false kick. Payload/oversize/payload-header violations bypass VL and remain immediate kicks. Set `packet-guard.violation-level.enabled: false` for the previous immediate-kick behavior; older configs without the section use defaults.
 
 ### Adaptive anti-bot
 
@@ -331,6 +335,8 @@ Version 2.22.0 makes manual and API mutations durable immediately. `/aps banip`,
 
 Version 2.23.0 adds `/aps violations [page]`, giving console and HTTP-less operators paginated access to the same bounded 256-entry content-free violation history exposed by the API and GUI. It lists 8 entries per page, newest first, with age, player, IP guard key, check name and content-free detail; invalid pages and an empty history have distinct replies. On the final 2.23.0 build: **82 unit tests** and **48/48 live checks** — 24/24 on Paper 26.4.1 native and 24/24 on Purpur 26.4 auto-PacketEvents. Ten real `rename-item-length` violations produced an empty initial history, page 1 with the newest 8 entries in order, page 2 with the oldest 2 entries, correct invalid-page output and help text; shutdowns were clean with no plugin errors. No packet, frame, connection, adaptive-rate-policy, strike-policy, proxy or benchmark semantics changed from 2.22.0.
 
+Version 2.24.0 adds a per-session Violation Level (VL) for rate limits, matching LPX's publicly described goal of accurate spam-packet counting without false flags. Excess rate-limited packets/frames are dropped and add 1 VL; VL decays by 1 every `decay-seconds`; the session is kicked only when VL reaches `kick-at` (default 5/30 s). Payload, oversized-frame and pre-zlib violations still kick immediately, and `enabled: false` restores immediate rate kicks. On the final 2.24.0 build: **85 unit tests** and **18/18 live checks** — 9/9 on Paper 26.4.1 native and 9/9 on Purpur 26.4 auto-PacketEvents. A client sending excess valid `name_item` packets stayed connected below the threshold, still stayed below after a 1.4 s decay interval with 3 more excess packets, and was kicked on the fifth accumulated VL with `packet-rate:rename-item`; a payload violation still kicked immediately with `rename-item-length`. `/aps status` showed 6 rate violations and 1 payload violation, zero auto-blocks, and clean shutdowns. This intentionally changes rate-kick timing from 2.23.0; earlier payload-check evidence remains applicable.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -397,9 +403,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.23.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.24.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**82**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks, structure/jigsaw, recipe/cookie fields), native brand-length decoding (both ByteBuf and byte[] payload data), structure/jigsaw/recipe/cookie payload validation in both runtimes, numeric 26.x recipe-id handling, legacy payload-limit config fallback, pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction/clear counts, snapshot ordering/expiry, StrikeInfo/StrikeStatus validation, automatic block cap eviction/persistence and stats, legacy automatic-flag inference, the automatic-block config default/range, BlocklistStatus validation and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
+Unit tests (**85**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), RateViolationLevel accumulation/decay/reset, IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy`, `anti-bot` and `violation-level` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks, structure/jigsaw, recipe/cookie fields), native brand-length decoding (both ByteBuf and byte[] payload data), structure/jigsaw/recipe/cookie payload validation in both runtimes, numeric 26.x recipe-id handling, legacy payload-limit config fallback, pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction/clear counts, snapshot ordering/expiry, StrikeInfo/StrikeStatus validation, automatic block cap eviction/persistence and stats, legacy automatic-flag inference, the automatic-block config default/range, BlocklistStatus validation and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 

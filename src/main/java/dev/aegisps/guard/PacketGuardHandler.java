@@ -59,8 +59,13 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
         budgets.applyAdaptiveScale(settings, adaptiveScale);
         if (!budgets.packets.tryAcquire()) {
             metrics.packetRateViolations.increment();
-            fail(msg, "packet-rate-total", "total packet limit exceeded ("
-                    + trim(settings.packetGuard().total().rate() * adaptiveScale) + "/s)");
+            String detail = "total packet limit exceeded ("
+                    + trim(settings.packetGuard().total().rate() * adaptiveScale) + "/s)";
+            if (shouldKickOnRateViolation(settings)) {
+                fail(msg, "packet-rate-total", detail);
+            } else {
+                ReferenceCountUtil.release(msg);
+            }
             return;
         }
 
@@ -70,9 +75,14 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
             if (bucket != null && !bucket.tryAcquire()) {
                 metrics.packetRateViolations.increment();
                 Settings.BucketSpec spec = settings.packetGuard().rateLimits().get(limitKey);
-                fail(msg, "packet-rate:" + limitKey, limitKey + " limit exceeded ("
+                String detail = limitKey + " limit exceeded ("
                         + trim(spec.rate() * adaptiveScale) + "/s, burst "
-                        + trim(Math.max(1.0, spec.burst() * adaptiveScale)) + ")");
+                        + trim(Math.max(1.0, spec.burst() * adaptiveScale)) + ")";
+                if (shouldKickOnRateViolation(settings)) {
+                    fail(msg, "packet-rate:" + limitKey, detail);
+                } else {
+                    ReferenceCountUtil.release(msg);
+                }
                 return;
             }
         }
@@ -98,6 +108,14 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
         if (session.beginClosing()) {
             runtime.handleViolation(session, check, detail, true);
         }
+    }
+
+    private boolean shouldKickOnRateViolation(Settings settings) {
+        Settings.RateViolationConfig config = settings.packetGuard().rateViolation();
+        if (!config.enabled()) {
+            return true;
+        }
+        return session.recordRateViolation(config, System.nanoTime()) >= config.kickAt();
     }
 
     private static String trim(double value) {

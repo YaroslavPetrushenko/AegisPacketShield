@@ -57,6 +57,9 @@ class SettingsTest {
         assertEquals(128, settings.packetGuard().payloadLimits().recipeIdChars());
         assertEquals(128, settings.packetGuard().payloadLimits().cookieKeyChars());
         assertEquals(5120, settings.packetGuard().payloadLimits().cookiePayloadBytes());
+        assertTrue(settings.packetGuard().rateViolation().enabled());
+        assertEquals(5, settings.packetGuard().rateViolation().kickAt());
+        assertEquals(30, settings.packetGuard().rateViolation().decaySeconds());
         assertEquals(5.0, settings.alertCooldownSeconds());
         assertTrue(settings.antiBot().enabled());
         assertTrue(settings.antiBot().adaptiveRateLimit());
@@ -115,6 +118,17 @@ class SettingsTest {
     }
 
     @Test
+    void legacyPacketGuardWithoutViolationLevelUsesDefaults() throws Exception {
+        String legacy = bundledConfig()
+                .replaceAll("(?ms)^  violation-level:\\s*\\n.*?(?=^  # Format:)", "");
+        assertFalse(legacy.contains("violation-level"), "fixture must omit the new section");
+        Settings settings = Settings.load(yaml(legacy));
+        assertTrue(settings.packetGuard().rateViolation().enabled());
+        assertEquals(5, settings.packetGuard().rateViolation().kickAt());
+        assertEquals(30, settings.packetGuard().rateViolation().decaySeconds());
+    }
+
+    @Test
     void rejectsOutOfRangeSizeAndRate() throws Exception {
         String config = bundledConfig();
         Settings.SettingsException frame = assertThrows(Settings.SettingsException.class,
@@ -139,6 +153,10 @@ class SettingsTest {
                 () -> Settings.load(yaml(config.replace(
                         "    cookie-payload-bytes: 5120", "    cookie-payload-bytes: -1"))));
         assertTrue(cookie.getMessage().contains("packet-guard.payload-limits.cookie-payload-bytes"));
+
+        Settings.SettingsException violationLevel = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    kick-at: 5", "    kick-at: 0"))));
+        assertTrue(violationLevel.getMessage().contains("packet-guard.violation-level.kick-at"));
     }
 
     @Test

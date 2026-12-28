@@ -77,14 +77,20 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
             case FRAME_RATE -> {
                 ReferenceCountUtil.release(msg);
                 metrics.frameViolations.increment();
-                fail("frame-rate", "frame rate exceeded ("
-                        + trim(settings.frameGuard().framesPerSecond() * adaptiveScale) + "/s)");
+                String detail = "frame rate exceeded ("
+                        + trim(settings.frameGuard().framesPerSecond() * adaptiveScale) + "/s)";
+                if (shouldKickOnRateViolation(settings)) {
+                    fail("frame-rate", detail);
+                }
             }
             case BYTE_RATE -> {
                 ReferenceCountUtil.release(msg);
                 metrics.frameViolations.increment();
-                fail("frame-bytes", "receive speed exceeded ("
-                        + trim(settings.frameGuard().bytesPerSecond() * adaptiveScale) + " B/s)");
+                String detail = "receive speed exceeded ("
+                        + trim(settings.frameGuard().bytesPerSecond() * adaptiveScale) + " B/s)";
+                if (shouldKickOnRateViolation(settings)) {
+                    fail("frame-bytes", detail);
+                }
             }
             case GLOBAL_RATE -> {
                 // Drop only this frame; per-session budgets still punish a flooder.
@@ -98,6 +104,14 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
         if (session.beginClosing()) {
             runtime.handleViolation(session, check, detail, false);
         }
+    }
+
+    private boolean shouldKickOnRateViolation(Settings settings) {
+        Settings.RateViolationConfig config = settings.packetGuard().rateViolation();
+        if (!config.enabled()) {
+            return true;
+        }
+        return session.recordRateViolation(config, System.nanoTime()) >= config.kickAt();
     }
 
     private static String trim(double value) {

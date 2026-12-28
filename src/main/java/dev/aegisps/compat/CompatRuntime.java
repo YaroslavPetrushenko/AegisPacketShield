@@ -585,17 +585,24 @@ public final class CompatRuntime {
                     }
                     case FRAME_RATE -> {
                         metrics.frameViolations.increment();
-                        failPacket(session, event, "frame-rate",
-                                "frame rate exceeded ("
-                                        + trim(current.frameGuard().framesPerSecond() * adaptiveScale) + "/s)",
-                                false);
+                        String detail = "frame rate exceeded ("
+                                + trim(current.frameGuard().framesPerSecond() * adaptiveScale) + "/s)";
+                        if (!shouldKickOnRateViolation(session, current)) {
+                            event.setCancelled(true);
+                            return;
+                        }
+                        failPacket(session, event, "frame-rate", detail, false);
                         return;
                     }
                     case BYTE_RATE -> {
                         metrics.frameViolations.increment();
-                        failPacket(session, event, "frame-bytes",
-                                "receive speed exceeded ("
-                                        + trim(current.frameGuard().bytesPerSecond() * adaptiveScale) + " B/s)", false);
+                        String detail = "receive speed exceeded ("
+                                + trim(current.frameGuard().bytesPerSecond() * adaptiveScale) + " B/s)";
+                        if (!shouldKickOnRateViolation(session, current)) {
+                            event.setCancelled(true);
+                            return;
+                        }
+                        failPacket(session, event, "frame-bytes", detail, false);
                         return;
                     }
                     case ALLOW -> {
@@ -624,9 +631,13 @@ public final class CompatRuntime {
             budgets.applyAdaptiveScale(current, adaptiveScale);
             if (!budgets.packets.tryAcquire()) {
                 metrics.packetRateViolations.increment();
-                failPacket(session, event, "packet-rate-total",
-                        "total packet limit exceeded ("
-                                + trim(current.packetGuard().total().rate() * adaptiveScale) + "/s)", true);
+                String detail = "total packet limit exceeded ("
+                        + trim(current.packetGuard().total().rate() * adaptiveScale) + "/s)";
+                if (!shouldKickOnRateViolation(session, current)) {
+                    event.setCancelled(true);
+                    return;
+                }
+                failPacket(session, event, "packet-rate-total", detail, true);
                 return;
             }
             String limitKey = CompatPacketRules.rateLimitKey(event.getPacketName());
@@ -635,9 +646,14 @@ public final class CompatRuntime {
                 if (bucket != null && !bucket.tryAcquire()) {
                     metrics.packetRateViolations.increment();
                     Settings.BucketSpec spec = current.packetGuard().rateLimits().get(limitKey);
-                    failPacket(session, event, "packet-rate:" + limitKey,
-                            limitKey + " limit exceeded (" + trim(spec.rate() * adaptiveScale) + "/s, burst "
-                                    + trim(Math.max(1.0, spec.burst() * adaptiveScale)) + ")", true);
+                    String detail = limitKey + " limit exceeded ("
+                            + trim(spec.rate() * adaptiveScale) + "/s, burst "
+                            + trim(Math.max(1.0, spec.burst() * adaptiveScale)) + ")";
+                    if (!shouldKickOnRateViolation(session, current)) {
+                        event.setCancelled(true);
+                        return;
+                    }
+                    failPacket(session, event, "packet-rate:" + limitKey, detail, true);
                     return;
                 }
             }
@@ -663,6 +679,14 @@ public final class CompatRuntime {
         if (session.beginClosing()) {
             handleViolation(session, check, detail, kick);
         }
+    }
+
+    private boolean shouldKickOnRateViolation(CompatSession session, Settings current) {
+        Settings.RateViolationConfig config = current.packetGuard().rateViolation();
+        if (!config.enabled()) {
+            return true;
+        }
+        return session.recordRateViolation(config, System.nanoTime()) >= config.kickAt();
     }
 
     private void handleViolation(CompatSession session, String check, String detail, boolean kick) {

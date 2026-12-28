@@ -4,6 +4,57 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.24.0] - 2026-12-28
+
+### Added
+
+- **Per-session Violation Level (VL) for rate limits (LPX-style false-flag mitigation):**
+  - New `packet-guard.violation-level` section:
+    `enabled: true`, `kick-at: 5`, `decay-seconds: 30`.
+  - Excess total-packet, per-family packet, frame-rate and byte-rate events now
+    drop only the offending packet/frame and add 1 VL instead of disconnecting
+    immediately.
+  - One VL decays every `decay-seconds` without another violation; the session
+    is kicked when VL reaches `kick-at`.
+  - Payload, oversized-frame and malformed pre-zlib violations remain immediate
+    kicks and bypass VL.
+  - `enabled: false` restores the previous immediate-kick behavior; older
+    configs without the section receive the new defaults.
+  - Implemented in native frame/packet handlers and the PacketEvents runtime
+    using a shared `RateViolationLevel`; existing rate violation counters still
+    increment for every dropped excess packet/frame.
+
+### Notes
+
+- **Intentional rate-enforcement change from 2.23.0:** excess rate packets are
+  now dropped per session instead of kicking on the first excess. Payload and
+  size checks are unchanged.
+- Existing final-build evidence remains applicable to unchanged paths:
+  48/48 pre-zlib, 30/30 restart persistence, 18/18 `/aps strikes`, 8/8 strike
+  API, 26/26 automatic-cap, 34/34 blocklist-status, 36/36 structure/jigsaw,
+  58/58 strike-clear, 26/26 recipe/cookie, 40/40 `/aps why`, 48/48
+  `/aps violations` and 26/26 immediate-persistence checks, plus the Paper
+  26.4.1 benchmark (24/24 runs). Earlier payload/rate runs remain valid for
+  payload checks and rate-bucket detection; rate-kick timing is superseded by
+  the VL validation below.
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar); this
+  release is based on its publicly described spam-counting/VL goal, not on
+  inspecting or running LPX.
+
+### Validation
+
+- **85 unit tests** pass on the final 2.24.0 build, including RateViolationLevel
+  accumulation/cap/decay/reset, config defaults/fallback/range validation and
+  all previous suites.
+- **18/18 live checks** on the final build: **9/9** on Paper 26.4.1 native and
+  **9/9** on Purpur 26.4 auto-PacketEvents 2.15.1. A client sending excess
+  valid `name_item` packets stayed connected below the threshold, still stayed
+  below after a 1.4 s decay interval plus three more excess packets, and was
+  kicked on the fifth accumulated VL with `packet-rate:rename-item`; a payload
+  violation still kicked immediately with `rename-item-length`. `/aps status`
+  reported 6 rate violations, 1 payload violation and zero auto-blocks;
+  shutdowns were clean with no plugin errors.
+
 ## [2.23.0] - 2026-12-28
 
 ### Added
@@ -1146,6 +1197,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.24.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.24.0
 [2.23.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.23.0
 [2.22.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.22.0
 [2.21.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.21.0

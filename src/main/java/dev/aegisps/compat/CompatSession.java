@@ -1,6 +1,7 @@
 package dev.aegisps.compat;
 
 import dev.aegisps.config.Settings;
+import dev.aegisps.guard.RateViolationLevel;
 import dev.aegisps.guard.TokenBucket;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
@@ -35,6 +36,7 @@ final class CompatSession {
     private final AtomicInteger debugBudget = new AtomicInteger();
     private volatile Budgets budgets;
     private final Object budgetLock = new Object();
+    private final RateViolationLevel rateViolationLevel = new RateViolationLevel();
 
     CompatSession(Channel channel, String ipKey, CompatRuntime.IpState state, CompatRuntime runtime, boolean tracked) {
         this.channel = channel;
@@ -141,6 +143,11 @@ final class CompatSession {
     boolean takeDebugSlot() {
         int previous = debugBudget.getAndUpdate(value -> value > 0 ? value - 1 : 0);
         return previous > 0;
+    }
+
+    int recordRateViolation(Settings.RateViolationConfig config, long nowNanos) {
+        return rateViolationLevel.add(1, config.kickAt(),
+                config.decaySeconds() * 1_000_000_000L, nowNanos);
     }
 
     FrameVerdict tryFrame(int bytes, Settings settings, long generation, double rateScale) {

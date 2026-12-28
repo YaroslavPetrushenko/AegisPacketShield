@@ -219,6 +219,17 @@ public record Settings(
                 root.positiveDouble("packet-guard.total.rate", 1e9),
                 root.positiveDouble("packet-guard.total.burst", 1e9, 1.0)
         );
+        RateViolationConfig rateViolation;
+        if (root.contains("packet-guard.violation-level")) {
+            Reader violation = root.section("packet-guard.violation-level");
+            rateViolation = new RateViolationConfig(
+                    violation.bool("enabled"),
+                    violation.integerRange("kick-at", 1, 100),
+                    violation.integerRange("decay-seconds", 1, 3600)
+            );
+        } else {
+            rateViolation = new RateViolationConfig(true, 5, 30);
+        }
         PacketGuardConfig packets = new PacketGuardConfig(
                 root.bool("packet-guard.enabled"),
                 bypassPermission,
@@ -226,7 +237,8 @@ public record Settings(
                 root.integerRange("packet-guard.debug-log-max-packets", 1, 1_000_000),
                 total,
                 Collections.unmodifiableMap(limits),
-                payloadLimits
+                payloadLimits,
+                rateViolation
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
@@ -366,7 +378,15 @@ public record Settings(
             int debugLogMaxPackets,
             BucketSpec total,
             Map<String, BucketSpec> rateLimits,
-            PayloadLimits payloadLimits
+            PayloadLimits payloadLimits,
+            RateViolationConfig rateViolation
+    ) {
+    }
+
+    public record RateViolationConfig(
+            boolean enabled,
+            int kickAt,
+            int decaySeconds
     ) {
     }
 

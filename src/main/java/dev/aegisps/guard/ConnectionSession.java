@@ -41,6 +41,7 @@ public final class ConnectionSession {
 
     private volatile Budgets budgets;
     private final Object budgetLock = new Object();
+    private final RateViolationLevel rateViolationLevel = new RateViolationLevel();
 
     ConnectionSession(
             Channel channel,
@@ -158,6 +159,11 @@ public final class ConnectionSession {
     public boolean takeDebugSlot() {
         int previous = debugBudget.getAndUpdate(value -> value > 0 ? value - 1 : 0);
         return previous > 0;
+    }
+
+    int recordRateViolation(Settings.RateViolationConfig config, long nowNanos) {
+        return rateViolationLevel.add(1, config.kickAt(),
+                config.decaySeconds() * 1_000_000_000L, nowNanos);
     }
 
     /**
