@@ -106,6 +106,11 @@ public final class ConnectionGuard {
         return adaptive.scale();
     }
 
+    public boolean isWhitelisted(String ipKey) {
+        ConnectionGuardConfig config = settings.connectionGuard();
+        return config.whitelist().contains("*") || config.whitelist().contains(ipKey);
+    }
+
     /**
      * Reserves admission for a new TCP channel.
      *

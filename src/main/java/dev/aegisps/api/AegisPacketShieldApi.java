@@ -52,6 +52,13 @@ public interface AegisPacketShieldApi {
     AntiBotStatus antiBotStatus();
 
     /**
+     * Proxy forwarding state and counters. When forwarding is active, logged-in
+     * players behind the proxy use their server-forwarded client IP for blocklist,
+     * per-IP session limits, packet auto-blocks and eviction.
+     */
+    ProxyStatus proxyStatus();
+
+    /**
      * Opens the read-only recent-violations / blocked-IPs GUI for a player.
      * Safe to call from any thread; scheduling is handled internally.
      */

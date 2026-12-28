@@ -2,6 +2,7 @@ package dev.aegisps.compat;
 
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.config.Settings;
 import dev.aegisps.guard.GuardMetrics;
 import dev.aegisps.guard.IpBlockStore;
@@ -139,6 +140,15 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
                 "scale", Integer.toString(antiBot.rateScalePercent()),
                 "tightenings", Long.toString(antiBot.adaptiveTightenings()),
                 "escalated", Long.toString(antiBot.escalatedBlocks()));
+        ProxyStatus proxy = runtime.proxyStatus();
+        sendPlain(sender, "status-proxy",
+                "behind", messages.component(proxy.behindProxy() ? "enabled-word" : "disabled-word"),
+                "forwarded", messages.component(proxy.active() ? "enabled-word" : "disabled-word"),
+                "trusted", proxy.trustedProxyRules() == 0
+                        ? messages.component("proxy-trusted-any")
+                        : Integer.toString(proxy.trustedProxyRules()),
+                "resolved", Long.toString(proxy.resolvedAddresses()),
+                "denials", Long.toString(proxy.joinDenials()));
         sendPlain(sender, "status-end", "generation", Long.toString(runtime.generation()));
     }
 

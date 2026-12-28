@@ -12,6 +12,7 @@ import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.antibot.AdaptiveRateController;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
 import dev.aegisps.guard.GuardMetrics;
@@ -19,6 +20,7 @@ import dev.aegisps.guard.IpBlockStore;
 import dev.aegisps.guard.TokenBucket;
 import dev.aegisps.guard.ViolationLog;
 import dev.aegisps.log.PacketDebugLogger;
+import dev.aegisps.proxy.ProxyAddressResolver;
 import dev.aegisps.util.IpUtils;
 import dev.aegisps.util.ServerScheduling;
 import dev.aegisps.util.TimeFormat;
@@ -28,10 +30,13 @@ import io.netty.channel.ChannelPipeline;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerLoginEvent;
 
 import java.io.File;
 import java.io.Reader;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Instant;
@@ -75,6 +80,8 @@ public final class CompatRuntime {
     private final ArrayDeque<Long> handshakeOverloads = new ArrayDeque<>();
     private final ArrayDeque<Long> frameOverloads = new ArrayDeque<>();
     private final AtomicLong lastInspectionWarning = new AtomicLong(Long.MIN_VALUE);
+    private final AtomicLong lastProxyWarning = new AtomicLong(Long.MIN_VALUE);
+    private final Object proxyBindLock = new Object();
 
     private volatile Settings settings;
     private volatile LegacyMessages messages;
@@ -170,11 +177,180 @@ public final class CompatRuntime {
         return generation;
     }
 
+    /** Preferred proxy gate before the player enters the world (safe on Folia). */
+    public void handleProxyLogin(PlayerLoginEvent event) {
+        Settings current = settings;
+        if (!current.connectionGuard().behindProxy() || !current.proxy().useForwardedAddress()) {
+            return;
+        }
+        InetAddress peerAddress = event.getRealAddress();
+        InetAddress clientAddress = event.getAddress();
+        if (peerAddress == null || clientAddress == null) {
+            return;
+        }
+        String forwardedKey = resolveForwardedClientKey(new InetSocketAddress(peerAddress, 0),
+                clientAddress, current);
+        if (forwardedKey == null) {
+            return;
+        }
+        CompatSession session = sessionFor(event.getPlayer());
+        if (session != null) {
+            ProxyGate gate = checkProxyGate(session, forwardedKey, current);
+            if (gate.decision() == ProxyDecision.BLOCKED) {
+                session.beginClosing();
+                event.disallow(PlayerLoginEvent.Result.KICK_BANNED, blockMessage(gate.blockedEntry()));
+            } else if (gate.decision() == ProxyDecision.LIMIT) {
+                session.beginClosing();
+                event.disallow(PlayerLoginEvent.Result.KICK_OTHER, limitMessage(gate.limit(), forwardedKey));
+            }
+            return;
+        }
+        IpBlockStore.BlockEntry blockedEntry = blocks.get(forwardedKey, System.currentTimeMillis());
+        if (blockedEntry != null) {
+            metrics.proxyJoinDenials.increment();
+            event.disallow(PlayerLoginEvent.Result.KICK_BANNED, blockMessage(blockedEntry));
+            return;
+        }
+        Settings.ConnectionGuardConfig connection = current.connectionGuard();
+        int limit = connection.maxConnectionsPerIp();
+        boolean whitelisted = connection.whitelist().contains("*")
+                || connection.whitelist().contains(forwardedKey);
+        if (limit > 0 && !whitelisted) {
+            int active = 0;
+            for (CompatSession other : sessions) {
+                if (other.forwardedAddress() && forwardedKey.equals(other.ipKey()) && !other.isClosing()) {
+                    active++;
+                }
+            }
+            if (active >= limit) {
+                metrics.proxyJoinDenials.increment();
+                event.disallow(PlayerLoginEvent.Result.KICK_OTHER, limitMessage(limit, forwardedKey));
+            }
+        }
+    }
+
+    /** Called from PlayerJoinEvent; fallback when login-time session lookup was unavailable. */
     public void bindPlayer(Player player) {
         CompatSession session = sessionFor(player);
-        if (session != null) {
-            session.bind(player, settings);
+        if (session == null) {
+            return;
         }
+        Settings current = settings;
+        session.bind(player, current);
+        if (!current.connectionGuard().behindProxy() || !current.proxy().useForwardedAddress()) {
+            return;
+        }
+        if (session.forwardedAddress()) {
+            IpBlockStore.BlockEntry lateBlock = blocks.get(session.ipKey(), System.currentTimeMillis());
+            if (lateBlock != null) {
+                metrics.proxyJoinDenials.increment();
+                denyProxyJoin(session, player, blockMessage(lateBlock));
+            }
+            return;
+        }
+        InetSocketAddress playerAddress = player.getAddress();
+        String forwardedKey = resolveForwardedClientKey(session.channel().remoteAddress(),
+                playerAddress == null ? null : playerAddress.getAddress(), current);
+        if (forwardedKey == null) {
+            return;
+        }
+        ProxyGate gate = checkProxyGate(session, forwardedKey, current);
+        if (gate.decision() == ProxyDecision.BLOCKED) {
+            denyProxyJoin(session, player, blockMessage(gate.blockedEntry()));
+        } else if (gate.decision() == ProxyDecision.LIMIT) {
+            denyProxyJoin(session, player, limitMessage(gate.limit(), forwardedKey));
+        }
+    }
+
+    private ProxyGate checkProxyGate(CompatSession session, String forwardedKey, Settings current) {
+        Settings.ConnectionGuardConfig connection = current.connectionGuard();
+        int limit = connection.maxConnectionsPerIp();
+        synchronized (proxyBindLock) {
+            long now = System.currentTimeMillis();
+            IpBlockStore.BlockEntry blockedEntry = blocks.get(forwardedKey, now);
+            if (blockedEntry != null) {
+                session.applyForwardedAddress(forwardedKey);
+                metrics.proxyJoinDenials.increment();
+                return new ProxyGate(ProxyDecision.BLOCKED, blockedEntry, limit);
+            }
+            int active = 0;
+            boolean whitelisted = connection.whitelist().contains("*")
+                    || connection.whitelist().contains(forwardedKey);
+            if (limit > 0 && !whitelisted) {
+                for (CompatSession other : sessions) {
+                    if (other != session && other.forwardedAddress()
+                            && forwardedKey.equals(other.ipKey()) && !other.isClosing()) {
+                        active++;
+                    }
+                }
+            }
+            if (limit > 0 && !whitelisted && active >= limit) {
+                session.applyForwardedAddress(forwardedKey);
+                metrics.proxyJoinDenials.increment();
+                return new ProxyGate(ProxyDecision.LIMIT, null, limit);
+            }
+            session.applyForwardedAddress(forwardedKey);
+            metrics.proxyAddressesResolved.increment();
+            return new ProxyGate(ProxyDecision.ALLOW, null, limit);
+        }
+    }
+
+    private String blockMessage(IpBlockStore.BlockEntry entry) {
+        long remainingMs = Math.max(0L, entry.expiresAtMillis() - System.currentTimeMillis());
+        String duration = entry.permanent()
+                ? messages.raw("duration-permanent")
+                : TimeFormat.humanSeconds(Math.max(1L, (remainingMs + 999L) / 1000L));
+        return messages.component("ip-banned-kick", "duration", duration, "reason", entry.reason());
+    }
+
+    private String limitMessage(int limit, String forwardedKey) {
+        return messages.component("proxy-limit-kick", "limit", Integer.toString(limit),
+                "ip", forwardedKey);
+    }
+
+    private String resolveForwardedClientKey(SocketAddress peer, InetAddress clientAddress, Settings current) {
+        if (!ProxyAddressResolver.isTrustedProxy(peer, current.proxy().trustedProxies())) {
+            long now = System.nanoTime();
+            long previous = lastProxyWarning.get();
+            if (previous == Long.MIN_VALUE || now - previous >= 60_000_000_000L) {
+                if (lastProxyWarning.compareAndSet(previous, now)) {
+                    logger.warning("AegisPacketShield: ignored a forwarded client address from "
+                            + "untrusted proxy peer " + peer + "; add it to proxy.trusted-proxies.");
+                }
+            }
+            return null;
+        }
+        InetSocketAddress forwarded = clientAddress == null ? null : new InetSocketAddress(clientAddress, 0);
+        return ProxyAddressResolver.resolveForwardedKey(peer, forwarded,
+                current.connectionGuard().ipv6PrefixLength(), current.proxy(), true);
+    }
+
+    private void denyProxyJoin(CompatSession session, Player player, String message) {
+        Runnable kickTask = () -> {
+            session.beginClosing();
+            try {
+                if (player.isOnline()) {
+                    player.kickPlayer(message);
+                } else {
+                    session.closeNow();
+                }
+            } catch (RuntimeException failure) {
+                session.closeNow();
+            }
+        };
+        if (!ServerScheduling.runForPlayer(plugin, player, kickTask)) {
+            session.beginClosing();
+            session.closeNow();
+        }
+    }
+
+    private enum ProxyDecision {
+        ALLOW,
+        BLOCKED,
+        LIMIT
+    }
+
+    private record ProxyGate(ProxyDecision decision, IpBlockStore.BlockEntry blockedEntry, int limit) {
     }
 
     public CompatSession sessionFor(Player player) {
@@ -227,6 +403,16 @@ public final class CompatRuntime {
         Settings current = settings;
         return new AntiBotStatus(current.antiBot().enabled(), adaptive.scale(),
                 metrics.adaptiveTightenings.sum(), metrics.escalatedBlocks.sum());
+    }
+
+    public ProxyStatus proxyStatus() {
+        Settings current = settings;
+        return new ProxyStatus(
+                current.connectionGuard().behindProxy(),
+                current.proxy().useForwardedAddress(),
+                current.proxy().trustedProxies().size(),
+                metrics.proxyAddressesResolved.sum(),
+                metrics.proxyJoinDenials.sum());
     }
 
     public void evictIp(String ipKey, String kickMessage) {
@@ -438,8 +624,13 @@ public final class CompatRuntime {
         }
         violations.add(new ViolationRecord(Instant.now(), session.playerName(), session.ipKey(), check, detail));
         Settings current = settings;
-        if (session.tracked() && current.connectionGuard().autoBlock().enabled()
-                && current.connectionGuard().autoBlock().blockOnPacketViolation()) {
+        Settings.ConnectionGuardConfig connection = current.connectionGuard();
+        boolean clientWhitelisted = connection.whitelist().contains("*")
+                || connection.whitelist().contains(session.ipKey());
+        boolean autoBlockEligible = session.tracked()
+                || (session.forwardedAddress() && !clientWhitelisted);
+        if (autoBlockEligible && connection.autoBlock().enabled()
+                && connection.autoBlock().blockOnPacketViolation()) {
             autoBlockIp(session.ipKey(), "packet exploit: " + check,
                     current.connectionGuard().autoBlock().durationSeconds());
         }

@@ -1,4 +1,4 @@
-# AegisPacketShield 2.5.0 - connection and packet protection for Minecraft 1.21.x and 26.1.2.
+# AegisPacketShield 2.6.0 - connection and packet protection for Minecraft 1.21.x and 26.1.2.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -12,16 +12,20 @@ runtime-mode: auto
 connection-guard:
   # Outer perimeter: limits new TCP connections before Minecraft decodes them.
   enabled: true
-  # Enable ONLY when the server runs behind Velocity/BungeeCord. The plugin then
-  # sees the proxy IP, so IP limits and attack mode are disabled while packet-guard
-  # keeps protecting players. A blacklist still takes priority over the whitelist.
+  # Enable ONLY when the server runs behind Velocity/BungeeCord. Pre-login
+  # admission, handshake limits, global connection caps, attack mode and panic are
+  # skipped for the proxy peer; frame/packet guards keep running. With proxy
+  # forwarding enabled below, logged-in players use their real client IP for the
+  # blocklist, per-IP session limit, packet auto-blocks, eviction and logs.
   behind-proxy: false
-  # Whitelisted IPs bypass connection-rate limits and attack/panic mode.
+  # Whitelisted IPs bypass connection-rate limits and attack/panic mode; when a
+  # forwarded client IP is active, it is also exempt from the per-IP session limit.
   # Exact IPv4/IPv6 literals (IPv6 is grouped by the prefix below) and "*" are supported.
   whitelist: []
   # IPv6 addresses are grouped by prefix so rotating inside a /64 does not help attackers.
   ipv6-prefix-length: 64
-  # 0 disables the per-IP concurrent connection limit.
+  # 0 disables the per-IP concurrent connection limit. Behind a proxy with a
+  # resolved forwarded client IP, this also caps logged-in sessions per client IP.
   max-connections-per-ip: 6
   handshake-rate-per-ip: 2.0
   handshake-burst-per-ip: 4
@@ -42,6 +46,23 @@ connection-guard:
     # Also block the IP for packet/frame violations (exploits). Off by default:
     # other players behind the same NAT may be affected.
     block-on-packet-violation: false
+
+proxy:
+  # Use the client address already forwarded by Paper/Spigot for logged-in
+  # players when connection-guard.behind-proxy is true. This supports Velocity
+  # modern forwarding (recommended, HMAC-verified by Paper) and legacy
+  # BungeeCord-compatible forwarding. Forwarded addresses are used after login
+  # for blocklist checks, per-IP session limits, packet auto-blocks, eviction
+  # and logs/API keys. The address is only adopted when it differs from the TCP
+  # peer, so an unforwarded connection never turns the proxy address into a
+  # client key. Pre-login admission stays disabled behind a proxy.
+  use-forwarded-address: true
+  # Proxy peer addresses or CIDR ranges allowed to supply forwarded addresses.
+  # Empty means "any peer" (the server forwarding configuration is already
+  # trusted; keep the backend firewalled to your proxy). With a non-empty list,
+  # sessions whose TCP peer is not listed keep the proxy address as their key.
+  # Examples: 127.0.0.1, 10.0.0.0/8, 2001:db8::/32
+  trusted-proxies: []
 
 attack-mode:
   # Automatic overload mode: rejects new connections (except whitelisted ones) for a while.

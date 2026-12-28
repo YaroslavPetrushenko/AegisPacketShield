@@ -3,6 +3,7 @@ package dev.aegisps;
 import dev.aegisps.api.AegisMetrics;
 import dev.aegisps.api.AegisPacketShieldApi;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.BlockedIp;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.guard.GuardMetrics;
@@ -139,6 +140,12 @@ final class AegisApiImpl implements AegisPacketShieldApi {
     public AntiBotStatus antiBotStatus() {
         RuntimeHandle runtime = runtime();
         return runtime == null ? AntiBotStatus.inactive() : runtime.antiBotStatus();
+    }
+
+    @Override
+    public ProxyStatus proxyStatus() {
+        RuntimeHandle runtime = runtime();
+        return runtime == null ? ProxyStatus.inactive() : runtime.proxyStatus();
     }
 
     @Override

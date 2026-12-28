@@ -2,6 +2,7 @@ package dev.aegisps.command;
 
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
 import dev.aegisps.config.Settings.ConnectionGuardConfig;
@@ -153,6 +154,15 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
                 "scale", Integer.toString(antiBot.rateScalePercent()),
                 "tightenings", Long.toString(antiBot.adaptiveTightenings()),
                 "escalated", Long.toString(antiBot.escalatedBlocks()));
+        ProxyStatus proxy = runtime.proxyStatus();
+        sendPlain(sender, "status-proxy",
+                "behind", messages.raw(proxy.behindProxy() ? "enabled-word" : "disabled-word"),
+                "forwarded", messages.raw(proxy.active() ? "enabled-word" : "disabled-word"),
+                "trusted", proxy.trustedProxyRules() == 0
+                        ? messages.raw("proxy-trusted-any")
+                        : Integer.toString(proxy.trustedProxyRules()),
+                "resolved", Long.toString(proxy.resolvedAddresses()),
+                "denials", Long.toString(proxy.joinDenials()));
         sendPlain(sender, "status-end", "generation", Long.toString(guard.generation()));
     }
 

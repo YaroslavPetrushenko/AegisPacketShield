@@ -4,9 +4,10 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.5.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; zero PacketEvents dependency; adaptive anti-bot, public API and history GUI |
-| 2.5.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; adaptive anti-bot, public API and history GUI |
-| 2.4.0 | Same supported cores as 2.5.0 | Superseded; no adaptive anti-bot |
+| 2.6.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; zero PacketEvents dependency; proxy-aware forwarded client IPs |
+| 2.6.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; proxy-aware forwarded client IPs |
+| 2.5.0 | Same supported cores as 2.6.0 | Superseded; no proxy-aware client identity |
+| 2.4.0 | Same supported cores as 2.5.0 | Superseded; no adaptive anti-bot or proxy identity |
 | 2.3.0 | Same supported cores as 2.4.0 | Superseded; no public API, history GUI or adaptive anti-bot |
 | 2.2.0 | Paper/Folia/Purpur/Spigot/Bukkit-based 1.21.x and 26.1.2 with PacketEvents 2.15.1+ | Superseded; pre-zlib guard compatibility layer |
 | 2.1.0 | Same compatibility matrix as 2.2.0 | Superseded; pre-zlib guard was native-only |
@@ -38,6 +39,20 @@ Escalated auto-block durations multiply repeat offenses for one IP guard key up 
 cap; manual unban clears that key's strikes. Review the anti-bot section before deploying on shared
 NAT or very large legitimate reconnect waves.
 
+Version 2.6.0 adds proxy-aware client identity behind Velocity/BungeeCord forwarding. The plugin does
+not verify forwarding itself: it uses the address the server has already accepted and only when the
+TCP peer matches `proxy.trusted-proxies` (or the list is empty) and the address differs from the peer.
+Velocity modern forwarding is HMAC-verified by Paper; legacy BungeeCord-compatible forwarding is
+unsigned. Restrict the backend port to the proxy at the firewall and set explicit `trusted-proxies`.
+An empty trusted list trusts any TCP peer as a forwarding source, so backend exposure can let direct
+clients spoof an IP if the server's legacy forwarding is enabled. Pre-login admission, handshake
+limits, attack mode and panic remain bypassed for the proxy peer; keep those controls on the proxy or
+host. A per-client session limit is only for logged-in players; a denied forwarded login may cause
+the proxy to show a generic backend-disconnect screen instead of the configured kick text.
+Live proxy validation used Paper 1.21.11 and Folia 1.21.11 with Velocity 3.5.1 (modern and
+BungeeCord-compatible legacy forwarding, native and PacketEvents 2.15.1 runtimes), not every server
+version in the matrix.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
@@ -59,6 +74,8 @@ coordinated release before public disclosure.
   Paper/Folia builds or the PacketEvents compatibility runtime.
 - Bypasses, crashes, free-token grants or unbounded growth in the adaptive anti-bot controller,
   token-bucket reconfiguration or escalating-block policy.
+- Bypasses or crashes in forwarded client identity resolution, trusted-proxy matching, login-time
+  blocklist/session-limit enforcement, or the next-tick Folia fallback.
 - Ways to make the plugin fail open during startup, `/aps reload`, `attack mode`, `panic mode` or
   IP blocking.
 - Unbounded memory, disk or CPU growth caused by a remote client through the plugin's own logic.
@@ -81,6 +98,9 @@ coordinated release before public disclosure.
 
 - Keep `behind-proxy: false` on directly exposed servers. Set it to `true` only when a proxy is in
   front, and put upstream DDoS protection and rate limits on that proxy/host.
+- On a proxied backend, configure server-side forwarding, firewall the backend port to the proxy,
+  and set `proxy.trusted-proxies` to the proxy peer IPs/CIDRs. Use Velocity modern forwarding where
+  possible; never expose a backend with legacy BungeeCord forwarding enabled to untrusted peers.
 - Only add IPs you control to `connection-guard.whitelist`; whitelisted addresses bypass connection
   limits and attack mode.
 - Leave `auto-block.block-on-packet-violation` off on networks with shared NAT unless you accept

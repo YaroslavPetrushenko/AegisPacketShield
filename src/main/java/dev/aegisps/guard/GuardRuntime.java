@@ -4,18 +4,25 @@ import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.alert.AlertService;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
 import dev.aegisps.log.PacketDebugLogger;
+import dev.aegisps.proxy.ProxyAddressResolver;
 import dev.aegisps.util.ServerScheduling;
 import dev.aegisps.util.Reflect;
+import dev.aegisps.util.TimeFormat;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelPipeline;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerLoginEvent;
 
 import java.io.File;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -48,6 +55,8 @@ public final class GuardRuntime {
     private final Set<ConnectionSession> sessions = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean bindingWarned = new AtomicBoolean();
     private final AtomicLong lastInspectionWarning = new AtomicLong(Long.MIN_VALUE);
+    private final AtomicLong lastProxyWarning = new AtomicLong(Long.MIN_VALUE);
+    private final Object proxyBindLock = new Object();
 
     private volatile MessageService messages;
     private volatile boolean active = true;
@@ -91,6 +100,16 @@ public final class GuardRuntime {
                 guard.adaptiveScale(),
                 metrics.adaptiveTightenings.sum(),
                 metrics.escalatedBlocks.sum());
+    }
+
+    public ProxyStatus proxyStatus() {
+        Settings current = guard.settings();
+        return new ProxyStatus(
+                current.connectionGuard().behindProxy(),
+                current.proxy().useForwardedAddress(),
+                current.proxy().trustedProxies().size(),
+                metrics.proxyAddressesResolved.sum(),
+                metrics.proxyJoinDenials.sum());
     }
 
     public ConnectionGuard guard() {
@@ -161,7 +180,9 @@ public final class GuardRuntime {
         }
         violations.add(new ViolationRecord(Instant.now(), session.playerName(), session.ipKey(), check, detail));
         Settings settings = guard.settings();
-        if (session.ipTracked() && settings.connectionGuard().autoBlock().enabled()
+        boolean autoBlockEligible = session.ipTracked()
+                || (session.forwardedAddress() && !guard.isWhitelisted(session.ipKey()));
+        if (autoBlockEligible && settings.connectionGuard().autoBlock().enabled()
                 && settings.connectionGuard().autoBlock().blockOnPacketViolation()) {
             guard.autoBlockIp(session.ipKey(),
                     "packet exploit: " + check,
@@ -219,13 +240,188 @@ public final class GuardRuntime {
         }
     }
 
-    /** Called from PlayerJoinEvent on the main thread. */
+    /**
+     * Called from PlayerLoginEvent before the player enters the world. This is
+     * the preferred proxy gate on Folia because disallowing login avoids kicking
+     * a connection that is still being placed into a region.
+     */
+    public void handleProxyLogin(PlayerLoginEvent event) {
+        Settings current = guard.settings();
+        if (!current.connectionGuard().behindProxy() || !current.proxy().useForwardedAddress()) {
+            return;
+        }
+        InetAddress peerAddress = event.getRealAddress();
+        InetAddress clientAddress = event.getAddress();
+        if (peerAddress == null || clientAddress == null) {
+            return;
+        }
+        String forwardedKey = resolveForwardedClientKey(new InetSocketAddress(peerAddress, 0),
+                clientAddress, current);
+        if (forwardedKey == null) {
+            return;
+        }
+        ConnectionSession session = sessionFor(event.getPlayer());
+        if (session != null) {
+            ProxyGate gate = checkProxyGate(session, forwardedKey, current);
+            if (gate.decision() == ProxyDecision.BLOCKED) {
+                session.beginClosing();
+                event.disallow(PlayerLoginEvent.Result.KICK_BANNED, blockMessage(gate.blockedEntry()));
+            } else if (gate.decision() == ProxyDecision.LIMIT) {
+                session.beginClosing();
+                event.disallow(PlayerLoginEvent.Result.KICK_OTHER, limitMessage(gate.limit(), forwardedKey));
+            }
+            return;
+        }
+        // The Netty session may not be reachable yet on Folia. Deny blocklisted
+        // clients and obvious limit violations at login; the join callback still
+        // reserves the slot atomically when this early check cannot decide.
+        IpBlockStore.BlockEntry blockedEntry = blockStore.get(forwardedKey, System.currentTimeMillis());
+        if (blockedEntry != null) {
+            metrics.proxyJoinDenials.increment();
+            event.disallow(PlayerLoginEvent.Result.KICK_BANNED, blockMessage(blockedEntry));
+            return;
+        }
+        Settings.ConnectionGuardConfig connection = current.connectionGuard();
+        int limit = connection.maxConnectionsPerIp();
+        boolean whitelisted = connection.whitelist().contains("*")
+                || connection.whitelist().contains(forwardedKey);
+        if (limit > 0 && !whitelisted) {
+            int active = 0;
+            for (ConnectionSession other : sessions) {
+                if (other.forwardedAddress() && forwardedKey.equals(other.ipKey()) && !other.isClosing()) {
+                    active++;
+                }
+            }
+            if (active >= limit) {
+                metrics.proxyJoinDenials.increment();
+                event.disallow(PlayerLoginEvent.Result.KICK_OTHER, limitMessage(limit, forwardedKey));
+            }
+        }
+    }
+
+    /** Called from PlayerJoinEvent on the main thread; fallback when login-time session lookup was unavailable. */
     public void bindPlayer(Player player) {
         ConnectionSession session = sessionFor(player);
         if (session == null) {
             return;
         }
-        session.bind(player, guard.settings());
+        Settings current = guard.settings();
+        session.bind(player, current);
+        if (!current.connectionGuard().behindProxy() || !current.proxy().useForwardedAddress()) {
+            return;
+        }
+        if (session.forwardedAddress()) {
+            // The login event already checked the blocklist and per-IP limit.
+            IpBlockStore.BlockEntry lateBlock = blockStore.get(session.ipKey(), System.currentTimeMillis());
+            if (lateBlock != null) {
+                metrics.proxyJoinDenials.increment();
+                denyProxyJoin(session, player, blockMessage(lateBlock));
+            }
+            return;
+        }
+        InetSocketAddress playerAddress = player.getAddress();
+        String forwardedKey = resolveForwardedClientKey(session.channel().remoteAddress(),
+                playerAddress == null ? null : playerAddress.getAddress(), current);
+        if (forwardedKey == null) {
+            return;
+        }
+        ProxyGate gate = checkProxyGate(session, forwardedKey, current);
+        if (gate.decision() == ProxyDecision.BLOCKED) {
+            denyProxyJoin(session, player, blockMessage(gate.blockedEntry()));
+        } else if (gate.decision() == ProxyDecision.LIMIT) {
+            denyProxyJoin(session, player, limitMessage(gate.limit(), forwardedKey));
+        }
+    }
+
+    private ProxyGate checkProxyGate(ConnectionSession session, String forwardedKey, Settings current) {
+        Settings.ConnectionGuardConfig connection = current.connectionGuard();
+        int limit = connection.maxConnectionsPerIp();
+        synchronized (proxyBindLock) {
+            long now = System.currentTimeMillis();
+            IpBlockStore.BlockEntry blockedEntry = blockStore.get(forwardedKey, now);
+            if (blockedEntry != null) {
+                session.applyForwardedAddress(forwardedKey);
+                metrics.proxyJoinDenials.increment();
+                return new ProxyGate(ProxyDecision.BLOCKED, blockedEntry, limit);
+            }
+            int active = 0;
+            boolean whitelisted = connection.whitelist().contains("*")
+                    || connection.whitelist().contains(forwardedKey);
+            if (limit > 0 && !whitelisted) {
+                for (ConnectionSession other : sessions) {
+                    if (other != session && other.forwardedAddress()
+                            && forwardedKey.equals(other.ipKey()) && !other.isClosing()) {
+                        active++;
+                    }
+                }
+            }
+            if (limit > 0 && !whitelisted && active >= limit) {
+                session.applyForwardedAddress(forwardedKey);
+                metrics.proxyJoinDenials.increment();
+                return new ProxyGate(ProxyDecision.LIMIT, null, limit);
+            }
+            session.applyForwardedAddress(forwardedKey);
+            metrics.proxyAddressesResolved.increment();
+            return new ProxyGate(ProxyDecision.ALLOW, null, limit);
+        }
+    }
+
+    private Component blockMessage(IpBlockStore.BlockEntry entry) {
+        long remainingMs = Math.max(0L, entry.expiresAtMillis() - System.currentTimeMillis());
+        String duration = entry.permanent()
+                ? messages.raw("duration-permanent")
+                : TimeFormat.humanSeconds(Math.max(1L, (remainingMs + 999L) / 1000L));
+        return messages.component("ip-banned-kick", "duration", duration, "reason", entry.reason());
+    }
+
+    private Component limitMessage(int limit, String forwardedKey) {
+        return messages.component("proxy-limit-kick", "limit", Integer.toString(limit),
+                "ip", forwardedKey);
+    }
+
+    private String resolveForwardedClientKey(SocketAddress peer, InetAddress clientAddress, Settings current) {
+        if (!ProxyAddressResolver.isTrustedProxy(peer, current.proxy().trustedProxies())) {
+            long now = System.nanoTime();
+            long previous = lastProxyWarning.get();
+            if (previous == Long.MIN_VALUE || now - previous >= 60_000_000_000L) {
+                if (lastProxyWarning.compareAndSet(previous, now)) {
+                    plugin.getLogger().warning("AegisPacketShield: ignored a forwarded client address from "
+                            + "untrusted proxy peer " + peer + "; add it to proxy.trusted-proxies.");
+                }
+            }
+            return null;
+        }
+        InetSocketAddress forwarded = clientAddress == null ? null : new InetSocketAddress(clientAddress, 0);
+        return ProxyAddressResolver.resolveForwardedKey(peer, forwarded,
+                current.connectionGuard().ipv6PrefixLength(), current.proxy(), true);
+    }
+
+    private void denyProxyJoin(ConnectionSession session, Player player, Component message) {
+        Runnable kickTask = () -> {
+            session.beginClosing();
+            try {
+                if (player.isOnline()) {
+                    player.kick(message);
+                } else {
+                    session.closeNow();
+                }
+            } catch (RuntimeException failure) {
+                session.closeNow();
+            }
+        };
+        if (!ServerScheduling.runForPlayer(plugin, player, kickTask)) {
+            session.beginClosing();
+            session.closeNow();
+        }
+    }
+
+    private enum ProxyDecision {
+        ALLOW,
+        BLOCKED,
+        LIMIT
+    }
+
+    private record ProxyGate(ProxyDecision decision, IpBlockStore.BlockEntry blockedEntry, int limit) {
     }
 
     /**

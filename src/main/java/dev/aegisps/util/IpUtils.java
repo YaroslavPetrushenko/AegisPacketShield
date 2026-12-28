@@ -69,6 +69,16 @@ public final class IpUtils {
      * @return canonical key or {@code null} when the input is not a valid literal
      */
     public static String parseLiteralKey(String input, int ipv6PrefixBits) {
+        InetAddress address = parseLiteralAddress(input);
+        return address == null ? null : bucketKey(address, ipv6PrefixBits);
+    }
+
+    /**
+     * Parses an IPv4/IPv6 literal (never a hostname).
+     *
+     * @return the parsed address or {@code null} for invalid input
+     */
+    public static InetAddress parseLiteralAddress(String input) {
         if (input == null) {
             return null;
         }
@@ -78,10 +88,10 @@ public final class IpUtils {
         }
         try {
             if (IPV4_LITERAL.matcher(value).matches()) {
-                return bucketKey(InetAddress.getByName(value), ipv6PrefixBits);
+                return InetAddress.getByName(value);
             }
             if (value.indexOf(':') >= 0 && IPV6_CHARS.matcher(value).matches()) {
-                return bucketKey(InetAddress.getByName(value), ipv6PrefixBits);
+                return InetAddress.getByName(value);
             }
         } catch (UnknownHostException | RuntimeException ignored) {
             return null;

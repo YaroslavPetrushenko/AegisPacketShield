@@ -40,6 +40,7 @@ before use.
 | `blockIp(String ipOrGuardKey, Duration duration, String reason)` | Adds or replaces a block. `null`/zero/negative duration means permanent. Returns `true` when the active runtime accepts it. |
 | `unblockIp(String ipOrGuardKey)` | Removes a block and returns `true` when an active entry existed. |
 | `antiBotStatus()` | Returns an `AntiBotStatus` snapshot: enabled flag, current adaptive rate scale in `(0, 1]`, tightenings and escalated blocks. Added in 2.5.0. |
+| `proxyStatus()` | Returns a `ProxyStatus` snapshot: behind-proxy flag, forwarded-address setting, trusted-rule count, resolved forwarded sessions and join denials. Added in 2.6.0. |
 | `openHistoryGui(Player player)` | Opens the operator GUI on the player's owning thread. Safe from any thread. |
 
 ### Threading
@@ -67,6 +68,13 @@ reports its current pressure-derived scale without exposing mutable state.
   rounded whole percentage and `tightened()` is true below 1.0. The scale moves
   in 5% steps and recovers to 1.0 after the configured calm period. Manual
   `unblockIp` clears that IP's repeat-offense strike history.
+- `ProxyStatus` — `behindProxy`, `useForwardedAddress`, `trustedProxyRules`,
+  `resolvedAddresses` (successful session rebinds to a server-forwarded client
+  IP) and `joinDenials` (logins rejected by a forwarded-IP block or per-IP
+  session limit). `active()` is true only when both `behindProxy` and
+  `useForwardedAddress` are enabled. With an empty trusted list,
+  `trustedProxyRules` is `0` and any peer is trusted subject to the server's own
+  forwarding configuration.
 - The in-memory violation history is bounded to the latest **256** records;
   it is not persisted across restarts and does not replace `blocked-ips.yml`.
 
@@ -78,6 +86,10 @@ AegisPacketShieldApi api = Bukkit.getServicesManager()
 if (api != null && api.isActive()) {
     AegisMetrics metrics = api.metrics();
     AntiBotStatus antiBot = api.antiBotStatus();
+    ProxyStatus proxy = api.proxyStatus();
+    if (proxy.active() && proxy.resolvedAddresses() > 0) {
+        // logged-in players behind the proxy are using their forwarded client IP
+    }
     if (antiBot.tightened()) {
         // per-IP handshake and per-session frame/packet budgets are currently reduced
     }
@@ -111,6 +123,6 @@ menu are cancelled; player inventories are never modified.
 ## Versioning
 
 The API was introduced in 2.4.0. `antiBotStatus()` and `AntiBotStatus` were
-added in 2.5.0. The API follows the plugin's semantic version: additions may
-appear in minor releases, and incompatible changes will only be made in a
-major release.
+added in 2.5.0; `proxyStatus()` and `ProxyStatus` were added in 2.6.0. The API
+follows the plugin's semantic version: additions may appear in minor releases,
+and incompatible changes will only be made in a major release.

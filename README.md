@@ -13,6 +13,8 @@ AegisPacketShield rejects abusive connections, rate-limits packets, validates pa
 
 An **adaptive anti-bot** layer reacts to global-bucket pressure by tightening per-IP handshake and per-session frame/byte/packet budgets, then recovers after calm; repeat auto-blocks for the same IP escalate up to a configurable cap.
 
+**Proxy-aware client identity** lets servers behind Velocity or BungeeCord use the server-forwarded real client IP for blocklists, per-IP session limits, packet auto-blocks and eviction instead of treating every player as the proxy address.
+
 It is an independent, modern alternative to classic packet guards such as LPX AntiPacketExploit; it is not a fork or copy of LPX.
 
 ## Two runtimes, one plugin
@@ -25,7 +27,7 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet, before login/authentication |
 | Packet size/rate limits | Pre-zlib compressed/declared-size guard, then frame guard before packet decoding | Pre-zlib compressed/declared-size guard, then per-packet size/rate guard via PacketEvents events |
 | Packet rate + payload checks | 34 packet families + field validation via Paper/Folia internals | Same 34 families + field validation via version-independent PacketEvents wrappers |
-| IP blocklist, whitelist, auto-block, adaptive anti-bot, attack mode, panic | Yes | Yes |
+| IP blocklist, whitelist, auto-block, adaptive anti-bot, proxy-aware real client IPs, attack mode, panic | Yes | Yes |
 | Fail-closed startup | Yes | Yes |
 
 `runtime-mode` in `config.yml`:
@@ -43,6 +45,7 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 
 - **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic mode.
 - **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake budgets and every session's frame, byte, total-packet and packet-family budgets in 5% steps down to `min-rate-scale`, then recovers linearly after `recovery-seconds` of calm. Repeat auto-blocks for the same IP guard key escalate by `escalation-multiplier` up to `max-block-seconds`; manual unban forgets the strike history.
+- **Proxy forwarding:** behind Velocity (modern or legacy forwarding) or BungeeCord, the plugin resolves the server-forwarded client address for logged-in players and uses it as the IP guard key for the blocklist, per-IP session limit, packet auto-blocks, eviction, alerts and debug logs. Optional `proxy.trusted-proxies` IP/CIDR allowlist restricts which TCP peers may supply forwarded addresses. Pre-login admission, handshake limits, attack mode and panic remain on the proxy/host.
 - **Frame/packet-size guard:** both runtimes enforce compressed and declared decompressed size caps before zlib, then enforce decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget. Native mode does the second stage before packet decoding; compatibility mode (Spigot/Purpur/Bukkit and fallback) does it through PacketEvents events.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
@@ -69,25 +72,25 @@ Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEven
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 (or Java 25 for 26.1.2) and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.5.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.6.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.5.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.5.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.6.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.6.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.5.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.6.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.5.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.5.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.6.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.6.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -124,13 +127,14 @@ AegisPacketShieldApi api = Bukkit.getServicesManager().load(AegisPacketShieldApi
 if (api != null && api.isActive()) {
     AegisMetrics metrics = api.metrics();
     AntiBotStatus antiBot = api.antiBotStatus();
+    ProxyStatus proxy = api.proxyStatus();
     List<ViolationRecord> recent = api.recentViolations(20);
     api.blockIp("203.0.113.7", Duration.ofMinutes(10), "Under attack");
     api.openHistoryGui(player);
 }
 ```
 
-The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. `antiBotStatus()` (since 2.5.0) exposes the current adaptive rate scale and counters. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
+The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. `antiBotStatus()` (since 2.5.0) exposes the current adaptive rate scale and counters; `proxyStatus()` (since 2.6.0) exposes forwarding state, resolved sessions and join denials. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
 
 ## Permissions
 
@@ -155,9 +159,11 @@ Key settings (defaults):
 |---|---:|---|
 | `runtime-mode` | `auto` | `auto`, `native` or `packetevents` |
 | `connection-guard.enabled` | `true` | Enable connection admission |
-| `connection-guard.behind-proxy` | `false` | Disable IP limits/IP bans/panic when running behind Velocity/BungeeCord |
+| `connection-guard.behind-proxy` | `false` | Skip admission/IP bans/panic on the proxy peer; enable proxy-aware post-login IP checks |
+| `proxy.use-forwarded-address` | `true` | Use the server-forwarded client IP after login when `behind-proxy` is also true |
+| `proxy.trusted-proxies` | `[]` (any peer) | Proxy peer IPs/CIDRs allowed to supply forwarded client addresses |
 | `connection-guard.whitelist` | `[]` | Trusted IPs/IPv6 prefix keys or `*` |
-| `connection-guard.max-connections-per-ip` | `6` | Concurrent connections per IP; `0` disables |
+| `connection-guard.max-connections-per-ip` | `6` | Concurrent connections per IP (also logged-in sessions per forwarded client IP); `0` disables |
 | `connection-guard.handshake-rate-per-ip` / `handshake-burst-per-ip` | `2.0` / `4` | Per-IP connection rate/burst |
 | `connection-guard.max-connections` | `2000` | Global concurrent connections; `0` disables |
 | `connection-guard.global-handshake-rate` / `global-handshake-burst` | `250.0` / `500` | Global connection rate/burst |
@@ -189,16 +195,31 @@ Escalating auto-blocks start from `connection-guard.auto-block.duration-seconds`
 
 Both runtimes install a guard before zlib decompression. Native Paper/Folia reacts to Paper's compression event; when Paper/Folia use the compatibility runtime (forced or fallback), it reacts to the same event, while Spigot/Bukkit uses PacketEvents' outbound `SET_COMPRESSION` event. The guard rejects malformed compression headers, compressed payloads above `frame-guard.max-compressed-frame-bytes`, and frames declaring a decompressed size above `frame-guard.max-frame-bytes` before the output buffer is allocated. After decompression, the frame guard and PacketEvents checks still enforce size and rate budgets.
 
-### Behind a proxy
+### Behind a proxy (Velocity / BungeeCord)
 
-If Velocity or BungeeCord fronts Paper/Spigot, the plugin sees the proxy's address. Set:
+Run a proxy to terminate player connections and keep volumetric DDoS protection, pre-login connection limits, attack mode and panic on the proxy or host. On the backend, first configure the server's own player-information forwarding so `Player#getAddress()` and login events expose the real client IP:
+
+- **Velocity modern forwarding (recommended):** Paper/Folia `server.properties` `online-mode=false`, `spigot.yml` `settings.bungeecord: false`, and `config/paper-global.yml`:
+  `proxies.velocity.enabled: true`, `online-mode` matching the proxy, and `secret` matching `forwarding.secret`.
+- **BungeeCord-compatible legacy forwarding:** `spigot.yml` `settings.bungeecord: true`; Paper/Folia also set `proxies.bungee-cord.online-mode` to match the proxy. Legacy forwarding is **unsigned** — restrict the backend port to the proxy IP at the firewall and use `proxy.trusted-proxies`.
+
+Then enable the plugin's proxy mode:
 
 ```yaml
 connection-guard:
   behind-proxy: true
+proxy:
+  use-forwarded-address: true
+  trusted-proxies:
+    - 127.0.0.1
+    - 10.0.0.0/8
 ```
 
-Then per-IP limits, global connection admission, IP bans and panic are skipped (so the proxy is not blocked as one IP); frame/packet guards keep working. Adaptive per-IP admission tightening is therefore not applied, but per-session frame/byte/packet adaptation still follows global frame pressure. Put DDoS protection and connection limits on the proxy/host. `behind-proxy` behavior is the same in both runtimes.
+`behind-proxy: true` skips pre-login admission, handshake limits, global connection caps, IP bans, attack mode and panic for the proxy peer, so the proxy itself is never blocked as one IP. Frame and packet guards keep running. With `use-forwarded-address: true`, a logged-in player's server-forwarded address is adopted as the guard key only when the TCP peer matches `trusted-proxies` and the forwarded address differs from the proxy peer. From then on that real IP is used for blocklist checks, `max-connections-per-ip` session limits, packet auto-blocks when `block-on-packet-violation` is enabled, `/aps banip`/`unbanip` eviction, alerts, violation history and debug logs. IPv6 still groups by `ipv6-prefix-length`; `connection-guard.whitelist` and the blacklist apply to the forwarded key, with the blacklist taking priority.
+
+Checks run in `PlayerLoginEvent` where possible; when the Netty session is not reachable there (a Folia fallback), blocklist and obvious session-limit violations are still denied from event addresses, and the remaining atomic reservation runs on the next region tick after join. If the peer is not trusted, or no distinct forwarded address is present, the plugin keeps the proxy address as the session key and does not apply per-client IP checks. An empty `trusted-proxies: []` trusts the server's forwarding configuration for every peer; set an explicit list on exposed backends, especially with legacy forwarding. `/aps status` shows the proxy mode, trusted-rule count, resolved sessions and join denials; `api.proxyStatus()` returns the same snapshot.
+
+Per-IP handshake throttling, global pre-login admission and adaptive per-IP admission tightening cannot see the client IP before login and remain disabled behind a proxy; per-session frame/byte/packet limits and adaptive tightening of those per-session budgets still follow global frame pressure. Put connection-flood protection on the proxy/host. `behind-proxy` and forwarding behavior are the same in the native and PacketEvents runtimes; live validation used Paper 1.21.11 with Velocity 3.5.1 (modern and legacy forwarding, native and PacketEvents runtimes) and Folia 1.21.11 with Velocity modern forwarding.
 
 ## Security validation
 
@@ -216,6 +237,16 @@ Version 2.4.0 adds the public `AegisPacketShieldApi` service, a bounded 256-entr
 
 Version 2.5.0 adds adaptive anti-bot rate scaling and escalating auto-blocks. Live validation on the final 2.5.0 build: **49 unit tests**; **75/75** anti-bot checks across six live runs on Paper 1.21.11 and Folia 1.21.11 with native Netty, plus Paper 1.21.11 forced onto the PacketEvents compatibility runtime with PacketEvents 2.15.1. Each of the three runtime configurations passed **11/11** adaptive checks and **14/14** escalation checks (adaptive tightening and recovery, alert/status/API visibility, 2s→6s→10s block durations, capped escalation counter, manual unban reset, clean stop and no plugin exceptions). Earlier API, GUI, pre-zlib, payload and smoke coverage remains in place.
 
+Version 2.6.0 adds proxy-aware real client identity behind Velocity/BungeeCord forwarding. Live validation on the final 2.6.0 build: **62 unit tests**; **127/127** proxy checks across five live runs using Velocity 3.5.1 and Minecraft 1.21.11:
+
+- Paper 1.21.11 native + Velocity modern forwarding: **29/29**;
+- Folia 1.21.11 native + Velocity modern forwarding: **29/29**;
+- Paper 1.21.11 forced onto the PacketEvents runtime + Velocity modern forwarding: **29/29**;
+- Paper 1.21.11 native + Velocity BungeeCord-compatible legacy forwarding: **24/24**;
+- Paper 1.21.11 native + Velocity modern forwarding with a `trusted-proxies` peer mismatch: **16/16**.
+
+The proxy suite covered forwarded client IP visibility, per-IP session limits, `/aps banip` eviction of only the matching client, blocklist join denial, packet-exploit auto-blocking of the real IP, `proxyStatus()` and `/aps status`, trusted-peer rejection, clean proxy/backend shutdown and no plugin exceptions. A Folia-specific join-kick crash found during this validation was fixed by moving the gate to `PlayerLoginEvent` with a next-tick fallback.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -223,6 +254,8 @@ Version 2.5.0 adds adaptive anti-bot rate scaling and escalating auto-blocks. Li
 - Packet payload checks in compatibility mode depend on PacketEvents wrappers and library support for that server version. A wrapper failure fails open with a rate-limited warning while packet-rate and packet-size limits stay active. Payload-check coverage on future server versions is best-effort until PacketEvents adds mappings.
 - A distributed low-and-slow attack below configured thresholds looks like normal traffic to counters. Tune thresholds and keep upstream protection.
 - Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is in memory and resets on restart or a manual unban.
+- Proxy-aware checks rely on the server's own forwarding implementation and begin at login; the plugin does not parse or verify Velocity/BungeeCord handshakes itself. Velocity modern forwarding is HMAC-verified by Paper, but BungeeCord legacy forwarding is unsigned, so firewall the backend and configure `proxy.trusted-proxies`. An empty trusted list accepts any TCP peer as a forwarding source. If forwarding is misconfigured or the client address equals the proxy peer, per-client IP checks stay disabled and `/aps status` reports zero resolved sessions.
+- Legacy BungeeCord/Velocity proxies may replace backend kick messages with a generic "connection to backend encountered a problem" screen; the deny still happens and is counted in `proxyStatus().joinDenials()`.
 - Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
 - `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
 - Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
@@ -245,9 +278,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.5.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.6.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**49**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, duration parsing/formatting, strict config validation including anti-bot migration/validation, nested packet classification, native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
+Unit tests (**62**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 
@@ -269,6 +302,7 @@ AegisPacketShield/
    │  ├─ NativeBootstrap.java           # Paper/Folia native runtime
    │  ├─ compat/                         # PacketEvents compatibility runtime
    │  ├─ antibot/                        # adaptive rate controller and escalating-block policy
+   │  ├─ proxy/                         # trusted proxy resolution for forwarded client addresses
    │  ├─ api/, gui/                      # public service API and operator history GUI
    │  ├─ alert/, command/, config/, guard/, listener/, log/, network/, util/
    │  └─ resources/{plugin.yml,config.yml,messages.yml}

@@ -4,6 +4,71 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.6.0] - 2026-12-28
+
+### Added
+
+- **Proxy-aware real client identity** behind Velocity/BungeeCord forwarding in both runtimes. When
+  `connection-guard.behind-proxy` and `proxy.use-forwarded-address` are enabled, the server-forwarded
+  client IP is adopted for logged-in players and used as the guard key for blocklist enforcement,
+  per-IP session limits, packet/frame-violation auto-blocks, `/aps banip`/API eviction, alerts,
+  violation history and debug logs.
+- New `proxy` config section:
+  - `use-forwarded-address` (default `true`);
+  - `trusted-proxies` (list of IPv4/IPv6 addresses or CIDR ranges; default `[]` means any peer).
+  Configs created before 2.6.0 without the section load with these defaults. Forwarding is ignored
+  when the TCP peer is not trusted or the forwarded address equals the proxy peer.
+- `IpRange` IPv4/IPv6 CIDR parser and `ProxyAddressResolver`, a pure helper shared by both runtimes
+  for trusted-peer checks, distinct-address comparison and IPv6 bucket-prefix handling.
+- **Login-time proxy gate** (`PlayerLoginEvent`): blocklist denials and per-IP session-limit denials
+  are applied before the player enters the world where the Netty session is reachable; a
+  session-independent pre-check covers Folia's login stage, with an atomic reservation and a
+  next-region-tick join fallback.
+- Per-IP concurrent session limiting for forwarded clients reuses
+  `connection-guard.max-connections-per-ip` and `connection-guard.whitelist`; blacklist still has
+  priority.
+- Public API additions: `AegisPacketShieldApi#proxyStatus()` and the immutable `ProxyStatus` record
+  (`behindProxy`, `useForwardedAddress`, `trustedProxyRules`, `resolvedAddresses`, `joinDenials`).
+- `/aps status` now shows proxy mode, forwarded-IP state, trusted-rule count, resolved sessions and
+  join denials. New `proxy-limit-kick` message; `banip-proxy-warning` now explains forwarded client
+  IPs instead of claiming all IPs are the proxy.
+- Unit tests for IPv4/IPv6 exact/CIDR ranges, hostname/malformed-CIDR rejection, trusted-peer
+  resolution, privileged-address grouping, proxy defaults/validation and `ProxyStatus`.
+
+### Changed
+
+- Proxy session auto-blocking for packet/frame violations now requires either a directly tracked
+  client or a resolved forwarded client IP that is not connection-whitelisted.
+- README, `docs/API.md`, `SECURITY.md`, `modrinth.md`, config comments and banner assets updated for
+  2.6.0.
+
+### Validation
+
+- **62 unit tests** pass on the final build.
+- **127/127 proxy checks** across five live runs with Velocity 3.5.1 and Minecraft 1.21.11:
+  - Paper 1.21.11 native + Velocity modern forwarding: **29/29**;
+  - Folia 1.21.11 native + Velocity modern forwarding: **29/29**;
+  - Paper 1.21.11 forced to PacketEvents compatibility (2.15.1) + Velocity modern forwarding: **29/29**;
+  - Paper 1.21.11 native + Velocity legacy/BungeeCord-compatible forwarding: **24/24**;
+  - Paper 1.21.11 native + Velocity modern forwarding with a `trusted-proxies` peer mismatch: **16/16**.
+- Live checks covered real forwarded-IP visibility in `Player#getAddress()`/join logs, per-IP session
+  limits on distinct forwarded loopback addresses, `/aps banip` eviction of only the matching client,
+  blocklist denial at login, packet-exploit auto-blocking of the forwarded IP, `proxyStatus()` and
+  `/aps status`, untrusted-peer forwarding rejection, clean proxy/backend shutdown and no plugin
+  exceptions.
+- A Folia-specific NPE triggered by kicking during `PlayerJoinEvent` was found during validation and
+  fixed by moving proxy denials to `PlayerLoginEvent` with a next-tick fallback; the Folia suite then
+  passed 29/29 with no region failure.
+
+### Notes
+
+- Proxy support relies on the server's forwarding implementation and starts at login. The plugin
+  does not parse Velocity/BungeeCord handshakes itself. Velocity modern forwarding is HMAC-verified
+  by Paper; BungeeCord legacy forwarding is unsigned, so firewall the backend and configure
+  `proxy.trusted-proxies`. An empty list trusts any TCP peer as a forwarding source.
+- Pre-login admission, per-IP handshake limits, attack mode and panic remain on the proxy/host while
+  `behind-proxy` is enabled. Per-session frame/byte/packet adaptive tightening still works.
+
 ## [2.5.0] - 2026-12-28
 
 ### Added
@@ -291,6 +356,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.6.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.6.0
 [2.5.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.5.0
 [2.4.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.4.0
 [2.1.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.1.0

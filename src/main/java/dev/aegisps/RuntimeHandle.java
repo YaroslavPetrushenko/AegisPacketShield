@@ -2,6 +2,7 @@ package dev.aegisps;
 
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.guard.GuardMetrics;
 import dev.aegisps.guard.IpBlockStore;
 
@@ -30,6 +31,8 @@ public interface RuntimeHandle {
     boolean unblockIp(String ipKey);
 
     AntiBotStatus antiBotStatus();
+
+    ProxyStatus proxyStatus();
 
     /** Stops accepting work and detaches hooks/listeners. Must be safe to call more than once. */
     void deactivate();

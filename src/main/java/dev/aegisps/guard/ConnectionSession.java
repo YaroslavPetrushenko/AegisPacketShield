@@ -22,7 +22,9 @@ public final class ConnectionSession {
             AttributeKey.valueOf("aegisps:session");
 
     private final Channel channel;
-    private final String ipKey;
+    private final String peerIpKey;
+    private volatile String ipKey;
+    private volatile boolean forwardedAddress;
     private final boolean ipTracked;
     private final ConnectionGuard.IpState state;
     private final ConnectionGuard guard;
@@ -49,6 +51,7 @@ public final class ConnectionSession {
             GuardMetrics metrics
     ) {
         this.channel = channel;
+        this.peerIpKey = ipKey;
         this.ipKey = ipKey;
         this.ipTracked = ipTracked;
         this.state = state;
@@ -61,6 +64,27 @@ public final class ConnectionSession {
 
     public String ipKey() {
         return ipKey;
+    }
+
+    /** TCP peer key, which is the proxy address for a proxied session. */
+    public String peerIpKey() {
+        return peerIpKey;
+    }
+
+    /** True when {@link #ipKey()} was replaced with a server-forwarded client address. */
+    public boolean forwardedAddress() {
+        return forwardedAddress;
+    }
+
+    /**
+     * Rebinds this session to a forwarded client address. Called once during
+     * login binding; the pre-login peer key remains available for diagnostics.
+     */
+    void applyForwardedAddress(String clientKey) {
+        if (clientKey != null && !clientKey.isBlank() && !clientKey.equals(ipKey)) {
+            this.ipKey = clientKey;
+            this.forwardedAddress = true;
+        }
     }
 
     public boolean ipTracked() {

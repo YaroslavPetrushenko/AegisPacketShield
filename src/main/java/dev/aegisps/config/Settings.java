@@ -1,6 +1,7 @@
 package dev.aegisps.config;
 
 import dev.aegisps.util.IpUtils;
+import dev.aegisps.util.IpRange;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -21,6 +22,7 @@ import java.util.Set;
 public record Settings(
         RuntimeMode runtimeMode,
         ConnectionGuardConfig connectionGuard,
+        ProxyConfig proxy,
         AttackMode attackMode,
         FrameGuardConfig frameGuard,
         PacketGuardConfig packetGuard,
@@ -46,6 +48,7 @@ public record Settings(
 
     public Settings {
         connectionGuard = java.util.Objects.requireNonNull(connectionGuard, "connectionGuard");
+        proxy = java.util.Objects.requireNonNull(proxy, "proxy");
         attackMode = java.util.Objects.requireNonNull(attackMode, "attackMode");
         frameGuard = java.util.Objects.requireNonNull(frameGuard, "frameGuard");
         packetGuard = java.util.Objects.requireNonNull(packetGuard, "packetGuard");
@@ -88,6 +91,28 @@ public record Settings(
                 root.integerRange("connection-guard.max-tracked-ips", 100, 10_000_000),
                 autoBlock
         );
+
+        ProxyConfig proxy;
+        if (root.has("proxy")) {
+            Reader proxyReader = root.section("proxy");
+            List<IpRange> trusted = new ArrayList<>();
+            for (String entry : proxyReader.stringList("trusted-proxies")) {
+                try {
+                    trusted.add(IpRange.parse(entry));
+                } catch (IllegalArgumentException e) {
+                    throw new SettingsException("Configuration error: proxy.trusted-proxies: invalid IP or CIDR '"
+                            + entry + "' (" + e.getMessage() + ")");
+                }
+            }
+            proxy = new ProxyConfig(
+                    proxyReader.bool("use-forwarded-address"),
+                    List.copyOf(trusted)
+            );
+        } else {
+            // Configs created before 2.6.0 have no proxy section. Forwarded client
+            // addresses are used only when behind-proxy is also enabled.
+            proxy = new ProxyConfig(true, List.of());
+        }
 
         AttackMode attack = new AttackMode(
                 root.bool("attack-mode.enabled"),
@@ -188,7 +213,7 @@ public record Settings(
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
-        return new Settings(runtimeMode, connection, attack, frames, packets, antiBot, alertCooldown);
+        return new Settings(runtimeMode, connection, proxy, attack, frames, packets, antiBot, alertCooldown);
     }
 
     private static Set<String> normalizeWhitelist(List<String> raw, int ipv6Prefix, String path) {
@@ -274,6 +299,20 @@ public record Settings(
             int maxBlockSeconds,
             int blockMemorySeconds
     ) {
+    }
+
+    /**
+     * Proxy-aware client identity. Forwarded addresses are taken from the
+     * server's own forwarding integration after login (Velocity modern or
+     * BungeeCord-compatible) and are used only when behind-proxy is enabled.
+     */
+    public record ProxyConfig(
+            boolean useForwardedAddress,
+            List<IpRange> trustedProxies
+    ) {
+        public ProxyConfig {
+            trustedProxies = List.copyOf(java.util.Objects.requireNonNull(trustedProxies, "trustedProxies"));
+        }
     }
 
     public record FrameGuardConfig(

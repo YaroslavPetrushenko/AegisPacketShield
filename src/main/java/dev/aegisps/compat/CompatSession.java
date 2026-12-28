@@ -18,7 +18,9 @@ final class CompatSession {
     static final AttributeKey<CompatSession> ATTRIBUTE = AttributeKey.valueOf("aegisps:compat_session");
 
     private final Channel channel;
-    private final String ipKey;
+    private final String peerIpKey;
+    private volatile String ipKey;
+    private volatile boolean forwardedAddress;
     private final CompatRuntime.IpState state;
     private final CompatRuntime runtime;
     private final boolean tracked;
@@ -36,6 +38,7 @@ final class CompatSession {
 
     CompatSession(Channel channel, String ipKey, CompatRuntime.IpState state, CompatRuntime runtime, boolean tracked) {
         this.channel = channel;
+        this.peerIpKey = ipKey;
         this.ipKey = ipKey;
         this.state = state;
         this.runtime = runtime;
@@ -48,6 +51,21 @@ final class CompatSession {
 
     String ipKey() {
         return ipKey;
+    }
+
+    String peerIpKey() {
+        return peerIpKey;
+    }
+
+    boolean forwardedAddress() {
+        return forwardedAddress;
+    }
+
+    void applyForwardedAddress(String clientKey) {
+        if (clientKey != null && !clientKey.isBlank() && !clientKey.equals(ipKey)) {
+            this.ipKey = clientKey;
+            this.forwardedAddress = true;
+        }
     }
 
     CompatRuntime.IpState state() {

@@ -25,4 +25,6 @@ public final class GuardMetrics {
     public final LongAdder attackStarts = new LongAdder();
     public final LongAdder adaptiveTightenings = new LongAdder();
     public final LongAdder escalatedBlocks = new LongAdder();
+    public final LongAdder proxyAddressesResolved = new LongAdder();
+    public final LongAdder proxyJoinDenials = new LongAdder();
 }

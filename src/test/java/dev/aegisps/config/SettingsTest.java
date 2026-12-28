@@ -57,6 +57,8 @@ class SettingsTest {
         assertEquals(2.0, settings.antiBot().escalationMultiplier());
         assertEquals(86400, settings.antiBot().maxBlockSeconds());
         assertEquals(86400, settings.antiBot().blockMemorySeconds());
+        assertTrue(settings.proxy().useForwardedAddress());
+        assertTrue(settings.proxy().trustedProxies().isEmpty());
     }
 
     @Test
@@ -108,6 +110,36 @@ class SettingsTest {
         assertEquals(120000, settings.antiBot().maxBlockSeconds());
         assertEquals(120000, settings.connectionGuard().autoBlock().durationSeconds());
         assertTrue(settings.antiBot().maxBlockSeconds() >= settings.connectionGuard().autoBlock().durationSeconds());
+    }
+
+    @Test
+    void missingProxySectionUsesForwardingDefaults() throws Exception {
+        String oldConfig = bundledConfig().replaceAll("(?ms)^proxy:\\s*\\n.*?(?=^attack-mode:)", "");
+        assertFalse(java.util.regex.Pattern.compile("(?m)^proxy:").matcher(oldConfig).find());
+        Settings settings = Settings.load(yaml(oldConfig));
+        assertTrue(settings.proxy().useForwardedAddress());
+        assertTrue(settings.proxy().trustedProxies().isEmpty());
+    }
+
+    @Test
+    void parsesProxyTrustedRangesAndBoolean() throws Exception {
+        String config = bundledConfig()
+                .replace("  use-forwarded-address: true", "  use-forwarded-address: false")
+                .replace("  trusted-proxies: []",
+                        "  trusted-proxies:\n    - 127.0.0.1\n    - 10.0.0.0/8\n    - 2001:db8::/32");
+        Settings settings = Settings.load(yaml(config));
+        assertFalse(settings.proxy().useForwardedAddress());
+        assertEquals(3, settings.proxy().trustedProxies().size());
+    }
+
+    @Test
+    void rejectsMalformedTrustedProxyEntryWithPath() throws Exception {
+        String config = bundledConfig().replace("  trusted-proxies: []",
+                "  trusted-proxies:\n    - proxy.example.com");
+        Settings.SettingsException error = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config)));
+        assertTrue(error.getMessage().contains("proxy.trusted-proxies"));
+        assertTrue(error.getMessage().contains("proxy.example.com"));
     }
 
     @Test
