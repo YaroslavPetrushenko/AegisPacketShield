@@ -4,7 +4,9 @@ import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketListenerAbstract;
 import com.github.retrooper.packetevents.event.PacketListenerPriority;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.protocol.ConnectionState;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.User;
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.config.Settings;
@@ -17,6 +19,7 @@ import dev.aegisps.util.ServerScheduling;
 import dev.aegisps.util.TimeFormat;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelPipeline;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -44,6 +47,10 @@ import java.util.logging.Logger;
  * version-independent packet names and wrappers for every 1.21.x release.
  */
 public final class CompatRuntime {
+    static final String COMPRESSION_WATCHER = "aegisps_compat_compression_watch";
+    static final String PRE_DECOMPRESS_HANDLER = "aegisps_compat_pre_decompress";
+    private static final boolean PAPER_COMPRESSION_EVENTS = detectPaperCompressionEvents();
+
     private final AegisPacketShieldPlugin plugin;
     private final PacketDebugLogger debugLogger;
     private final Logger logger;
@@ -69,6 +76,7 @@ public final class CompatRuntime {
     private volatile long panicUntilNanos = Long.MIN_VALUE;
     private volatile long lastAttackExtensionNanos = Long.MIN_VALUE;
     private volatile PacketListenerAbstract listener;
+    private volatile PacketListenerAbstract sendListener;
     private volatile boolean active = true;
 
     CompatRuntime(AegisPacketShieldPlugin plugin, Settings settings, LegacyMessages messages,
@@ -89,6 +97,22 @@ public final class CompatRuntime {
             }
         };
         PacketEvents.getAPI().getEventManager().registerListener(listener);
+        if (!PAPER_COMPRESSION_EVENTS) {
+            this.sendListener = new PacketListenerAbstract(PacketListenerPriority.MONITOR) {
+                @Override
+                public void onPacketSend(PacketSendEvent event) {
+                    if (event.getPacketType() != PacketType.Login.Server.SET_COMPRESSION) {
+                        return;
+                    }
+                    Object rawChannel = event.getChannel();
+                    if (rawChannel instanceof Channel channel
+                            && !installPreDecompressGuard(channel)) {
+                        channel.eventLoop().execute(() -> installPreDecompressGuard(channel));
+                    }
+                }
+            };
+            PacketEvents.getAPI().getEventManager().registerListener(sendListener);
+        }
     }
 
     public boolean isActive() {
@@ -268,6 +292,12 @@ public final class CompatRuntime {
                 sessions.add(session);
                 CompatSession created = session;
                 channel.closeFuture().addListener(future -> onSessionClosed(created));
+                if (PAPER_COMPRESSION_EVENTS) {
+                    installCompressionWatcher(channel);
+                }
+                if (channel.pipeline().get("decompress") != null) {
+                    installPreDecompressGuard(channel);
+                }
             }
             if (session.isClosing()) {
                 event.setCancelled(true);
@@ -631,6 +661,86 @@ public final class CompatRuntime {
         blocks.saveIfDirty();
     }
 
+    private static boolean detectPaperCompressionEvents() {
+        try {
+            Class.forName("io.papermc.paper.network.ConnectionEvent");
+            return true;
+        } catch (ClassNotFoundException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private void installCompressionWatcher(Channel channel) {
+        if (!channel.isOpen()) {
+            return;
+        }
+        try {
+            ChannelPipeline pipeline = channel.pipeline();
+            if (pipeline.get(COMPRESSION_WATCHER) == null) {
+                pipeline.addLast(COMPRESSION_WATCHER, new CompatCompressionWatcher(this));
+            }
+        } catch (RuntimeException ignored) {
+            // Channel closed during login; no pre-zlib guard is needed for a dead connection.
+        }
+    }
+
+    void onCompressionEvent(Channel channel, String event) {
+        if (!active) {
+            return;
+        }
+        if ("COMPRESSION_THRESHOLD_SET".equals(event)) {
+            if (!installPreDecompressGuard(channel) && channel.isOpen()) {
+                channel.eventLoop().execute(() -> installPreDecompressGuard(channel));
+            }
+        } else if ("COMPRESSION_DISABLED".equals(event)) {
+            try {
+                ChannelPipeline pipeline = channel.pipeline();
+                if (pipeline.get(PRE_DECOMPRESS_HANDLER) != null) {
+                    pipeline.remove(PRE_DECOMPRESS_HANDLER);
+                }
+            } catch (RuntimeException ignored) {
+                // Channel is closing.
+            }
+        }
+    }
+
+    private boolean installPreDecompressGuard(Channel channel) {
+        if (!active || !channel.isOpen()) {
+            return false;
+        }
+        try {
+            ChannelPipeline pipeline = channel.pipeline();
+            if (pipeline.get("decompress") == null) {
+                return false;
+            }
+            if (pipeline.get(PRE_DECOMPRESS_HANDLER) != null) {
+                return true;
+            }
+            if (channel.attr(CompatSession.ATTRIBUTE).get() == null) {
+                return false;
+            }
+            pipeline.addBefore("decompress", PRE_DECOMPRESS_HANDLER,
+                    new CompatPreDecompressGuard(channel, this));
+            return true;
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    void handlePreDecompressViolation(CompatSession session, String check, String detail) {
+        if (!active) {
+            session.closeNow();
+            return;
+        }
+        metrics.frameViolations.increment();
+        if (!"compression-header".equals(check)) {
+            metrics.oversizeFrames.increment();
+        }
+        if (session.beginClosing()) {
+            handleViolation(session, check, detail, false);
+        }
+    }
+
     public void deactivate() {
         if (!active) {
             return;
@@ -644,6 +754,30 @@ public final class CompatRuntime {
             // PacketEvents may already be shutting down
         }
         listener = null;
+        try {
+            if (sendListener != null) {
+                PacketEvents.getAPI().getEventManager().unregisterListener(sendListener);
+            }
+        } catch (Throwable ignored) {
+            // PacketEvents may already be shutting down
+        }
+        sendListener = null;
+        for (CompatSession session : sessions) {
+            Channel channel = session.channel();
+            try {
+                channel.eventLoop().execute(() -> {
+                    ChannelPipeline pipeline = channel.pipeline();
+                    if (pipeline.get(PRE_DECOMPRESS_HANDLER) != null) {
+                        pipeline.remove(PRE_DECOMPRESS_HANDLER);
+                    }
+                    if (pipeline.get(COMPRESSION_WATCHER) != null) {
+                        pipeline.remove(COMPRESSION_WATCHER);
+                    }
+                });
+            } catch (RuntimeException ignored) {
+                // Channel is already closed.
+            }
+        }
     }
 
     public void shutdown() {

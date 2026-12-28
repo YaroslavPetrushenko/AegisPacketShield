@@ -4,6 +4,36 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2026-12-28
+
+### Added
+
+- **Pre-decompression frame guard for the PacketEvents compatibility runtime.** On Paper/Folia it follows
+  Paper's compression event; on Spigot/Bukkit it follows PacketEvents' outbound `SET_COMPRESSION` event.
+  The guard is inserted before the vanilla decompressor, validates the compression header, rejects
+  compressed payloads above `frame-guard.max-compressed-frame-bytes`, and rejects declared decompressed
+  sizes above `frame-guard.max-frame-bytes` before zlib allocates or inflates anything.
+- Dedicated compatibility guard/watcher handlers; all handlers and the outbound listener are detached on
+  compression disable and plugin deactivation.
+
+### Validation
+
+- **31 unit tests** pass.
+- Decompression-bomb suite: **11/11** on Folia 1.21.11, **11/11** on Folia 26.1.2 with Java 25, and
+  **11/11** on Spigot 1.21.11. Each run rejected a 1,048,576 B declared-size bomb (1,039 compressed bytes
+  on the wire) before zlib, rejected a 524,289 B compressed payload before zlib, and still delivered normal
+  compressed traffic to packet guard. Native Paper 1.21.1 passed the same suite **10/10** in 2.1.0.
+- Base runtime smoke coverage from 2.1.0 remains: native Paper 1.21.1 **12/12**, Spigot 1.21.11 **13/13**,
+  Folia 1.21.11 **13/13**, Folia 26.1.2 **13/13**; clean stop and no plugin exceptions.
+
+### Notes
+
+- Folia still uses the PacketEvents compatibility runtime and requires PacketEvents 2.15.1+. Pre-zlib
+  detection depends on the Paper compression event or PacketEvents' outbound compression event; on custom
+  forks that change both, the post-decompression guard remains active.
+- Zero-dependency native coverage beyond Paper 1.21.1, native Folia, operator API/GUI, proxy modules and
+  reproducible comparative benchmarks remain the next milestones.
+
 ## [2.1.0] - 2026-12-28
 
 ### Added
@@ -128,6 +158,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 - Initial private working build (never published). Superseded by 1.0.1.
 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
+[2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.1.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.1.0
 [1.0.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.1
 [1.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.0
