@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.6.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; zero PacketEvents dependency; proxy-aware forwarded client IPs |
-| 2.6.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; proxy-aware forwarded client IPs |
+| 2.7.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; v2.6 protection core plus the reproducible benchmark suite |
+| 2.7.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; v2.6 protection core plus the reproducible benchmark suite |
+| 2.6.0 | Same supported cores as 2.7.0 | Superseded; same protection logic, no benchmark suite |
 | 2.5.0 | Same supported cores as 2.6.0 | Superseded; no proxy-aware client identity |
 | 2.4.0 | Same supported cores as 2.5.0 | Superseded; no adaptive anti-bot or proxy identity |
 | 2.3.0 | Same supported cores as 2.4.0 | Superseded; no public API, history GUI or adaptive anti-bot |

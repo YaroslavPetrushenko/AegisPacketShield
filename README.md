@@ -72,25 +72,25 @@ Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEven
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 (or Java 25 for 26.1.2) and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.6.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.7.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.6.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.6.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.7.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.7.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.6.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.7.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.6.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.6.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.7.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.7.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -278,7 +278,7 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.6.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.7.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
 Unit tests (**62**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
@@ -292,6 +292,7 @@ AegisPacketShield/
 ├─ SECURITY.md
 ├─ LICENSE
 ├─ assets/                         # icon, banner and gallery images
+├─ benchmarks/                     # reproducible Paper benchmark harness, probe and results
 ├─ docs/API.md                     # public service API reference
 ├─ modrinth.md                     # Modrinth project body
 ├─ scripts/generate_assets.py      # reproducible Pillow asset generator

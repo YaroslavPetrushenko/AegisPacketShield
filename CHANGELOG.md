@@ -4,6 +4,40 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.7.0] - 2026-12-28
+
+### Added
+
+- **Reproducible Paper benchmark suite** under `benchmarks/`:
+  - `run-benchmark.js` starts a fresh isolated Paper server for every
+    label/scenario/round, drives real protocol or raw TCP load, and records
+    load outcomes plus server JVM tick, TPS, heap, CPU and GC metrics;
+  - `run.ps1` downloads and SHA-256-verifies the pinned Paper 1.21.11 build 133,
+    resolves the Aegis jar, installs the pinned Node load generator and runs the
+    suite;
+  - `probe/BenchmarkProbe.java` / `BenchmarkProbe.jar` is a plugin-independent
+    probe loaded in vanilla, Aegis and optional LPX runs;
+  - `benchmarks/package-lock.json` pins `minecraft-protocol` 1.68.0;
+  - committed baseline results in `benchmarks/results/2026-12-28-paper-1.21.11/`
+    with `report.md` and raw `results.json`.
+- Scenarios: `legit_load`, `packet_flood`, `mass_disconnect` (Paper cleanup
+  control) and `handshake_flood`.
+- **Legal LPX comparator path**: the harness accepts a licensed official LPX
+  AntiPacketExploit jar via `--lpx-jar` / `run.ps1 -LpxJar`, records its
+  SHA-256 and adds an LPX column. LPX is a paid BuiltByBit resource; the
+  repository neither downloads, decompiles nor redistributes it.
+
+### Notes
+
+- **No protection runtime logic changed from 2.6.0.** The 2.7.0 jar differs in
+  version metadata/config text; the 62 unit tests and 2.6.0 functional/proxy
+  suites remain the applicable protection-behavior coverage. The benchmark
+  additionally exercises 2.7.0 under load.
+- LPX comparison is documented as unavailable in the committed baseline because
+  no licensed jar was available; see the report's comparator-status section.
+- The benchmark measures Paper only. It does not claim Folia/Spigot or untested
+  Paper versions are covered by these performance numbers.
+
 ## [2.6.0] - 2026-12-28
 
 ### Added
@@ -356,6 +390,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.7.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.7.0
 [2.6.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.6.0
 [2.5.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.5.0
 [2.4.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.4.0

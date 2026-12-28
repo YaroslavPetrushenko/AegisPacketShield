@@ -9,3 +9,7 @@ logs/
 *.log
 .DS_Store
 Thumbs.db
+benchmarks/node_modules/
+benchmarks/work/
+benchmarks/results/latest/
+benchmarks/probe/classes/

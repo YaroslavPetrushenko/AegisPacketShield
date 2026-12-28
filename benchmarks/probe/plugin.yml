@@ -1,0 +1,9 @@
+name: BenchmarkProbe
+version: 1.0.0
+main: benchmark.BenchmarkProbe
+api-version: '1.21'
+description: Benchmark-only server probe for AegisPacketShield comparative benchmarks.
+commands:
+  benchprobe:
+    description: Start, stop or snapshot the benchmark probe
+    usage: /benchprobe <start <label>|stop <label>|snapshot>

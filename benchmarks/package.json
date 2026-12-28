@@ -1,0 +1,12 @@
+{
+  "name": "aegis-packet-shield-benchmarks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reproducible load generator for AegisPacketShield comparative benchmarks",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "minecraft-protocol": "1.68.0"
+  }
+}
