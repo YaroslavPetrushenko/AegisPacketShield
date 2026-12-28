@@ -1,4 +1,4 @@
-# AegisPacketShield 2.17.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.18.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -176,6 +176,12 @@ packet-guard:
     rename-chars: 64
     sign-line-chars: 384
     command-block-chars: 2048
+    structure-name-chars: 128
+    structure-metadata-chars: 128
+    jigsaw-name-chars: 128
+    jigsaw-target-chars: 128
+    jigsaw-pool-chars: 128
+    jigsaw-final-state-chars: 2048
     book-pages: 30
     book-page-chars: 1024
     book-total-chars: 18000

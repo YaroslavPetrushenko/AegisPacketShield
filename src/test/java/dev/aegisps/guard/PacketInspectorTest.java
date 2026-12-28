@@ -105,6 +105,45 @@ class PacketInspectorTest {
         assertEquals("container-click-slots", record.check());
     }
 
+    @Test
+    void structureAndJigsawPayloadLimitsSupportLegacyAndRecordAccessors() throws Exception {
+        Settings settings = defaultSettings();
+        String n128 = "n".repeat(128);
+        String n129 = "n".repeat(129);
+        String m128 = "m".repeat(128);
+        String m129 = "m".repeat(129);
+        String f2048 = "f".repeat(2048);
+        String f2049 = "f".repeat(2049);
+
+        assertNull(PacketInspector.validate(
+                "ServerboundSetStructureBlockPacket", new LegacyStructure(n128, m128), settings));
+        assertNull(PacketInspector.validate(
+                "ServerboundSetStructureBlockPacket", new RecordStructure(n128, m128), settings));
+        PacketInspector.Violation structureName = PacketInspector.validate(
+                "ServerboundSetStructureBlockPacket", new LegacyStructure(n129, "ok"), settings);
+        assertEquals("structure-name-length", structureName.check());
+        PacketInspector.Violation structureMetadata = PacketInspector.validate(
+                "ServerboundSetStructureBlockPacket", new RecordStructure("ok", m129), settings);
+        assertEquals("structure-metadata-length", structureMetadata.check());
+
+        assertNull(PacketInspector.validate(
+                "ServerboundSetJigsawBlockPacket", new LegacyJigsaw(n128, n128, n128, f2048), settings));
+        assertNull(PacketInspector.validate(
+                "ServerboundSetJigsawBlockPacket", new RecordJigsaw(n128, n128, n128, f2048), settings));
+        PacketInspector.Violation jigsawName = PacketInspector.validate(
+                "ServerboundSetJigsawBlockPacket", new LegacyJigsaw(n129, "t", "p", "f"), settings);
+        assertEquals("jigsaw-name-length", jigsawName.check());
+        PacketInspector.Violation jigsawTarget = PacketInspector.validate(
+                "ServerboundSetJigsawBlockPacket", new RecordJigsaw("n", n129, "p", "f"), settings);
+        assertEquals("jigsaw-target-length", jigsawTarget.check());
+        PacketInspector.Violation jigsawPool = PacketInspector.validate(
+                "ServerboundSetJigsawBlockPacket", new LegacyJigsaw("n", "t", n129, "f"), settings);
+        assertEquals("jigsaw-pool-length", jigsawPool.check());
+        PacketInspector.Violation jigsawFinalState = PacketInspector.validate(
+                "ServerboundSetJigsawBlockPacket", new RecordJigsaw("n", "t", "p", f2049), settings);
+        assertEquals("jigsaw-final-state-length", jigsawFinalState.check());
+    }
+
     private static Settings defaultSettings() throws Exception {
         try (InputStream stream = PacketInspectorTest.class.getResourceAsStream("/config.yml")) {
             String text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
@@ -140,6 +179,40 @@ class PacketInspectorTest {
         public Map<Integer, String> changedSlots() {
             return slots;
         }
+    }
+
+    private record LegacyStructure(String name, String data) {
+        public String getName() {
+            return name;
+        }
+
+        public String getData() {
+            return data;
+        }
+    }
+
+    private record RecordStructure(String name, String data) {
+    }
+
+    private record LegacyJigsaw(String name, String target, String pool, String finalState) {
+        public String getName() {
+            return name;
+        }
+
+        public String getTarget() {
+            return target;
+        }
+
+        public String getPool() {
+            return pool;
+        }
+
+        public String getFinalState() {
+            return finalState;
+        }
+    }
+
+    private record RecordJigsaw(String name, String target, String pool, String finalState) {
     }
 
     private static ByteBuf encodedBrand(String brand) {

@@ -48,6 +48,12 @@ class SettingsTest {
             assertTrue(settings.packetGuard().rateLimits().containsKey(key), "missing rate limit " + key);
         }
         assertEquals(256, settings.packetGuard().payloadLimits().chatChars());
+        assertEquals(128, settings.packetGuard().payloadLimits().structureNameChars());
+        assertEquals(128, settings.packetGuard().payloadLimits().structureMetadataChars());
+        assertEquals(128, settings.packetGuard().payloadLimits().jigsawNameChars());
+        assertEquals(128, settings.packetGuard().payloadLimits().jigsawTargetChars());
+        assertEquals(128, settings.packetGuard().payloadLimits().jigsawPoolChars());
+        assertEquals(2048, settings.packetGuard().payloadLimits().jigsawFinalStateChars());
         assertEquals(5.0, settings.alertCooldownSeconds());
         assertTrue(settings.antiBot().enabled());
         assertTrue(settings.antiBot().adaptiveRateLimit());
@@ -80,6 +86,26 @@ class SettingsTest {
     }
 
     @Test
+    void legacyPayloadLimitsWithoutStructureAndJigsawKeysUseDefaults() throws Exception {
+        String legacy = bundledConfig()
+                .replaceAll("(?m)^    structure-name-chars: 128\\r?\\n", "")
+                .replaceAll("(?m)^    structure-metadata-chars: 128\\r?\\n", "")
+                .replaceAll("(?m)^    jigsaw-name-chars: 128\\r?\\n", "")
+                .replaceAll("(?m)^    jigsaw-target-chars: 128\\r?\\n", "")
+                .replaceAll("(?m)^    jigsaw-pool-chars: 128\\r?\\n", "")
+                .replaceAll("(?m)^    jigsaw-final-state-chars: 2048\\r?\\n", "");
+        assertFalse(legacy.contains("structure-name-chars"), "fixture must omit the new key");
+        Settings settings = Settings.load(yaml(legacy));
+        Settings.PayloadLimits limits = settings.packetGuard().payloadLimits();
+        assertEquals(128, limits.structureNameChars());
+        assertEquals(128, limits.structureMetadataChars());
+        assertEquals(128, limits.jigsawNameChars());
+        assertEquals(128, limits.jigsawTargetChars());
+        assertEquals(128, limits.jigsawPoolChars());
+        assertEquals(2048, limits.jigsawFinalStateChars());
+    }
+
+    @Test
     void rejectsOutOfRangeSizeAndRate() throws Exception {
         String config = bundledConfig();
         Settings.SettingsException frame = assertThrows(Settings.SettingsException.class,
@@ -94,6 +120,11 @@ class SettingsTest {
         Settings.SettingsException rate = assertThrows(Settings.SettingsException.class,
                 () -> Settings.load(yaml(config.replace("frames-per-second: 100.0", "frames-per-second: 0.0"))));
         assertTrue(rate.getMessage().contains("frame-guard.frames-per-second"));
+
+        Settings.SettingsException structure = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    structure-name-chars: 128", "    structure-name-chars: 0"))));
+        assertTrue(structure.getMessage().contains("packet-guard.payload-limits.structure-name-chars"));
     }
 
     @Test

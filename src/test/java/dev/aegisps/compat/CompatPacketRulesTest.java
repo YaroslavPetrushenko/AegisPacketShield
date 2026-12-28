@@ -1,0 +1,49 @@
+package dev.aegisps.compat;
+
+import dev.aegisps.config.Settings;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStream;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class CompatPacketRulesTest {
+    @Test
+    void structureAndJigsawPayloadLimitsAreValidated() throws Exception {
+        Settings settings = defaultSettings();
+        Settings.PayloadLimits limits = settings.packetGuard().payloadLimits();
+        String n128 = "n".repeat(128);
+        String n129 = "n".repeat(129);
+        String m128 = "m".repeat(128);
+        String m129 = "m".repeat(129);
+        String f2048 = "f".repeat(2048);
+        String f2049 = "f".repeat(2049);
+
+        assertNull(CompatPacketRules.validateStructure(n128, m128, limits));
+        assertEquals("structure-name-length",
+                CompatPacketRules.validateStructure(n129, "ok", limits).check());
+        assertEquals("structure-metadata-length",
+                CompatPacketRules.validateStructure("ok", m129, limits).check());
+
+        assertNull(CompatPacketRules.validateJigsaw(n128, n128, n128, f2048, limits));
+        assertEquals("jigsaw-name-length",
+                CompatPacketRules.validateJigsaw(n129, "t", "p", "f", limits).check());
+        assertEquals("jigsaw-target-length",
+                CompatPacketRules.validateJigsaw("n", n129, "p", "f", limits).check());
+        assertEquals("jigsaw-pool-length",
+                CompatPacketRules.validateJigsaw("n", "t", n129, "f", limits).check());
+        assertEquals("jigsaw-final-state-length",
+                CompatPacketRules.validateJigsaw("n", "t", "p", f2049, limits).check());
+    }
+
+    private static Settings defaultSettings() throws Exception {
+        try (InputStream stream = CompatPacketRulesTest.class.getResourceAsStream("/config.yml")) {
+            String text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            return Settings.load(YamlConfiguration.loadConfiguration(new StringReader(text)));
+        }
+    }
+}

@@ -194,6 +194,12 @@ public record Settings(
                 payload.integerRange("rename-chars", 1, 1_000_000),
                 payload.integerRange("sign-line-chars", 1, 1_000_000),
                 payload.integerRange("command-block-chars", 1, 1_000_000),
+                payloadLimit(payload, "structure-name-chars", 128),
+                payloadLimit(payload, "structure-metadata-chars", 128),
+                payloadLimit(payload, "jigsaw-name-chars", 128),
+                payloadLimit(payload, "jigsaw-target-chars", 128),
+                payloadLimit(payload, "jigsaw-pool-chars", 128),
+                payloadLimit(payload, "jigsaw-final-state-chars", 2048),
                 payload.integerRange("book-pages", 1, 1_000),
                 payload.integerRange("book-page-chars", 1, 1_000_000),
                 payload.integerRange("book-total-chars", 1, 10_000_000),
@@ -222,6 +228,12 @@ public record Settings(
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
         return new Settings(runtimeMode, connection, proxy, attack, frames, packets, antiBot, alertCooldown);
+    }
+
+    private static int payloadLimit(Reader payload, String key, int fallback) {
+        return payload.contains(key)
+                ? payload.integerRange(key, 1, 1_000_000)
+                : fallback;
     }
 
     private static Set<String> normalizeWhitelist(List<String> raw, int ipv6Prefix, String path) {
@@ -356,6 +368,12 @@ public record Settings(
             int renameChars,
             int signLineChars,
             int commandBlockChars,
+            int structureNameChars,
+            int structureMetadataChars,
+            int jigsawNameChars,
+            int jigsawTargetChars,
+            int jigsawPoolChars,
+            int jigsawFinalStateChars,
             int bookPages,
             int bookPageChars,
             int bookTotalChars,

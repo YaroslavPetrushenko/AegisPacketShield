@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.17.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds `blocklistStatus()` API and `/aps status` auto-block cap line |
-| 2.17.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; blocklist status API/status line live-smoke-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.18.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds decoded structure/jigsaw payload limits on both runtimes |
+| 2.18.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; structure/jigsaw payload limits live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.17.0 | Same supported cores as 2.18.0 | Superseded; no structure/jigsaw payload field limits |
 | 2.16.0 | Same supported cores as 2.17.0 | Superseded; no blocklist composition API or auto-block cap status line |
 | 2.15.0 | Same supported cores as 2.16.0 | Superseded; no cap on automatic IP block entries |
 | 2.14.0 | Same supported cores as 2.15.0 | Superseded; no public strike-history API |
@@ -180,6 +181,24 @@ and one manual block at a cap of 100, the API returned 91 active, 90 automatic,
 and persisted YAML retained 90 automatic + 1 manual with the newest automatic
 entry present and the oldest removed. No packet, frame, adaptive-rate,
 strike-policy, proxy or benchmark logic changed from 2.16.0.
+
+Version 2.18.0 adds configurable decoded-payload checks for structure and jigsaw
+blocks: `structure-name-chars` (default 128),
+`structure-metadata-chars` (default 128), `jigsaw-name-chars` (128),
+`jigsaw-target-chars` (128), `jigsaw-pool-chars` (128) and
+`jigsaw-final-state-chars` (default 2048). Native reflection and PacketEvents
+wrappers enforce the same limits before the vanilla handler; older configs
+without these keys use the defaults. **79 unit tests** pass, including
+legacy/record accessors, both validator paths, config fallback and range
+validation. **36/36 live real-packet checks** passed on the final build:
+12/12 each on Paper 26.4.1 native (Java 25), Purpur 26.4 auto PacketEvents 2.15.1
+(Java 25) and Paper 1.21.1 native (Java 21). Each run accepted boundary packets
+and kicked six oversized packets with the expected check names (using
+`structure-metadata-chars: 64` in the smoke config so the 65-character metadata
+packet reached the plugin instead of the vanilla 128-character decoder);
+`/aps status` reported 6 payload violations and zero auto-blocks. No frame,
+connection, adaptive-rate, strike-policy, proxy or benchmark logic changed from
+2.17.0.
 
 ## Reporting a vulnerability
 

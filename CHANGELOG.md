@@ -4,6 +4,58 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.18.0] - 2026-12-28
+
+### Added
+
+- **Structure and jigsaw block payload validation:**
+  - New `packet-guard.payload-limits` keys and defaults:
+    `structure-name-chars: 128`, `structure-metadata-chars: 128`,
+    `jigsaw-name-chars: 128`, `jigsaw-target-chars: 128`,
+    `jigsaw-pool-chars: 128` and `jigsaw-final-state-chars: 2048`.
+  - Native Netty reflection validates `ServerboundSetStructureBlockPacket`
+    name/metadata and `ServerboundSetJigsawBlockPacket`
+    name/target/pool/final-state before the vanilla handler.
+  - The PacketEvents compatibility runtime validates the equivalent
+    `UPDATE_STRUCTURE_BLOCK` and `UPDATE_JIGSAW_BLOCK` wrappers.
+  - Over-limit fields produce `structure-name-length`,
+    `structure-metadata-length`, `jigsaw-name-length`,
+    `jigsaw-target-length`, `jigsaw-pool-length` or
+    `jigsaw-final-state-length` payload violations and the normal kick/alert
+    path.
+  - Older configs without the new keys use the defaults; values are validated
+    as positive integers up to 1,000,000. Debug-log descriptions include only
+    field lengths for these packets.
+
+### Notes
+
+- **No frame, connection, adaptive-rate, strike-policy, proxy or benchmark
+  logic changed from 2.17.0.** This release expands decoded payload inspection;
+  rate limits for structure/jigsaw and structure generation were already
+  present.
+- Existing final-build evidence for unchanged paths remains applicable:
+  255/255 payload/rate (the original six payload families), 48/48 pre-zlib,
+  30/30 restart persistence, 18/18 `/aps strikes`, 8/8 strike API, 26/26
+  automatic-cap and 34/34 blocklist-status smoke, plus the Paper 26.4.1
+  benchmark (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **79 unit tests** pass on the final 2.18.0 build, covering structure/jigsaw
+  validation via legacy and record accessors in the native inspector, the
+  PacketEvents validator helpers, default/range config parsing and legacy
+  config fallback.
+- **36/36 live real-packet checks** on the final build, **12/12** on each of:
+  Paper 26.4.1 native (Java 25), Purpur 26.4 auto-PacketEvents 2.15.1 (Java 25)
+  and Paper 1.21.1 native (Java 21).
+- Each run accepted valid boundary packets (structure name 128, jigsaw
+  name/target/pool 128, jigsaw final-state 2048; smoke
+  `structure-metadata-chars: 64` accepted metadata 64) and kicked six oversized
+  packets with the expected check: structure name 129, metadata 65, jigsaw
+  name/target/pool 129 and final-state 2049. `/aps status` reported 6 payload
+  violations and zero auto-blocks; shutdowns were clean with no plugin errors.
+
 ## [2.17.0] - 2026-12-28
 
 ### Added
@@ -874,6 +926,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.18.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.18.0
 [2.17.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.17.0
 [2.16.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.16.0
 [2.15.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.15.0

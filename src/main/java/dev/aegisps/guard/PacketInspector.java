@@ -107,6 +107,8 @@ public final class PacketInspector {
             case "ServerboundSignUpdatePacket" -> validateSign(packet, limits.signLineChars());
             case "ServerboundSetCommandBlockPacket", "ServerboundSetCommandMinecartPacket" ->
                     checkLength("command-block", string(packet, "getCommand"), limits.commandBlockChars());
+            case "ServerboundSetStructureBlockPacket" -> validateStructure(packet, limits);
+            case "ServerboundSetJigsawBlockPacket" -> validateJigsaw(packet, limits);
             case "ServerboundEditBookPacket" -> validateBook(packet, limits);
             case "ServerboundContainerClickPacket" -> validateContainerClick(packet, limits);
             case "ServerboundCustomPayloadPacket" -> validateCustomPayload(packet, limits);
@@ -167,6 +169,36 @@ public final class PacketInspector {
             }
         }
         return null;
+    }
+
+    private static Violation validateStructure(Object packet, Settings.PayloadLimits limits) {
+        Violation name = checkLength("structure-name",
+                stringAny(packet, "getName", "name"), limits.structureNameChars());
+        if (name != null) {
+            return name;
+        }
+        return checkLength("structure-metadata",
+                stringAny(packet, "getData", "data"), limits.structureMetadataChars());
+    }
+
+    private static Violation validateJigsaw(Object packet, Settings.PayloadLimits limits) {
+        Violation name = checkLength("jigsaw-name",
+                stringAny(packet, "getName", "name"), limits.jigsawNameChars());
+        if (name != null) {
+            return name;
+        }
+        Violation target = checkLength("jigsaw-target",
+                stringAny(packet, "getTarget", "target"), limits.jigsawTargetChars());
+        if (target != null) {
+            return target;
+        }
+        Violation pool = checkLength("jigsaw-pool",
+                stringAny(packet, "getPool", "pool"), limits.jigsawPoolChars());
+        if (pool != null) {
+            return pool;
+        }
+        return checkLength("jigsaw-final-state",
+                stringAny(packet, "getFinalState", "finalState"), limits.jigsawFinalStateChars());
     }
 
     private static Violation validateContainerClick(Object packet, Settings.PayloadLimits limits) {
@@ -323,6 +355,14 @@ public final class PacketInspector {
                 case "ServerboundRenameItemPacket" -> "chars=" + length(string(packet, "getName"));
                 case "ServerboundSetCommandBlockPacket", "ServerboundSetCommandMinecartPacket" ->
                         "chars=" + length(string(packet, "getCommand"));
+                case "ServerboundSetStructureBlockPacket" ->
+                        "name=" + length(stringAny(packet, "getName", "name"))
+                                + ",metadata=" + length(stringAny(packet, "getData", "data"));
+                case "ServerboundSetJigsawBlockPacket" ->
+                        "name=" + length(stringAny(packet, "getName", "name"))
+                                + ",target=" + length(stringAny(packet, "getTarget", "target"))
+                                + ",pool=" + length(stringAny(packet, "getPool", "pool"))
+                                + ",final-state=" + length(stringAny(packet, "getFinalState", "finalState"));
                 case "ServerboundSignUpdatePacket" -> describeSign(packet);
                 case "ServerboundEditBookPacket" -> describeBook(packet);
                 case "ServerboundContainerClickPacket" -> {

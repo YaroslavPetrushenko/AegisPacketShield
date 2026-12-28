@@ -1,6 +1,7 @@
 package dev.aegisps.compat;
 
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.resources.ResourceLocation;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientChatCommand;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientChatCommandUnsigned;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientChatMessage;
@@ -8,9 +9,11 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCl
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientEditBook;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientNameItem;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPluginMessage;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientSetStructureBlock;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTabComplete;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateCommandBlock;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateCommandBlockMinecart;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateJigsawBlock;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateSign;
 import dev.aegisps.config.Settings;
 
@@ -109,6 +112,19 @@ final class CompatPacketRules {
                     new WrapperPlayClientUpdateCommandBlock(event).getCommand(), limits.commandBlockChars());
             case "UPDATE_COMMAND_BLOCK_MINECART" -> checkLength("command-block",
                     new WrapperPlayClientUpdateCommandBlockMinecart(event).getCommand(), limits.commandBlockChars());
+            case "UPDATE_STRUCTURE_BLOCK" -> {
+                WrapperPlayClientSetStructureBlock wrapper = new WrapperPlayClientSetStructureBlock(event);
+                yield validateStructure(wrapper.getName(), wrapper.getData(), limits);
+            }
+            case "UPDATE_JIGSAW_BLOCK" -> {
+                WrapperPlayClientUpdateJigsawBlock wrapper = new WrapperPlayClientUpdateJigsawBlock(event);
+                yield validateJigsaw(
+                        resourceString(wrapper.getName()),
+                        wrapper.getTarget().map(CompatPacketRules::resourceString).orElse(null),
+                        resourceString(wrapper.getPool()),
+                        wrapper.getFinalState(),
+                        limits);
+            }
             case "EDIT_BOOK" -> validateBook(new WrapperPlayClientEditBook(event), limits);
             case "CLICK_WINDOW" -> validateClickWindow(new WrapperPlayClientClickWindow(event), limits);
             case "PLUGIN_MESSAGE" -> validatePluginMessage(new WrapperPlayClientPluginMessage(event), limits);
@@ -121,6 +137,38 @@ final class CompatPacketRules {
         return length > max
                 ? new Violation(check + "-length", "length " + length + " > " + max)
                 : null;
+    }
+
+    static Violation validateStructure(String name, String metadata, Settings.PayloadLimits limits) {
+        Violation nameViolation = checkLength("structure-name", name, limits.structureNameChars());
+        return nameViolation != null
+                ? nameViolation
+                : checkLength("structure-metadata", metadata, limits.structureMetadataChars());
+    }
+
+    static Violation validateJigsaw(
+            String name,
+            String target,
+            String pool,
+            String finalState,
+            Settings.PayloadLimits limits
+    ) {
+        Violation nameViolation = checkLength("jigsaw-name", name, limits.jigsawNameChars());
+        if (nameViolation != null) {
+            return nameViolation;
+        }
+        Violation targetViolation = checkLength("jigsaw-target", target, limits.jigsawTargetChars());
+        if (targetViolation != null) {
+            return targetViolation;
+        }
+        Violation poolViolation = checkLength("jigsaw-pool", pool, limits.jigsawPoolChars());
+        return poolViolation != null
+                ? poolViolation
+                : checkLength("jigsaw-final-state", finalState, limits.jigsawFinalStateChars());
+    }
+
+    private static String resourceString(ResourceLocation resource) {
+        return resource == null ? null : resource.toString();
     }
 
     private static Violation validateSign(String[] lines, int maxLineChars) {

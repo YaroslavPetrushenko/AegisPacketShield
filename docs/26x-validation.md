@@ -210,6 +210,40 @@ changes; these fixes remain in 2.10.0:
 The legacy accessors remain supported for 1.21.x and earlier 26.x builds. The
 unit-test suite has **65 tests**.
 
+## Structure and jigsaw payload validation on 2.18.0
+
+The final 2.18.0 build passed **12/12** checks on each of three live runs:
+Paper 26.4.1 native (Java 25.0.5.1), Purpur 26.4 with PacketEvents 2.15.1
+(Java 25.0.5.1) and Paper 1.21.1 native (Java 21), for **36/36** checks total.
+The 26.x client was `@wp2508/minecraft-protocol` 1.69.10; the 1.21.1 client was
+`minecraft-protocol` 1.68.0. Each client joined in offline mode and wrote real
+serverbound `update_structure_block` and `update_jigsaw_block` packets.
+
+With the bundled limits, the smoke also set `structure-metadata-chars: 64` so
+the metadata over-limit packet could reach the plugin: the vanilla
+`update_structure_block` decoder already rejects metadata above 128 characters,
+so a default-limit over-limit packet would never reach AegisPacketShield. This
+config override tests the plugin's configurable metadata check directly; the
+default remains 128 and is covered by unit tests.
+
+Each run verified:
+
+- valid boundary packets were accepted (structure name 128, metadata 64 in the
+  smoke config, jigsaw name/target/pool 128 and final-state 2048);
+- six oversized packets were kicked with the expected check in the kick reason:
+  structure name 129 (`structure-name-length`), structure metadata 65
+  (`structure-metadata-length`), jigsaw name/target/pool 129
+  (`jigsaw-name-length`, `jigsaw-target-length`, `jigsaw-pool-length`) and
+  jigsaw final-state 2049 (`jigsaw-final-state-length`);
+- `/aps status` reported **6 payload violations** and **0 auto-blocks**;
+- the runtime mode matched the server (`native-netty` or
+  `packetevents-compat`) and the server shut down cleanly with no plugin
+  errors.
+
+`PacketInspectorTest` and `CompatPacketRulesTest` cover the native and
+PacketEvents validators directly, including legacy/record accessor variants and
+config fallback; `SettingsTest` covers the default/range errors.
+
 ## Scope and limitations
 
 - Some payload boundaries (chat length, command length, book-page length and

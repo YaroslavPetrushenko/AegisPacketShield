@@ -29,7 +29,7 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 - **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake and per-session frame/byte/packet budgets in 5% steps down to a configurable floor, then recovers after calm. Repeat auto-blocks for the same IP escalate by a configured multiplier up to `max-block-seconds`; strike history persists in `block-strikes.yml` across restarts, is bounded by `max-strike-entries`, and a manual unban forgets it.
 - **Proxy-aware client IPs:** behind Velocity modern/legacy forwarding or BungeeCord forwarding, logged-in players use the server-forwarded real IP for the blocklist, per-IP session limit, packet auto-blocks, eviction and logs. Optional `proxy.trusted-proxies` IP/CIDR rules restrict which TCP peers may supply forwarded addresses.
 - **Packet/frame guard:** both runtimes reject oversized compressed/declared frames before zlib, then enforce max decompressed size, per-session frame and byte rate, server-wide budget, and an immediate overload signal. Native Paper/Folia runs the frame guard before packet decoding; the compatibility runtime runs it through PacketEvents.
-- **Packet guard:** 34 configurable packet-family limits plus payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
+- **Packet guard:** 34 configurable packet-family limits plus payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks, structure/jigsaw fields and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
 - **Developer API:** a public `AegisPacketShieldApi` service for live metrics, recent violations, blocklist access and composition summaries, active strike-history summaries and block/unblock control, safe from async and Folia threads.
 - **Fail-closed startup:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with an explanatory log message.
@@ -72,14 +72,14 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 ### Paper/Folia 1.21.x and 26.x (zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.17.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.18.0.jar` into `plugins/`.
 3. Restart. Check the console for `enabled in native-netty mode`.
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (1.21.x) or Java 25 (26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/`.
-3. Put `AegisPacketShield-2.17.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.18.0.jar` into `plugins/` and restart.
 4. Confirm the console reports `enabled in packetevents-compat mode`.
 
 If PacketEvents is absent on a server that needs it, AegisPacketShield disables itself and prints the exact requirement.
@@ -193,6 +193,8 @@ Version 2.15.0 exposes the same strike observability through the public API. `st
 Version 2.16.0 bounds automatic IP blocks with `connection-guard.auto-block.max-entries` (default 50,000, range 100–10,000,000). When active automatic entries exceed the cap, the oldest are evicted in a batch to about 90%; manual and permanent blocks are never evicted. `blocked-ips.yml` persists an `automatic` flag, legacy entries without it are inferred from automatic reason strings, and enforcement runs on auto-block creation, startup load, maintenance and `/aps reload`. **75 unit tests** cover cap eviction/persistence, legacy-flag inference and config defaults/ranges; **26/26 live startup cap checks** passed (13/13 Paper 26.4.1 native, 13/13 Purpur 26.4 auto-PacketEvents) with 130 legacy automatic blocks + 1 manual block at a limit of 100, leaving 90 automatic + 1 manual. No packet/frame/adaptive-rate/strike-policy/proxy/benchmark semantics changed from 2.15.0.
 
 Version 2.17.0 exposes automatic-block cap state to operators. `/aps status` adds an `Auto-block cap:` line with active automatic/manual counts, the configured cap and automatic cap evictions since startup; `blocklistStatus()` returns the same data as `BlocklistStatus` (`activeEntries`, `automaticEntries`, `manualEntries`, `maxAutomaticEntries`, `automaticEvictions`) via a default API method. Only active, unexpired blocks are counted; the eviction counter resets on startup load and not on `/aps reload`. **76 unit tests** and **34/34 live API/status checks** (17/17 Paper 26.4.1 native, 17/17 Purpur 26.4 auto-PacketEvents) cover a cap of 100 with 130 legacy automatic + 1 manual block, showing 91 active / 90 automatic / 1 manual / 40 evictions and the matching `/aps status` line. No packet/frame/adaptive-rate/strike-policy/proxy/benchmark semantics changed from 2.16.0.
+
+Version 2.18.0 adds decoded-payload limits for structure and jigsaw blocks: `structure-name-chars` (128), `structure-metadata-chars` (128), `jigsaw-name-chars` (128), `jigsaw-target-chars` (128), `jigsaw-pool-chars` (128) and `jigsaw-final-state-chars` (2048), all configurable and defaulted when absent from older configs. Both native and PacketEvents runtimes validate these fields before the vanilla handler. **79 unit tests** and **36/36 live packet checks** (12/12 each on Paper 26.4.1 native, Purpur 26.4 auto-PacketEvents and Paper 1.21.1 native) accepted boundary packets and kicked six oversized cases with `structure-name-length`, `structure-metadata-length`, `jigsaw-name-length`, `jigsaw-target-length`, `jigsaw-pool-length` and `jigsaw-final-state-length`; `/aps status` reported 6 payload violations and zero auto-blocks. No frame/connection/adaptive-rate/strike-policy/proxy/benchmark semantics changed from 2.17.0.
 
 Read the [full validation and setup guide](https://github.com/YaroslavPetrushenko/AegisPacketShield#security-validation).
 
