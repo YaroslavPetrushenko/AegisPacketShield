@@ -76,6 +76,9 @@ public final class GuardRuntime {
         this.alerts = new AlertService(plugin, () -> this.messages);
         this.blockStore = new IpBlockStore(new File(plugin.getDataFolder(), "blocked-ips.yml"), plugin.getLogger());
         this.blockStore.load();
+        this.blockStore.enforceAutomaticLimit(
+                settings.connectionGuard().autoBlock().maxEntries(), System.currentTimeMillis());
+        this.blockStore.saveIfDirty();
         EscalatingBlockStore escalationStore = new EscalatingBlockStore(
                 new File(plugin.getDataFolder(), "block-strikes.yml"), plugin.getLogger());
         this.guard = new ConnectionGuard(settings, blockStore, escalationStore, metrics, alerts, System::nanoTime);

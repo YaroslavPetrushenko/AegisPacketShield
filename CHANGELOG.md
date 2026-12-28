@@ -4,6 +4,47 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.16.0] - 2026-12-28
+
+### Added
+
+- **Bounded automatic IP blocklist:**
+  - `connection-guard.auto-block.max-entries` (default 50,000, range
+    100–10,000,000) caps active automatic blocks in memory and in
+    `blocked-ips.yml`.
+  - When the cap is exceeded, the oldest automatic entries are evicted in a
+    batch down to about 90% of the cap. Manual and permanent blocks are never
+    evicted.
+  - `blocked-ips.yml` now persists an `automatic` flag. Legacy entries without
+    the flag are treated as automatic when their reason is
+    `connection limit exceeded` or starts with `packet exploit: `.
+  - Enforcement runs on auto-block creation, startup load, periodic maintenance
+    and `/aps reload`; older configs without `max-entries` use the default.
+
+### Notes
+
+- **No packet, frame, adaptive-rate, strike-policy, proxy or benchmark logic
+  changed from 2.15.0.** This release only bounds the automatic portion of the
+  persistent blocklist and records its origin.
+- Existing final-build evidence for unchanged paths remains applicable:
+  255/255 payload/rate, 48/48 pre-zlib, 30/30 restart persistence, 18/18
+  `/aps strikes` command smoke, 8/8 API smoke and the Paper 26.4.1 benchmark
+  (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **75 unit tests** pass on the final 2.16.0 build, including automatic-cap
+  eviction and persistence, manual-block retention, legacy flag inference and
+  config default/range validation.
+- **26/26 live startup cap checks** on Java 25: **13/13** on Paper 26.4.1
+  native and **13/13** on Purpur 26.4 auto-PacketEvents. With
+  `max-entries: 100` and a seeded `blocked-ips.yml` containing 130 legacy
+  automatic blocks plus one manual block, the API and persisted YAML showed 90
+  automatic + 1 manual entries, the oldest automatic entries evicted, the newest
+  retained, legacy flags inferred and written as `automatic`, and a clean
+  shutdown with no plugin errors.
+
 ## [2.15.0] - 2026-12-28
 
 ### Added
@@ -786,6 +827,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.16.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.16.0
 [2.15.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.15.0
 [2.14.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.14.0
 [2.13.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.13.0

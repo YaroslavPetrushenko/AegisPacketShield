@@ -54,7 +54,14 @@ public final class IpBlockStore {
                 long expiresAt = toLong(raw.get("expires-at"));
                 long createdAt = toLong(raw.get("created-at"));
                 String reason = raw.get("reason") instanceof String text ? text : "Not specified";
-                blocks.put(ip, new BlockEntry(ip, expiresAt, reason, createdAt));
+                boolean automatic;
+                if (raw.get("automatic") instanceof Boolean flag) {
+                    automatic = flag;
+                } else {
+                    automatic = reason.startsWith("packet exploit: ")
+                            || reason.equals("connection limit exceeded");
+                }
+                blocks.put(ip, new BlockEntry(ip, expiresAt, reason, createdAt, automatic));
             }
             long now = System.currentTimeMillis();
             boolean removed = blocks.values().removeIf(entry -> entry.isExpired(now));
@@ -118,9 +125,58 @@ public final class IpBlockStore {
      * @return true when the key was not actively blocked before this call
      */
     public boolean block(String ipKey, long expiresAtMillis, String reason, long nowMillis) {
-        BlockEntry previous = blocks.put(ipKey, new BlockEntry(ipKey, expiresAtMillis, reason, nowMillis));
+        return block(ipKey, expiresAtMillis, reason, nowMillis, false);
+    }
+
+    /**
+     * Adds or replaces a block, marking whether it was created by an automatic
+     * defense path. Only automatic entries are eligible for cap eviction.
+     */
+    public boolean block(
+            String ipKey,
+            long expiresAtMillis,
+            String reason,
+            long nowMillis,
+            boolean automatic
+    ) {
+        BlockEntry previous = blocks.put(ipKey,
+                new BlockEntry(ipKey, expiresAtMillis, reason, nowMillis, automatic));
         dirty.set(true);
         return previous == null || previous.isExpired(nowMillis);
+    }
+
+    /**
+     * Prunes expired entries and removes the oldest automatic blocks when their
+     * active count exceeds the cap, trimming in a batch to about 90% of the cap.
+     * Manual and permanent blocks are never evicted by this method.
+     */
+    public void enforceAutomaticLimit(int maxEntries, long nowMillis) {
+        prune(nowMillis);
+        if (maxEntries < 1) {
+            return;
+        }
+        List<BlockEntry> automatic = new ArrayList<>();
+        for (BlockEntry entry : blocks.values()) {
+            if (entry.automatic() && !entry.isExpired(nowMillis)) {
+                automatic.add(entry);
+            }
+        }
+        if (automatic.size() <= maxEntries) {
+            return;
+        }
+        int target = Math.max(0, maxEntries - Math.max(1, maxEntries / 10));
+        int remaining = automatic.size() - target;
+        automatic.sort(Comparator.comparingLong(BlockEntry::createdAtMillis)
+                .thenComparing(BlockEntry::ip));
+        for (BlockEntry entry : automatic) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (blocks.remove(entry.ip(), entry)) {
+                dirty.set(true);
+                remaining--;
+            }
+        }
     }
 
     public boolean unblock(String ipKey) {
@@ -176,7 +232,8 @@ public final class IpBlockStore {
         yaml.options().setHeader(List.of(
                 "AegisPacketShield: persistent and temporary IP blocks.",
                 "This file is managed by the plugin; manual edits are allowed while the server is stopped.",
-                "expires-at is a Unix timestamp in milliseconds; 0 means a permanent block."
+                "expires-at is a Unix timestamp in milliseconds; 0 means a permanent block.",
+                "automatic marks defense-created blocks; only those are eligible for the auto-block cap."
         ));
         List<Map<String, Object>> serialized = new ArrayList<>();
         long now = System.currentTimeMillis();
@@ -189,6 +246,7 @@ public final class IpBlockStore {
             item.put("expires-at", entry.expiresAtMillis());
             item.put("created-at", entry.createdAtMillis());
             item.put("reason", entry.reason());
+            item.put("automatic", entry.automatic());
             serialized.add(item);
         }
         yaml.set("blocked", serialized);
@@ -202,7 +260,17 @@ public final class IpBlockStore {
         }
     }
 
-    public record BlockEntry(String ip, long expiresAtMillis, String reason, long createdAtMillis) {
+    public record BlockEntry(
+            String ip,
+            long expiresAtMillis,
+            String reason,
+            long createdAtMillis,
+            boolean automatic
+    ) {
+        public BlockEntry(String ip, long expiresAtMillis, String reason, long createdAtMillis) {
+            this(ip, expiresAtMillis, reason, createdAtMillis, false);
+        }
+
         public boolean permanent() {
             return expiresAtMillis <= 0L;
         }

@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.15.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds public `strikes(int)` and `strikeStatus()` API |
-| 2.15.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; strike API live-smoke-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.16.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; caps automatic IP blocklist entries without evicting manual blocks |
+| 2.16.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; automatic-block cap live-smoke-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.15.0 | Same supported cores as 2.16.0 | Superseded; no cap on automatic IP block entries |
 | 2.14.0 | Same supported cores as 2.15.0 | Superseded; no public strike-history API |
 | 2.13.0 | Same supported cores as 2.14.0 | Superseded; no `/aps strikes` command or strike status counters |
 | 2.12.0 | Same supported cores as 2.13.0 | Superseded; no `max-strike-entries` bound |
@@ -148,6 +149,19 @@ bounded in-memory policy and never perform file I/O. **72 unit tests** pass; liv
 API smoke passed 4/4 on Paper 26.4.1 native and 4/4 on Purpur 26.4 with
 PacketEvents 2.15.1 using seeded active and expired strike entries. No protection
 policy, packet, frame, proxy or benchmark logic changed from 2.14.0.
+
+Version 2.16.0 bounds the persistent IP blocklist for automatic defense
+entries. `connection-guard.auto-block.max-entries` (default 50,000, range
+100–10,000,000) caps active automatic blocks in memory and `blocked-ips.yml`;
+when exceeded, the oldest automatic entries are evicted in a batch down to
+about 90% of the cap. Manual and permanent blocks are never evicted. The file
+persists an `automatic` flag; legacy entries without it are inferred from the
+known automatic reason strings. Enforcement runs when an auto-block is created,
+at startup, during maintenance and on reload. **75 unit tests** pass; **26/26**
+live startup cap checks passed on Paper 26.4.1 native (13/13) and Purpur 26.4
+with PacketEvents 2.15.1 (13/13) using a seeded blocklist with 130 legacy
+automatic blocks and one manual block at a limit of 100. No packet, frame,
+adaptive-rate, strike-policy, proxy or benchmark logic changed from 2.15.0.
 
 ## Reporting a vulnerability
 

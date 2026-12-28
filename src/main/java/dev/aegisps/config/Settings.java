@@ -69,12 +69,16 @@ public record Settings(
                 root.stringList("connection-guard.whitelist"), ipv6Prefix, "connection-guard.whitelist");
 
         Reader autoBlockSection = root.section("connection-guard.auto-block");
+        int maxAutoBlockEntries = autoBlockSection.contains("max-entries")
+                ? autoBlockSection.integerRange("max-entries", 100, 10_000_000)
+                : 50_000;
         AutoBlockConfig autoBlock = new AutoBlockConfig(
                 autoBlockSection.bool("enabled"),
                 autoBlockSection.integerRange("violations", 1, 1_000_000),
                 autoBlockSection.integerRange("window-seconds", 1, 86_400),
                 autoBlockSection.integerRange("duration-seconds", 1, 31_536_000),
-                autoBlockSection.bool("block-on-packet-violation")
+                autoBlockSection.bool("block-on-packet-violation"),
+                maxAutoBlockEntries
         );
 
         ConnectionGuardConfig connection = new ConnectionGuardConfig(
@@ -257,7 +261,8 @@ public record Settings(
             int violations,
             int windowSeconds,
             int durationSeconds,
-            boolean blockOnPacketViolation
+            boolean blockOnPacketViolation,
+            int maxEntries
     ) {
     }
 

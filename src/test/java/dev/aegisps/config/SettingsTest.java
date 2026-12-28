@@ -37,6 +37,7 @@ class SettingsTest {
         assertEquals(64, settings.connectionGuard().ipv6PrefixLength());
         assertEquals(6, settings.connectionGuard().maxConnectionsPerIp());
         assertEquals(8, settings.connectionGuard().autoBlock().violations());
+        assertEquals(50_000, settings.connectionGuard().autoBlock().maxEntries());
         assertEquals(0, settings.connectionGuard().whitelist().size());
         assertEquals(524288, settings.frameGuard().maxFrameBytes());
         assertEquals(524288, settings.frameGuard().maxCompressedFrameBytes());
@@ -68,6 +69,14 @@ class SettingsTest {
         assertFalse(legacy.contains("max-strike-entries"), "fixture must omit the new key");
         Settings settings = Settings.load(yaml(legacy));
         assertEquals(50_000, settings.antiBot().maxStrikeEntries());
+    }
+
+    @Test
+    void legacyAutoBlockSectionWithoutEntryCapUsesDefault() throws Exception {
+        String legacy = bundledConfig().replaceAll("(?m)^    max-entries: 50000\\r?\\n", "");
+        assertFalse(legacy.contains("max-entries"), "fixture must omit the new key");
+        Settings settings = Settings.load(yaml(legacy));
+        assertEquals(50_000, settings.connectionGuard().autoBlock().maxEntries());
     }
 
     @Test
@@ -173,6 +182,10 @@ class SettingsTest {
         Settings.SettingsException strikeCap = assertThrows(Settings.SettingsException.class,
                 () -> Settings.load(yaml(config.replace("max-strike-entries: 50000", "max-strike-entries: 99"))));
         assertTrue(strikeCap.getMessage().contains("anti-bot.max-strike-entries"));
+
+        Settings.SettingsException blockCap = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    max-entries: 50000", "    max-entries: 99"))));
+        assertTrue(blockCap.getMessage().contains("connection-guard.auto-block.max-entries"));
     }
 
     @Test

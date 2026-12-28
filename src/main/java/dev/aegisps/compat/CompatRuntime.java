@@ -106,6 +106,9 @@ public final class CompatRuntime {
         this.alerts = new CompatAlertService(plugin, () -> this.messages);
         this.blocks = new IpBlockStore(new File(plugin.getDataFolder(), "blocked-ips.yml"), logger);
         this.blocks.load();
+        this.blocks.enforceAutomaticLimit(
+                settings.connectionGuard().autoBlock().maxEntries(), System.currentTimeMillis());
+        this.blocks.saveIfDirty();
         EscalatingBlockStore escalationStore = new EscalatingBlockStore(
                 new File(plugin.getDataFolder(), "block-strikes.yml"), logger);
         this.adaptive = new AdaptiveRateController(settings.antiBot(), clock);
@@ -489,6 +492,7 @@ public final class CompatRuntime {
                 frames.globalFramesPerSecond(), frames.globalFrameBurst(), clock);
         adaptive.reconfigure(newSettings.antiBot());
         escalation.reconfigure(newSettings.antiBot());
+        blocks.enforceAutomaticLimit(connection.autoBlock().maxEntries(), System.currentTimeMillis());
         synchronized (attackLock) {
             handshakeOverloads.clear();
             frameOverloads.clear();
@@ -812,8 +816,9 @@ public final class CompatRuntime {
         }
         long effectiveSeconds = escalation.durationSeconds(ipKey, durationSeconds);
         long expiresAt = effectiveSeconds > 0L ? nowMillis + effectiveSeconds * 1000L : 0L;
-        boolean newlyBlocked = blocks.block(ipKey, expiresAt, reason, nowMillis);
+        boolean newlyBlocked = blocks.block(ipKey, expiresAt, reason, nowMillis, true);
         if (newlyBlocked) {
+            blocks.enforceAutomaticLimit(settings.connectionGuard().autoBlock().maxEntries(), nowMillis);
             metrics.autoBlocks.increment();
             if (effectiveSeconds > durationSeconds) {
                 metrics.escalatedBlocks.increment();
@@ -918,8 +923,9 @@ public final class CompatRuntime {
         Settings.ConnectionGuardConfig config = settings.connectionGuard();
         long retention = Math.max(300L, config.autoBlock().windowSeconds() * 4L) * 1_000_000_000L;
         ipStates.entrySet().removeIf(entry -> entry.getValue().isIdle(now, retention));
-        escalation.maintenance(System.currentTimeMillis());
-        blocks.prune(System.currentTimeMillis());
+        long nowMillis = System.currentTimeMillis();
+        escalation.maintenance(nowMillis);
+        blocks.enforceAutomaticLimit(config.autoBlock().maxEntries(), nowMillis);
         blocks.saveIfDirty();
     }
 

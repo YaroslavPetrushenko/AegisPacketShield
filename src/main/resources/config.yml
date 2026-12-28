@@ -1,4 +1,4 @@
-# AegisPacketShield 2.15.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.16.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -46,6 +46,9 @@ connection-guard:
     # Also block the IP for packet/frame violations (exploits). Off by default:
     # other players behind the same NAT may be affected.
     block-on-packet-violation: false
+    # Maximum automatic block entries kept in the blocklist. When exceeded,
+    # oldest automatic entries are evicted in batches; manual blocks are kept.
+    max-entries: 50000
 
 proxy:
   # Use the client address already forwarded by Paper/Spigot for logged-in
