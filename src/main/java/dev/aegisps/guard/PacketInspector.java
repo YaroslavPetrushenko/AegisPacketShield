@@ -100,7 +100,8 @@ public final class PacketInspector {
             case "ServerboundChatCommandPacket", "ServerboundChatCommandSignedPacket" ->
                     checkLength("command", string(packet, "command"), limits.commandChars());
             case "ServerboundCommandSuggestionPacket" ->
-                    checkLength("command-suggestion", string(packet, "getCommand"), limits.suggestionChars());
+                    checkLength("command-suggestion", stringAny(packet, "getCommand", "command"),
+                            limits.suggestionChars());
             case "ServerboundRenameItemPacket" ->
                     checkLength("rename-item", string(packet, "getName"), limits.renameChars());
             case "ServerboundSignUpdatePacket" -> validateSign(packet, limits.signLineChars());
@@ -122,7 +123,7 @@ public final class PacketInspector {
     }
 
     private static Violation validateSign(Object packet, int maxLineChars) {
-        String[] lines = (String[]) Reflect.call(packet, "getLines");
+        String[] lines = lines(packet);
         if (lines == null) {
             return null;
         }
@@ -169,7 +170,7 @@ public final class PacketInspector {
     }
 
     private static Violation validateContainerClick(Object packet, Settings.PayloadLimits limits) {
-        Object changed = Reflect.call(packet, "getChangedSlots");
+        Object changed = Reflect.callAny(packet, "getChangedSlots", "changedSlots");
         int slots = -1;
         if (changed instanceof Map<?, ?> map) {
             slots = map.size();
@@ -318,14 +319,14 @@ public final class PacketInspector {
                 case "ServerboundChatCommandPacket", "ServerboundChatCommandSignedPacket" ->
                         "chars=" + length(string(packet, "command"));
                 case "ServerboundCommandSuggestionPacket" ->
-                        "chars=" + length(string(packet, "getCommand"));
+                        "chars=" + length(stringAny(packet, "getCommand", "command"));
                 case "ServerboundRenameItemPacket" -> "chars=" + length(string(packet, "getName"));
                 case "ServerboundSetCommandBlockPacket", "ServerboundSetCommandMinecartPacket" ->
                         "chars=" + length(string(packet, "getCommand"));
                 case "ServerboundSignUpdatePacket" -> describeSign(packet);
                 case "ServerboundEditBookPacket" -> describeBook(packet);
                 case "ServerboundContainerClickPacket" -> {
-                    Object changed = Reflect.call(packet, "getChangedSlots");
+                    Object changed = Reflect.callAny(packet, "getChangedSlots", "changedSlots");
                     yield "changed-slots=" + (changed instanceof Map<?, ?> map ? map.size() : "?");
                 }
                 case "ServerboundCustomPayloadPacket" -> describePayload(Reflect.call(packet, "payload"));
@@ -337,7 +338,7 @@ public final class PacketInspector {
     }
 
     private static String describeSign(Object packet) {
-        String[] lines = (String[]) Reflect.call(packet, "getLines");
+        String[] lines = lines(packet);
         if (lines == null) {
             return "lines=0";
         }
@@ -374,6 +375,31 @@ public final class PacketInspector {
     private static String string(Object target, String method) {
         Object value = Reflect.call(target, method);
         return value == null ? null : value.toString();
+    }
+
+    private static String stringAny(Object target, String... methods) {
+        Object value = Reflect.callAny(target, methods);
+        return value == null ? null : value.toString();
+    }
+
+    private static String[] lines(Object packet) {
+        Object value = Reflect.callAny(packet, "getLines", "lines");
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof String[] array) {
+            return array;
+        }
+        if (value instanceof List<?> list) {
+            String[] result = new String[list.size()];
+            for (int i = 0; i < result.length; i++) {
+                Object line = list.get(i);
+                result[i] = line == null ? null : line.toString();
+            }
+            return result;
+        }
+        throw new IllegalStateException("Unexpected sign lines type "
+                + value.getClass().getName());
     }
 
     private static int length(String value) {

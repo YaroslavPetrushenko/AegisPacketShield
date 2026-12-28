@@ -1,11 +1,18 @@
 package dev.aegisps.guard;
 
+import dev.aegisps.config.Settings;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -54,6 +61,85 @@ class PacketInspectorTest {
         assertEquals(129, PacketInspector.brandChars(encodedBrandBytes("B".repeat(129))));
         assertEquals(-1, PacketInspector.brandChars((byte[]) null));
         assertEquals(-1, PacketInspector.brandChars(new byte[]{0x05, 'A'}));
+    }
+
+    @Test
+    void commandSuggestionUsesLegacyOrRecordAccessor() throws Exception {
+        Settings settings = defaultSettings();
+        String oversized = "s".repeat(513);
+        PacketInspector.Violation legacy = PacketInspector.validate(
+                "ServerboundCommandSuggestionPacket", new LegacyCommandSuggestion("s".repeat(512)), settings);
+        assertNull(legacy);
+        PacketInspector.Violation oldName = PacketInspector.validate(
+                "ServerboundCommandSuggestionPacket", new LegacyCommandSuggestion(oversized), settings);
+        assertEquals("command-suggestion-length", oldName.check());
+        PacketInspector.Violation recordName = PacketInspector.validate(
+                "ServerboundCommandSuggestionPacket", new RecordCommandSuggestion(oversized), settings);
+        assertEquals("command-suggestion-length", recordName.check());
+    }
+
+    @Test
+    void signLinesSupportArrayAndListAccessors() throws Exception {
+        Settings settings = defaultSettings();
+        String oversized = "s".repeat(385);
+        PacketInspector.Violation legacy = PacketInspector.validate(
+                "ServerboundSignUpdatePacket", new LegacySign(new String[]{"ok", oversized}), settings);
+        assertEquals("sign-line-length", legacy.check());
+        PacketInspector.Violation record = PacketInspector.validate(
+                "ServerboundSignUpdatePacket", new RecordSign(List.of("ok", oversized)), settings);
+        assertEquals("sign-line-length", record.check());
+    }
+
+    @Test
+    void containerClickSupportsLegacyAndRecordAccessors() throws Exception {
+        Settings settings = defaultSettings();
+        Map<Integer, String> changed = new HashMap<>();
+        for (int i = 0; i < 65; i++) {
+            changed.put(i, "slot");
+        }
+        PacketInspector.Violation legacy = PacketInspector.validate(
+                "ServerboundContainerClickPacket", new LegacyContainerClick(changed), settings);
+        assertEquals("container-click-slots", legacy.check());
+        PacketInspector.Violation record = PacketInspector.validate(
+                "ServerboundContainerClickPacket", new RecordContainerClick(changed), settings);
+        assertEquals("container-click-slots", record.check());
+    }
+
+    private static Settings defaultSettings() throws Exception {
+        try (InputStream stream = PacketInspectorTest.class.getResourceAsStream("/config.yml")) {
+            String text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            return Settings.load(YamlConfiguration.loadConfiguration(new StringReader(text)));
+        }
+    }
+
+    private record LegacyCommandSuggestion(String command) {
+        public String getCommand() {
+            return command;
+        }
+    }
+
+    private record RecordCommandSuggestion(String command) {
+    }
+
+    private record LegacySign(String[] lines) {
+        public String[] getLines() {
+            return lines;
+        }
+    }
+
+    private record RecordSign(List<String> lines) {
+    }
+
+    private record LegacyContainerClick(Map<Integer, String> slots) {
+        public Map<Integer, String> getChangedSlots() {
+            return slots;
+        }
+    }
+
+    private record RecordContainerClick(Map<Integer, String> slots) {
+        public Map<Integer, String> changedSlots() {
+            return slots;
+        }
     }
 
     private static ByteBuf encodedBrand(String brand) {

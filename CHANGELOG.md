@@ -4,6 +4,53 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.9.0] - 2026-12-28
+
+### Fixed
+
+- **Paper/Folia 26.x packet inspection after Mojang accessor changes.**
+  - `ServerboundCommandSuggestionPacket` now reads the command via `command()`, with legacy
+    `getCommand()` still supported. Previously the inspection failed open with a
+    `Method not found ... #getCommand()` warning on 26.4.1.
+  - `ServerboundSignUpdatePacket` accepts the new list-returning `lines()` accessor as well as the
+    legacy `getLines()` array.
+  - `ServerboundContainerClickPacket` reads `changedSlots()`, with legacy `getChangedSlots()`
+    still supported, so the changed-slot limit is enforced again on 26.x.
+- Added unit tests covering both legacy and 26.x accessor variants for command suggestions, sign
+  updates and container clicks.
+
+### Changed
+
+- Expanded 26.2–26.4.1 live validation from the 2.8.0 14-check join/rename smoke suite to a
+  **17-check payload/rate suite** on each server. The six payload families are rename-item,
+  book-pages, book-total-length, container-click-slots, custom-payload-length and
+  custom-brand-length; the two rate families are command-suggestions and movement.
+- Updated README, Modrinth copy, security policy and plugin/config metadata for the 2.9.0 release.
+  New per-release evidence is in `docs/26x-validation.md`.
+
+### Notes
+
+- **No other protection runtime logic changed from 2.8.0/2.7.0/2.6.0.** The 2.9.0 jar differs in
+  the three packet-accessor fixes and version metadata.
+- PacketEvents 2.15.1 forced onto Paper 26.4 passed the full 17/17 compatibility suite. PacketEvents
+  2.15.1 itself reports 26.4.1 as unsupported, so the 26.4.1 compatibility-runtime result is
+  recorded as an observation, not a supported configuration.
+- Spigot/Purpur/Bukkit 26.2+ and Folia 26.4/26.4.1 were not tested; no Folia 26.4 build exists.
+- The committed performance baseline remains the 2.7.0 Paper 1.21.11 report; no new benchmark
+  claims are made for 2.9.0.
+
+### Validation
+
+- **65 unit tests** pass on the final 2.9.0 build.
+- **102/102 checks** across six fresh servers on Java **25.0.5.1**, each **17/17**:
+  - Paper 26.2 build 135, 26.3 build 278, 26.4 build 71, 26.4.1 build 93;
+  - Folia 26.2 build 7, 26.3 build 31.
+- Every exploit started with a real protocol join and ended with the client kicked for the expected
+  check, confirmed through the public API's `recentViolations(1)`; API counters ended at
+  `payload=6` and `packetRate=2`, zero auto-blocks, clean stop and no plugin exceptions.
+- **17/17** on Paper 26.4 with PacketEvents 2.15.1 forced (`packetevents-compat`). The same probe
+  passed 17/17 on Paper 26.4.1, where PacketEvents logs its own unsupported-version warning.
+
 ## [2.8.0] - 2026-12-28
 
 ### Changed
@@ -461,6 +508,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.9.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.9.0
 [2.8.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.8.0
 [2.7.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.7.0
 [2.6.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.6.0

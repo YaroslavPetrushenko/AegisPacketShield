@@ -43,6 +43,29 @@ public final class Reflect {
         }
     }
 
+    /**
+     * Calls the first available no-argument method. Mojang occasionally turns
+     * getter-based packet classes into records, renaming accessors such as
+     * {@code getCommand()} to {@code command()} and changing collection types.
+     */
+    public static Object callAny(Object target, String... methodNames) {
+        IllegalStateException last = null;
+        for (String methodName : methodNames) {
+            try {
+                return call(target, methodName);
+            } catch (IllegalStateException missing) {
+                if (missing.getMessage() == null || !missing.getMessage().startsWith("Method not found: ")) {
+                    throw missing;
+                }
+                last = missing;
+            }
+        }
+        if (last != null) {
+            throw last;
+        }
+        throw new IllegalStateException("No accessor name supplied for " + target.getClass().getName());
+    }
+
     public static Object getField(Object target, String fieldName) {
         Field field = field(target.getClass(), fieldName);
         try {
