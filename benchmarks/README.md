@@ -166,6 +166,21 @@ The committed baseline is in
 [`results/2026-12-28-paper-1.21.11/report.md`](results/2026-12-28-paper-1.21.11/report.md)
 with raw runs in `results/2026-12-28-paper-1.21.11/results.json`.
 
+## Committed baseline identity
+
+- Clean worktree at commit `96b4d70a239da6c14a007da42c197dafcdd621dc` when the
+  benchmark metadata was captured (`gitDirty: false`).
+- Paper 1.21.11 build 133 jar SHA-256:
+  `2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1`.
+- AegisPacketShield 2.7.0 jar SHA-256:
+  `0fa5f6ddc2be1e82eede1df86c807f1016bff23588d8939cdd784f34c4c0bb9a`.
+- BenchmarkProbe 1.0.0 jar SHA-256:
+  `567a78870a07859e002b94f744b40e4d86de110067b48aed50210b5083d2f96d`.
+- `minecraft-protocol` 1.68.0; 3 rounds × 2 labels × 4 scenarios = **24/24**
+  runs completed, 0 failed.
+- LPX AntiPacketExploit: **not run** in the committed baseline (no licensed jar
+  was available). See the comparator-status section of the generated report.
+
 ## Rebuilding the probe
 
 The probe is compiled with JDK 21 against Paper API 1.21.1 plus its transitive

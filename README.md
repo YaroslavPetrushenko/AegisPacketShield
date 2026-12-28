@@ -247,6 +247,25 @@ Version 2.6.0 adds proxy-aware real client identity behind Velocity/BungeeCord f
 
 The proxy suite covered forwarded client IP visibility, per-IP session limits, `/aps banip` eviction of only the matching client, blocklist join denial, packet-exploit auto-blocking of the real IP, `proxyStatus()` and `/aps status`, trusted-peer rejection, clean proxy/backend shutdown and no plugin exceptions. A Folia-specific join-kick crash found during this validation was fixed by moving the gate to `PlayerLoginEvent` with a next-tick fallback.
 
+## Comparative benchmarks
+
+Version 2.7.0 adds a reproducible **Paper 1.21.11** benchmark harness; the protection runtime is unchanged from 2.6.0. See the [benchmark guide](benchmarks/README.md) for the methodology, probes, commands and limitations, and the committed [baseline report](benchmarks/results/2026-12-28-paper-1.21.11/report.md) with raw runs in `results.json`.
+
+Baseline run: Paper 1.21.11 build 133, Java 21, 12 logical processors (i5-12400F), 32 GiB RAM, AegisPacketShield 2.7.0 with its bundled default config, `-Xms1G -Xmx2G`, three fresh-server rounds per label. The load generator runs on the same host. Values below are medians; the report contains min–max and GC data.
+
+| Scenario | Vanilla Paper | AegisPacketShield 2.7.0 |
+|---|---|---|
+| **Legitimate load:** 8 clients, 20 movement packets/s each for 10 s | 8/8 online, 0 disconnected, tick avg 2.60 ms / p95 4.54 ms, CPU 50.2% of one core | 8/8 online, 0 disconnected, tick avg 2.41 ms / p95 4.34 ms, CPU 41.4% of one core |
+| **Packet flood:** 8 clients, 500 movement packets/s each for 4 s | 0 disconnected, 10,280 packets written, tick avg 2.68 ms / p95 4.90 ms, CPU 81.0% | **8/8 disconnected**, 1,490 packets written, tick avg 10.38 ms / p95 5.40 ms, CPU 47.6% |
+| **Handshake flood:** 2,000 raw TCP connections, concurrency 200 | 2,000 open after 150 ms grace, 0 closed early, tick avg 0.98 ms / p95 1.47 ms, CPU 60.4% | **1,337 closed before grace** (66.9%), 663 open, tick avg 1.02 ms / p95 2.37 ms, CPU 69.3% |
+| **Mass disconnect control:** 8 clients leave together with no violation | tick max 687.9 ms, 1 tick over 50 ms | tick max 646.6 ms, 1 tick over 50 ms |
+
+The **mass disconnect control** explains the one large tick (≈682 ms) in Aegis packet-flood: vanilla Paper shows the same one-off cleanup spike when eight clients leave together without any violation. The guard's packet-flood cost is better seen in p95 (5.40 ms vs 4.90 ms), the eight disconnects, the reduced packet stream that reaches the server and lower CPU during the storm; the single max tick is Paper disconnect cleanup, not packet inspection. Legitimate-load differences are within run-to-run noise in this small single-host run. Handshake rejection costs more server CPU per attempt than vanilla's accept-and-hold path, but closes two thirds of the connections before the grace point and keeps TPS near 20.
+
+**LPX comparator status:** the committed baseline does **not** include LPX AntiPacketExploit. LPX is a paid BuiltByBit resource (<https://builtbybit.com/resources/lpx-antipacketexploit.15709/>); this repository never downloads, decompiles or redistributes it or uses leaked/mirrored builds. The harness accepts a legally licensed official jar via `--lpx-jar` / `run.ps1 -LpxJar`, records its SHA-256 and adds an LPX column when supplied. Without such a jar, no LPX performance claim is made.
+
+These measurements are host-specific synthetic load, not a universal ranking. They cover one Paper build on one shared host with `minecraft-protocol` offline clients; Folia, Spigot, other Paper versions and tuned configs are outside this performance matrix.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -256,6 +275,7 @@ The proxy suite covered forwarded client IP visibility, per-IP session limits, `
 - Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is in memory and resets on restart or a manual unban.
 - Proxy-aware checks rely on the server's own forwarding implementation and begin at login; the plugin does not parse or verify Velocity/BungeeCord handshakes itself. Velocity modern forwarding is HMAC-verified by Paper, but BungeeCord legacy forwarding is unsigned, so firewall the backend and configure `proxy.trusted-proxies`. An empty trusted list accepts any TCP peer as a forwarding source. If forwarding is misconfigured or the client address equals the proxy peer, per-client IP checks stay disabled and `/aps status` reports zero resolved sessions.
 - Legacy BungeeCord/Velocity proxies may replace backend kick messages with a generic "connection to backend encountered a problem" screen; the deny still happens and is counted in `proxyStatus().joinDenials()`.
+- The comparative benchmark covers one Paper 1.21.11 build on one shared host with synthetic offline-mode clients. It is not a universal throughput ranking, does not measure Folia/Spigot performance, and does not include LPX unless a licensed official jar is supplied by the operator.
 - Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
 - `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
 - Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.

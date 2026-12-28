@@ -54,6 +54,12 @@ Live proxy validation used Paper 1.21.11 and Folia 1.21.11 with Velocity 3.5.1 (
 BungeeCord-compatible legacy forwarding, native and PacketEvents 2.15.1 runtimes), not every server
 version in the matrix.
 
+Version 2.7.0 adds a reproducible benchmark suite under `benchmarks/` and does not change the
+protection runtime from 2.6.0. Benchmark results are host-specific synthetic measurements, not a
+security certification or universal performance ranking. The harness never downloads LPX
+AntiPacketExploit; a licensed official jar must be supplied explicitly, and the committed baseline
+report marks LPX as not run.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.

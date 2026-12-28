@@ -1,0 +1,2816 @@
+{
+  "metadata": {
+    "generatedAt": "2026-12-28T06:04:40.979Z",
+    "gitCommit": "96b4d70a239da6c14a007da42c197dafcdd621dc",
+    "gitDirty": false,
+    "node": "v26.13.1",
+    "javaVersion": "openjdk version \"21.0.12.1\" 2026-08-18 LTS | OpenJDK Runtime Environment Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS) | OpenJDK 64-Bit Server VM Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS, mixed mode, sharing)",
+    "os": {
+      "platform": "win32",
+      "release": "10.0.26300",
+      "arch": "x64",
+      "cpuModel": "12th Gen Intel(R) Core(TM) i5-12400F",
+      "cpuCount": 12,
+      "totalMemoryMb": 32578.03125
+    },
+    "paper": {
+      "file": "paper-1.21.11-133.jar",
+      "size": 54844192,
+      "sha256": "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1"
+    },
+    "aegis": {
+      "file": "AegisPacketShield-2.7.0.jar",
+      "size": 248642,
+      "sha256": "0fa5f6ddc2be1e82eede1df86c807f1016bff23588d8939cdd784f34c4c0bb9a"
+    },
+    "probe": {
+      "file": "BenchmarkProbe.jar",
+      "size": 5345,
+      "sha256": "567a78870a07859e002b94f744b40e4d86de110067b48aed50210b5083d2f96d"
+    },
+    "minecraftProtocolVersion": "1.68.0",
+    "aegisVersion": "AegisPacketShield 2.7.0"
+  },
+  "options": {
+    "paper": "paper-1.21.11-133.jar",
+    "aegis": "AegisPacketShield-2.7.0.jar",
+    "probe": "BenchmarkProbe.jar",
+    "lpxJar": null,
+    "lpxConfig": null,
+    "java": "C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.12.101-hotspot\\bin\\java.exe",
+    "rounds": 3,
+    "scenarios": [
+      "legit_load",
+      "packet_flood",
+      "mass_disconnect",
+      "handshake_flood"
+    ],
+    "work": "work",
+    "out": "2026-12-28-paper-1.21.11",
+    "portBase": 27100,
+    "xms": "1G",
+    "xmx": "2G",
+    "templateDir": "E:\\SableAI_Dev\\ModsModrith\\AegisPacketShield\\benchmarks\\work\\_paper_template"
+  },
+  "labels": [
+    "vanilla",
+    "aegis"
+  ],
+  "scenarios": [
+    "legit_load",
+    "packet_flood",
+    "mass_disconnect",
+    "handshake_flood"
+  ],
+  "runs": [
+    {
+      "label": "vanilla",
+      "scenario": "legit_load",
+      "round": 1,
+      "port": 27100,
+      "ok": true,
+      "started_at": "2026-12-28T06:04:41.179Z",
+      "startup_ms": 17564,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:04:58 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "legit_load_r1",
+        "elapsed_ms": 10296.224,
+        "tick_count": 206,
+        "tick_avg_ms": 2.5962,
+        "tick_p50_ms": 2.316,
+        "tick_p95_ms": 4.5368,
+        "tick_p99_ms": 6.0715,
+        "tick_max_ms": 17.5341,
+        "tick_overruns": 0,
+        "tps1": 19.3109,
+        "tps5": 19.3109,
+        "tps15": 19.3109,
+        "avg_tick_ms": 2.3088,
+        "heap_used_start_mb": 501.948,
+        "heap_used_end_mb": 338.187,
+        "heap_used_delta_mb": -163.761,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 5171.875,
+        "cpu_percent_one_core": 50.231,
+        "process_cpu_load_pct": 3.443
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 2223,
+        "join_failures": [],
+        "warmup_packets_written": 272,
+        "warmup_packets_attempted": 272,
+        "target_rate_per_client": 20,
+        "duration_ms": 10011,
+        "packets_attempted": 1408,
+        "packets_written": 1408,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 281.545,
+        "pause_max_ms": 29.263,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:05:19.750Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "packet_flood",
+      "round": 1,
+      "port": 27101,
+      "ok": true,
+      "started_at": "2026-12-28T06:05:19.751Z",
+      "startup_ms": 17857,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:05:37 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "packet_flood_r1",
+        "elapsed_ms": 4397.326,
+        "tick_count": 88,
+        "tick_avg_ms": 2.6799,
+        "tick_p50_ms": 2.2973,
+        "tick_p95_ms": 4.9026,
+        "tick_p99_ms": 6.0774,
+        "tick_max_ms": 6.0774,
+        "tick_overruns": 0,
+        "tps1": 19.3354,
+        "tps5": 19.3354,
+        "tps15": 19.3354,
+        "avg_tick_ms": 3.7087,
+        "heap_used_start_mb": 484.751,
+        "heap_used_end_mb": 307.751,
+        "heap_used_delta_mb": -177,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 3562.5,
+        "cpu_percent_one_core": 81.015,
+        "process_cpu_load_pct": 5.002
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 886,
+        "join_failures": [],
+        "warmup_packets_written": 136,
+        "target_rate_per_client": 500,
+        "duration_ms": 4000,
+        "packets_attempted": 10240,
+        "packets_written": 10240,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 293.39699999999993,
+        "pause_max_ms": 33.002,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:05:52.899Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "mass_disconnect",
+      "round": 1,
+      "port": 27102,
+      "ok": true,
+      "started_at": "2026-12-28T06:05:52.899Z",
+      "startup_ms": 19374,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:06:12 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "mass_disconnect_r1",
+        "elapsed_ms": 1494.76,
+        "tick_count": 20,
+        "tick_avg_ms": 40.7017,
+        "tick_p50_ms": 2.8693,
+        "tick_p95_ms": 9.314,
+        "tick_p99_ms": 752.5505,
+        "tick_max_ms": 752.5505,
+        "tick_overruns": 1,
+        "tps1": 17.3427,
+        "tps5": 17.3427,
+        "tps15": 17.3427,
+        "avg_tick_ms": 27.7693,
+        "heap_used_start_mb": 514.305,
+        "heap_used_end_mb": 519.305,
+        "heap_used_delta_mb": 5,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 812.5,
+        "cpu_percent_one_core": 54.357,
+        "process_cpu_load_pct": 3.477
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 842,
+        "join_failures": [],
+        "warmup_packets_written": 128,
+        "duration_ms": 1525,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 32,
+        "pause_total_ms": 285.66799999999995,
+        "pause_max_ms": 31.104,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:06:23.239Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "handshake_flood",
+      "round": 1,
+      "port": 27103,
+      "ok": true,
+      "started_at": "2026-12-28T06:06:23.240Z",
+      "startup_ms": 17612,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:06:40 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "handshake_flood_r1",
+        "elapsed_ms": 3543.025,
+        "tick_count": 71,
+        "tick_avg_ms": 1.0296,
+        "tick_p50_ms": 0.8575,
+        "tick_p95_ms": 1.604,
+        "tick_p99_ms": 7.2637,
+        "tick_max_ms": 7.2637,
+        "tick_overruns": 0,
+        "tps1": 19.9905,
+        "tps5": 19.9905,
+        "tps15": 19.9905,
+        "avg_tick_ms": 2.0672,
+        "heap_used_start_mb": 783.513,
+        "heap_used_end_mb": 798.013,
+        "heap_used_delta_mb": 14.5,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 2000,
+        "cpu_percent_one_core": 56.449,
+        "process_cpu_load_pct": 1.46
+      },
+      "load": {
+        "attempts": 2000,
+        "connect_events": 2000,
+        "open_at_grace": 2000,
+        "early_closed": 0,
+        "connect_errors": 0,
+        "timeouts": 0,
+        "attempt_completion_ms": 2129,
+        "flood_elapsed_ms": 3174
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 28,
+        "pause_total_ms": 236.32100000000003,
+        "pause_max_ms": 26.876,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:06:48.747Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "legit_load",
+      "round": 1,
+      "port": 27104,
+      "ok": true,
+      "started_at": "2026-12-28T06:06:48.747Z",
+      "startup_ms": 17633,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:07:06 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "legit_load_r1",
+        "elapsed_ms": 10348.142,
+        "tick_count": 207,
+        "tick_avg_ms": 2.4126,
+        "tick_p50_ms": 2.1539,
+        "tick_p95_ms": 4.3398,
+        "tick_p99_ms": 6.5778,
+        "tick_max_ms": 8.3784,
+        "tick_overruns": 0,
+        "tps1": 19.5522,
+        "tps5": 19.5522,
+        "tps15": 19.5522,
+        "avg_tick_ms": 2.1559,
+        "heap_used_start_mb": 533.201,
+        "heap_used_end_mb": 334.952,
+        "heap_used_delta_mb": -198.249,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 5281.25,
+        "cpu_percent_one_core": 51.036,
+        "process_cpu_load_pct": 2.605
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 1795,
+        "join_failures": [],
+        "warmup_packets_written": 272,
+        "warmup_packets_attempted": 272,
+        "target_rate_per_client": 20,
+        "duration_ms": 10016,
+        "packets_attempted": 1392,
+        "packets_written": 1392,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 281.7929999999999,
+        "pause_max_ms": 27.356,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:07:26.759Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "packet_flood",
+      "round": 1,
+      "port": 27105,
+      "ok": true,
+      "started_at": "2026-12-28T06:07:26.759Z",
+      "startup_ms": 16688,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:07:43 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "packet_flood_r1",
+        "elapsed_ms": 4344.027,
+        "tick_count": 79,
+        "tick_avg_ms": 10.4833,
+        "tick_p50_ms": 1.28,
+        "tick_p95_ms": 7.9712,
+        "tick_p99_ms": 682.3527,
+        "tick_max_ms": 682.3527,
+        "tick_overruns": 1,
+        "tps1": 18.8421,
+        "tps5": 18.8421,
+        "tps15": 18.8421,
+        "avg_tick_ms": 10.5547,
+        "heap_used_start_mb": 567.582,
+        "heap_used_end_mb": 299.636,
+        "heap_used_delta_mb": -267.946,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 2296.875,
+        "cpu_percent_one_core": 52.874,
+        "process_cpu_load_pct": 0.912
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 715,
+        "join_failures": [],
+        "warmup_packets_written": 136,
+        "target_rate_per_client": 500,
+        "duration_ms": 4003,
+        "packets_attempted": 1490,
+        "packets_written": 1490,
+        "write_errors": 0,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "socketClosed",
+          "socketClosed",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 283.56399999999996,
+        "pause_max_ms": 28.668,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:07:57.929Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "mass_disconnect",
+      "round": 1,
+      "port": 27106,
+      "ok": true,
+      "started_at": "2026-12-28T06:07:57.930Z",
+      "startup_ms": 17382,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:08:14 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "mass_disconnect_r1",
+        "elapsed_ms": 1495.083,
+        "tick_count": 22,
+        "tick_avg_ms": 32.5706,
+        "tick_p50_ms": 1.3497,
+        "tick_p95_ms": 6.3613,
+        "tick_p99_ms": 681.911,
+        "tick_max_ms": 681.911,
+        "tick_overruns": 1,
+        "tps1": 18.1451,
+        "tps5": 18.1451,
+        "tps15": 18.1451,
+        "avg_tick_ms": 18.8737,
+        "heap_used_start_mb": 546.852,
+        "heap_used_end_mb": 551,
+        "heap_used_delta_mb": 4.148,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 562.5,
+        "cpu_percent_one_core": 37.623,
+        "process_cpu_load_pct": 2.341
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 856,
+        "join_failures": [],
+        "warmup_packets_written": 128,
+        "duration_ms": 1579,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 269.84400000000005,
+        "pause_max_ms": 28.405,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:08:26.349Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "handshake_flood",
+      "round": 1,
+      "port": 27107,
+      "ok": true,
+      "started_at": "2026-12-28T06:08:26.350Z",
+      "startup_ms": 19505,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:08:45 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "handshake_flood_r1",
+        "elapsed_ms": 2344.63,
+        "tick_count": 47,
+        "tick_avg_ms": 1.1766,
+        "tick_p50_ms": 0.8944,
+        "tick_p95_ms": 2.1984,
+        "tick_p99_ms": 7.7743,
+        "tick_max_ms": 7.7743,
+        "tick_overruns": 0,
+        "tps1": 19.9901,
+        "tps5": 19.9901,
+        "tps15": 19.9901,
+        "avg_tick_ms": 3.0972,
+        "heap_used_start_mb": 815.121,
+        "heap_used_end_mb": 830.646,
+        "heap_used_delta_mb": 15.525,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 1781.25,
+        "cpu_percent_one_core": 75.971,
+        "process_cpu_load_pct": 4.191
+      },
+      "load": {
+        "attempts": 2000,
+        "connect_events": 2000,
+        "open_at_grace": 672,
+        "early_closed": 1328,
+        "connect_errors": 0,
+        "timeouts": 0,
+        "attempt_completion_ms": 1195,
+        "flood_elapsed_ms": 1980
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 28,
+        "pause_total_ms": 255.22299999999996,
+        "pause_max_ms": 29.15,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:08:52.528Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "legit_load",
+      "round": 2,
+      "port": 27108,
+      "ok": true,
+      "started_at": "2026-12-28T06:08:52.529Z",
+      "startup_ms": 18194,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:09:10 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "legit_load_r2",
+        "elapsed_ms": 10298.773,
+        "tick_count": 206,
+        "tick_avg_ms": 2.8162,
+        "tick_p50_ms": 2.5444,
+        "tick_p95_ms": 5.0175,
+        "tick_p99_ms": 5.4548,
+        "tick_max_ms": 6.5091,
+        "tick_overruns": 0,
+        "tps1": 19.3623,
+        "tps5": 19.3623,
+        "tps15": 19.3623,
+        "avg_tick_ms": 2.5094,
+        "heap_used_start_mb": 500,
+        "heap_used_end_mb": 340,
+        "heap_used_delta_mb": -160,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 5703.125,
+        "cpu_percent_one_core": 55.377,
+        "process_cpu_load_pct": 8.782
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 1891,
+        "join_failures": [],
+        "warmup_packets_written": 272,
+        "warmup_packets_attempted": 272,
+        "target_rate_per_client": 20,
+        "duration_ms": 10006,
+        "packets_attempted": 1384,
+        "packets_written": 1384,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 294.24499999999995,
+        "pause_max_ms": 31.093,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:09:31.197Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "packet_flood",
+      "round": 2,
+      "port": 27109,
+      "ok": true,
+      "started_at": "2026-12-28T06:09:31.198Z",
+      "startup_ms": 19789,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:09:50 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "packet_flood_r2",
+        "elapsed_ms": 4346.552,
+        "tick_count": 87,
+        "tick_avg_ms": 3.0282,
+        "tick_p50_ms": 2.7414,
+        "tick_p95_ms": 5.3966,
+        "tick_p99_ms": 8.4787,
+        "tick_max_ms": 8.4787,
+        "tick_overruns": 0,
+        "tps1": 20.0088,
+        "tps5": 20.0088,
+        "tps15": 20.0088,
+        "avg_tick_ms": 4.122,
+        "heap_used_start_mb": 547.951,
+        "heap_used_end_mb": 307.114,
+        "heap_used_delta_mb": -240.837,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 3578.125,
+        "cpu_percent_one_core": 82.321,
+        "process_cpu_load_pct": 4.527
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 752,
+        "join_failures": [],
+        "warmup_packets_written": 136,
+        "target_rate_per_client": 500,
+        "duration_ms": 4007,
+        "packets_attempted": 10320,
+        "packets_written": 10320,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 302.71399999999994,
+        "pause_max_ms": 30.839,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:10:05.772Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "mass_disconnect",
+      "round": 2,
+      "port": 27110,
+      "ok": true,
+      "started_at": "2026-12-28T06:10:05.773Z",
+      "startup_ms": 18186,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:10:23 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "mass_disconnect_r2",
+        "elapsed_ms": 1497.023,
+        "tick_count": 22,
+        "tick_avg_ms": 32.5445,
+        "tick_p50_ms": 1.3644,
+        "tick_p95_ms": 5.7427,
+        "tick_p99_ms": 680.64,
+        "tick_max_ms": 680.64,
+        "tick_overruns": 1,
+        "tps1": 17.7728,
+        "tps5": 17.7728,
+        "tps15": 17.7728,
+        "avg_tick_ms": 23.1024,
+        "heap_used_start_mb": 574.775,
+        "heap_used_end_mb": 579.275,
+        "heap_used_delta_mb": 4.5,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 500,
+        "cpu_percent_one_core": 33.4,
+        "process_cpu_load_pct": 1.796
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 641,
+        "join_failures": [],
+        "warmup_packets_written": 144,
+        "duration_ms": 1528,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 32,
+        "pause_total_ms": 278.736,
+        "pause_max_ms": 30.25,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:10:34.058Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "handshake_flood",
+      "round": 2,
+      "port": 27111,
+      "ok": true,
+      "started_at": "2026-12-28T06:10:34.058Z",
+      "startup_ms": 17442,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:10:51 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "handshake_flood_r2",
+        "elapsed_ms": 3693.544,
+        "tick_count": 74,
+        "tick_avg_ms": 0.9771,
+        "tick_p50_ms": 0.8071,
+        "tick_p95_ms": 1.4672,
+        "tick_p99_ms": 7.9931,
+        "tick_max_ms": 7.9931,
+        "tick_overruns": 0,
+        "tps1": 19.9845,
+        "tps5": 19.9845,
+        "tps15": 19.9845,
+        "avg_tick_ms": 2.0422,
+        "heap_used_start_mb": 748,
+        "heap_used_end_mb": 762.5,
+        "heap_used_delta_mb": 14.5,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 2250,
+        "cpu_percent_one_core": 60.917,
+        "process_cpu_load_pct": 0.651
+      },
+      "load": {
+        "attempts": 2000,
+        "connect_events": 2000,
+        "open_at_grace": 2000,
+        "early_closed": 0,
+        "connect_errors": 0,
+        "timeouts": 0,
+        "attempt_completion_ms": 2249,
+        "flood_elapsed_ms": 3290
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 28,
+        "pause_total_ms": 243.77999999999997,
+        "pause_max_ms": 29.599,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:10:59.195Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "legit_load",
+      "round": 2,
+      "port": 27112,
+      "ok": true,
+      "started_at": "2026-12-28T06:10:59.196Z",
+      "startup_ms": 18273,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:11:17 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "legit_load_r2",
+        "elapsed_ms": 10296.843,
+        "tick_count": 206,
+        "tick_avg_ms": 2.4751,
+        "tick_p50_ms": 2.1308,
+        "tick_p95_ms": 4.4926,
+        "tick_p99_ms": 7.8508,
+        "tick_max_ms": 18.636,
+        "tick_overruns": 0,
+        "tps1": 19.4091,
+        "tps5": 19.4091,
+        "tps15": 19.4091,
+        "avg_tick_ms": 2.1849,
+        "heap_used_start_mb": 511.5,
+        "heap_used_end_mb": 343.248,
+        "heap_used_delta_mb": -168.252,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 4265.625,
+        "cpu_percent_one_core": 41.427,
+        "process_cpu_load_pct": 11.136
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 1974,
+        "join_failures": [],
+        "warmup_packets_written": 288,
+        "warmup_packets_attempted": 288,
+        "target_rate_per_client": 20,
+        "duration_ms": 10006,
+        "packets_attempted": 1376,
+        "packets_written": 1376,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 290.572,
+        "pause_max_ms": 28.986,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:11:37.893Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "packet_flood",
+      "round": 2,
+      "port": 27113,
+      "ok": true,
+      "started_at": "2026-12-28T06:11:37.894Z",
+      "startup_ms": 18279,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:11:55 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "packet_flood_r2",
+        "elapsed_ms": 4396.535,
+        "tick_count": 79,
+        "tick_avg_ms": 10.376,
+        "tick_p50_ms": 0.9973,
+        "tick_p95_ms": 5.3985,
+        "tick_p99_ms": 706.818,
+        "tick_max_ms": 706.818,
+        "tick_overruns": 1,
+        "tps1": 18.598,
+        "tps5": 18.598,
+        "tps15": 18.598,
+        "avg_tick_ms": 10.2871,
+        "heap_used_start_mb": 551.829,
+        "heap_used_end_mb": 283.329,
+        "heap_used_delta_mb": -268.5,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 2093.75,
+        "cpu_percent_one_core": 47.623,
+        "process_cpu_load_pct": 1.829
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 865,
+        "join_failures": [],
+        "warmup_packets_written": 136,
+        "target_rate_per_client": 500,
+        "duration_ms": 4000,
+        "packets_attempted": 1510,
+        "packets_written": 1510,
+        "write_errors": 0,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 292.20200000000006,
+        "pause_max_ms": 29.368,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:12:11.148Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "mass_disconnect",
+      "round": 2,
+      "port": 27114,
+      "ok": true,
+      "started_at": "2026-12-28T06:12:11.149Z",
+      "startup_ms": 17323,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:12:28 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "mass_disconnect_r2",
+        "elapsed_ms": 1496.946,
+        "tick_count": 23,
+        "tick_avg_ms": 29.3389,
+        "tick_p50_ms": 1.0121,
+        "tick_p95_ms": 5.1567,
+        "tick_p99_ms": 646.6371,
+        "tick_max_ms": 646.6371,
+        "tick_overruns": 1,
+        "tps1": 18.3163,
+        "tps5": 18.3163,
+        "tps15": 18.3163,
+        "avg_tick_ms": 21.5649,
+        "heap_used_start_mb": 647.159,
+        "heap_used_end_mb": 651.332,
+        "heap_used_delta_mb": 4.174,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 625,
+        "cpu_percent_one_core": 41.752,
+        "process_cpu_load_pct": 1.871
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 734,
+        "join_failures": [],
+        "warmup_packets_written": 136,
+        "duration_ms": 1527,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 32,
+        "pause_total_ms": 277.26699999999994,
+        "pause_max_ms": 34.075,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:12:39.256Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "handshake_flood",
+      "round": 2,
+      "port": 27115,
+      "ok": true,
+      "started_at": "2026-12-28T06:12:39.257Z",
+      "startup_ms": 17483,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:12:56 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "handshake_flood_r2",
+        "elapsed_ms": 2294.802,
+        "tick_count": 46,
+        "tick_avg_ms": 0.913,
+        "tick_p50_ms": 0.687,
+        "tick_p95_ms": 2.3691,
+        "tick_p99_ms": 6.6256,
+        "tick_max_ms": 6.6256,
+        "tick_overruns": 0,
+        "tps1": 20.0217,
+        "tps5": 20.0217,
+        "tps15": 20.0217,
+        "avg_tick_ms": 2.1715,
+        "heap_used_start_mb": 795.72,
+        "heap_used_end_mb": 810.957,
+        "heap_used_delta_mb": 15.237,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 1562.5,
+        "cpu_percent_one_core": 68.089,
+        "process_cpu_load_pct": 4.436
+      },
+      "load": {
+        "attempts": 2000,
+        "connect_events": 2000,
+        "open_at_grace": 656,
+        "early_closed": 1344,
+        "connect_errors": 0,
+        "timeouts": 0,
+        "attempt_completion_ms": 1092,
+        "flood_elapsed_ms": 1928
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 28,
+        "pause_total_ms": 243.704,
+        "pause_max_ms": 28.721,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:13:03.402Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "legit_load",
+      "round": 3,
+      "port": 27116,
+      "ok": true,
+      "started_at": "2026-12-28T06:13:03.402Z",
+      "startup_ms": 17158,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:13:20 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "legit_load_r3",
+        "elapsed_ms": 10300.814,
+        "tick_count": 206,
+        "tick_avg_ms": 1.8372,
+        "tick_p50_ms": 1.6943,
+        "tick_p95_ms": 2.7408,
+        "tick_p99_ms": 3.5731,
+        "tick_max_ms": 4.7201,
+        "tick_overruns": 0,
+        "tps1": 19.4829,
+        "tps5": 19.4829,
+        "tps15": 19.4829,
+        "avg_tick_ms": 1.7943,
+        "heap_used_start_mb": 521.345,
+        "heap_used_end_mb": 316.345,
+        "heap_used_delta_mb": -205,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 3859.375,
+        "cpu_percent_one_core": 37.467,
+        "process_cpu_load_pct": 2.745
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 1730,
+        "join_failures": [],
+        "warmup_packets_written": 280,
+        "warmup_packets_attempted": 280,
+        "target_rate_per_client": 20,
+        "duration_ms": 10015,
+        "packets_attempted": 1344,
+        "packets_written": 1344,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 274.08399999999995,
+        "pause_max_ms": 29.168,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:13:41.004Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "packet_flood",
+      "round": 3,
+      "port": 27117,
+      "ok": true,
+      "started_at": "2026-12-28T06:13:41.005Z",
+      "startup_ms": 17317,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:13:58 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "packet_flood_r3",
+        "elapsed_ms": 4399.325,
+        "tick_count": 88,
+        "tick_avg_ms": 2.103,
+        "tick_p50_ms": 1.8713,
+        "tick_p95_ms": 3.4702,
+        "tick_p99_ms": 4.4141,
+        "tick_max_ms": 4.4141,
+        "tick_overruns": 0,
+        "tps1": 19.4135,
+        "tps5": 19.4135,
+        "tps15": 19.4135,
+        "avg_tick_ms": 3.0732,
+        "heap_used_start_mb": 471.65,
+        "heap_used_end_mb": 303.311,
+        "heap_used_delta_mb": -168.34,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 2281.25,
+        "cpu_percent_one_core": 51.855,
+        "process_cpu_load_pct": 2.604
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 607,
+        "join_failures": [],
+        "warmup_packets_written": 128,
+        "target_rate_per_client": 500,
+        "duration_ms": 4001,
+        "packets_attempted": 10280,
+        "packets_written": 10280,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 279.70399999999995,
+        "pause_max_ms": 29.625,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:14:12.699Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "mass_disconnect",
+      "round": 3,
+      "port": 27118,
+      "ok": true,
+      "started_at": "2026-12-28T06:14:12.700Z",
+      "startup_ms": 16921,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:14:29 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "mass_disconnect_r3",
+        "elapsed_ms": 1497.104,
+        "tick_count": 22,
+        "tick_avg_ms": 32.9739,
+        "tick_p50_ms": 1.5497,
+        "tick_p95_ms": 5.0999,
+        "tick_p99_ms": 687.8986,
+        "tick_max_ms": 687.8986,
+        "tick_overruns": 1,
+        "tps1": 17.8863,
+        "tps5": 17.8863,
+        "tps15": 17.8863,
+        "avg_tick_ms": 23.9557,
+        "heap_used_start_mb": 603,
+        "heap_used_end_mb": 606.75,
+        "heap_used_delta_mb": 3.75,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 515.625,
+        "cpu_percent_one_core": 34.441,
+        "process_cpu_load_pct": 1.568
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 723,
+        "join_failures": [],
+        "warmup_packets_written": 136,
+        "duration_ms": 1525,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 32,
+        "pause_total_ms": 265.018,
+        "pause_max_ms": 29.661,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:14:40.088Z"
+    },
+    {
+      "label": "vanilla",
+      "scenario": "handshake_flood",
+      "round": 3,
+      "port": 27119,
+      "ok": true,
+      "started_at": "2026-12-28T06:14:40.089Z",
+      "startup_ms": 17158,
+      "server_plugins": "BenchmarkProbe@1.0.0",
+      "probe_enable_line": "[12:14:57 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0",
+      "server": {
+        "label": "handshake_flood_r3",
+        "elapsed_ms": 3593.339,
+        "tick_count": 72,
+        "tick_avg_ms": 0.8946,
+        "tick_p50_ms": 0.717,
+        "tick_p95_ms": 1.2715,
+        "tick_p99_ms": 7.851,
+        "tick_max_ms": 7.851,
+        "tick_overruns": 0,
+        "tps1": 20.0173,
+        "tps5": 20.0173,
+        "tps15": 20.0173,
+        "avg_tick_ms": 1.7893,
+        "heap_used_start_mb": 796.076,
+        "heap_used_end_mb": 811.576,
+        "heap_used_delta_mb": 15.5,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 2171.875,
+        "cpu_percent_one_core": 60.442,
+        "process_cpu_load_pct": 2.218
+      },
+      "load": {
+        "attempts": 2000,
+        "connect_events": 2000,
+        "open_at_grace": 2000,
+        "early_closed": 0,
+        "connect_errors": 0,
+        "timeouts": 0,
+        "attempt_completion_ms": 2166,
+        "flood_elapsed_ms": 3199
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 28,
+        "pause_total_ms": 239.36499999999998,
+        "pause_max_ms": 28.467,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:15:05.311Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "legit_load",
+      "round": 3,
+      "port": 27120,
+      "ok": true,
+      "started_at": "2026-12-28T06:15:05.312Z",
+      "startup_ms": 17603,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:15:22 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "legit_load_r3",
+        "elapsed_ms": 10345.903,
+        "tick_count": 207,
+        "tick_avg_ms": 2.3345,
+        "tick_p50_ms": 2.1353,
+        "tick_p95_ms": 3.7269,
+        "tick_p99_ms": 5.6396,
+        "tick_max_ms": 6.7476,
+        "tick_overruns": 0,
+        "tps1": 19.5516,
+        "tps5": 19.5516,
+        "tps15": 19.5516,
+        "avg_tick_ms": 2.2423,
+        "heap_used_start_mb": 508.081,
+        "heap_used_end_mb": 335.581,
+        "heap_used_delta_mb": -172.5,
+        "heap_max_mb": 2048,
+        "online": 8,
+        "cpu_used_ms": 4265.625,
+        "cpu_percent_one_core": 41.23,
+        "process_cpu_load_pct": 1.693
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 1783,
+        "join_failures": [],
+        "warmup_packets_written": 272,
+        "warmup_packets_attempted": 272,
+        "target_rate_per_client": 20,
+        "duration_ms": 10006,
+        "packets_attempted": 1384,
+        "packets_written": 1384,
+        "write_errors": 0,
+        "clients_disconnected": 0,
+        "disconnect_reasons": []
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 33,
+        "pause_total_ms": 285.70599999999996,
+        "pause_max_ms": 30.204,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:15:43.359Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "packet_flood",
+      "round": 3,
+      "port": 27121,
+      "ok": true,
+      "started_at": "2026-12-28T06:15:43.359Z",
+      "startup_ms": 17292,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:16:00 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "packet_flood_r3",
+        "elapsed_ms": 4394.343,
+        "tick_count": 80,
+        "tick_avg_ms": 9.2788,
+        "tick_p50_ms": 0.5634,
+        "tick_p95_ms": 4.2541,
+        "tick_p99_ms": 667.0447,
+        "tick_max_ms": 667.0447,
+        "tick_overruns": 1,
+        "tps1": 18.8168,
+        "tps5": 18.8168,
+        "tps15": 18.8168,
+        "avg_tick_ms": 9.3077,
+        "heap_used_start_mb": 611.196,
+        "heap_used_end_mb": 620.135,
+        "heap_used_delta_mb": 8.939,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 1078.125,
+        "cpu_percent_one_core": 24.534,
+        "process_cpu_load_pct": 0.52
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 716,
+        "join_failures": [],
+        "warmup_packets_written": 128,
+        "target_rate_per_client": 500,
+        "duration_ms": 4002,
+        "packets_attempted": 1465,
+        "packets_written": 1465,
+        "write_errors": 0,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "socketClosed",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)",
+          "red Connection closed by the server's protection. gray Check: white packet-rate:movement dark_gray movement limit exceeded (45/s, burst 70)"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 32,
+        "pause_total_ms": 271.115,
+        "pause_max_ms": 27.899,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:16:14.947Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "mass_disconnect",
+      "round": 3,
+      "port": 27122,
+      "ok": true,
+      "started_at": "2026-12-28T06:16:14.949Z",
+      "startup_ms": 17422,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:16:32 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "mass_disconnect_r3",
+        "elapsed_ms": 1498.714,
+        "tick_count": 23,
+        "tick_avg_ms": 28.2634,
+        "tick_p50_ms": 1.0382,
+        "tick_p95_ms": 4.5684,
+        "tick_p99_ms": 621.0887,
+        "tick_max_ms": 621.0887,
+        "tick_overruns": 1,
+        "tps1": 18.3306,
+        "tps5": 18.3306,
+        "tps15": 18.3306,
+        "avg_tick_ms": 21.693,
+        "heap_used_start_mb": 586.58,
+        "heap_used_end_mb": 590.253,
+        "heap_used_delta_mb": 3.673,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 765.625,
+        "cpu_percent_one_core": 51.085,
+        "process_cpu_load_pct": 1.486
+      },
+      "load": {
+        "clients_requested": 8,
+        "clients_joined": 8,
+        "join_ms": 651,
+        "join_failures": [],
+        "warmup_packets_written": 136,
+        "duration_ms": 1574,
+        "clients_disconnected": 8,
+        "disconnect_reasons": [
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete",
+          "benchmark complete"
+        ]
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 32,
+        "pause_total_ms": 268.505,
+        "pause_max_ms": 29.526,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:16:42.942Z"
+    },
+    {
+      "label": "aegis",
+      "scenario": "handshake_flood",
+      "round": 3,
+      "port": 27123,
+      "ok": true,
+      "started_at": "2026-12-28T06:16:42.943Z",
+      "startup_ms": 17478,
+      "server_plugins": "BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "probe_enable_line": "[12:17:00 INFO]: [BenchmarkProbe] enable java=21.0.12.1 paper=1.21.11-R0.1-SNAPSHOT plugins=BenchmarkProbe@1.0.0,AegisPacketShield@2.7.0",
+      "server": {
+        "label": "handshake_flood_r3",
+        "elapsed_ms": 2343.839,
+        "tick_count": 47,
+        "tick_avg_ms": 1.0171,
+        "tick_p50_ms": 0.6861,
+        "tick_p95_ms": 2.4473,
+        "tick_p99_ms": 7.5437,
+        "tick_max_ms": 7.5437,
+        "tick_overruns": 0,
+        "tps1": 20.0213,
+        "tps5": 20.0213,
+        "tps15": 20.0213,
+        "avg_tick_ms": 2.2308,
+        "heap_used_start_mb": 766,
+        "heap_used_end_mb": 780.738,
+        "heap_used_delta_mb": 14.738,
+        "heap_max_mb": 2048,
+        "online": 0,
+        "cpu_used_ms": 1625,
+        "cpu_percent_one_core": 69.331,
+        "process_cpu_load_pct": 5.197
+      },
+      "load": {
+        "attempts": 2000,
+        "connect_events": 2000,
+        "open_at_grace": 663,
+        "early_closed": 1337,
+        "connect_errors": 0,
+        "timeouts": 0,
+        "attempt_completion_ms": 1122,
+        "flood_elapsed_ms": 1955
+      },
+      "error": null,
+      "warnings": [],
+      "server_exit": {
+        "code": 0,
+        "signal": null
+      },
+      "gc": {
+        "available": true,
+        "pause_count": 28,
+        "pause_total_ms": 242.10299999999995,
+        "pause_max_ms": 31.054,
+        "full_pause_count": 0
+      },
+      "finished_at": "2026-12-28T06:17:07.397Z"
+    }
+  ],
+  "aggregate": {
+    "vanilla": {
+      "legit_load": {
+        "ok_runs": 3,
+        "metrics": {
+          "load.clients_joined": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.join_ms": {
+            "median": 1891,
+            "min": 1730,
+            "max": 2223,
+            "count": 3
+          },
+          "load.packets_attempted": {
+            "median": 1384,
+            "min": 1344,
+            "max": 1408,
+            "count": 3
+          },
+          "load.packets_written": {
+            "median": 1384,
+            "min": 1344,
+            "max": 1408,
+            "count": 3
+          },
+          "load.write_errors": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.clients_disconnected": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.duration_ms": {
+            "median": 10011,
+            "min": 10006,
+            "max": 10015,
+            "count": 3
+          },
+          "server.tick_count": {
+            "median": 206,
+            "min": 206,
+            "max": 206,
+            "count": 3
+          },
+          "server.tick_avg_ms": {
+            "median": 2.5962,
+            "min": 1.8372,
+            "max": 2.8162,
+            "count": 3
+          },
+          "server.tick_p95_ms": {
+            "median": 4.5368,
+            "min": 2.7408,
+            "max": 5.0175,
+            "count": 3
+          },
+          "server.tick_p99_ms": {
+            "median": 5.4548,
+            "min": 3.5731,
+            "max": 6.0715,
+            "count": 3
+          },
+          "server.tick_max_ms": {
+            "median": 6.5091,
+            "min": 4.7201,
+            "max": 17.5341,
+            "count": 3
+          },
+          "server.tick_overruns": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "server.tps1": {
+            "median": 19.3623,
+            "min": 19.3109,
+            "max": 19.4829,
+            "count": 3
+          },
+          "server.avg_tick_ms": {
+            "median": 2.3088,
+            "min": 1.7943,
+            "max": 2.5094,
+            "count": 3
+          },
+          "server.cpu_percent_one_core": {
+            "median": 50.231,
+            "min": 37.467,
+            "max": 55.377,
+            "count": 3
+          },
+          "server.cpu_used_ms": {
+            "median": 5171.875,
+            "min": 3859.375,
+            "max": 5703.125,
+            "count": 3
+          },
+          "server.heap_used_start_mb": {
+            "median": 501.948,
+            "min": 500,
+            "max": 521.345,
+            "count": 3
+          },
+          "server.heap_used_end_mb": {
+            "median": 338.187,
+            "min": 316.345,
+            "max": 340,
+            "count": 3
+          },
+          "server.heap_used_delta_mb": {
+            "median": -163.761,
+            "min": -205,
+            "max": -160,
+            "count": 3
+          },
+          "server.online": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "gc.pause_count": {
+            "median": 33,
+            "min": 33,
+            "max": 33,
+            "count": 3
+          },
+          "gc.pause_total_ms": {
+            "median": 281.545,
+            "min": 274.08399999999995,
+            "max": 294.24499999999995,
+            "count": 3
+          },
+          "gc.pause_max_ms": {
+            "median": 29.263,
+            "min": 29.168,
+            "max": 31.093,
+            "count": 3
+          },
+          "gc.full_pause_count": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          }
+        }
+      },
+      "packet_flood": {
+        "ok_runs": 3,
+        "metrics": {
+          "load.clients_joined": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.join_ms": {
+            "median": 752,
+            "min": 607,
+            "max": 886,
+            "count": 3
+          },
+          "load.packets_attempted": {
+            "median": 10280,
+            "min": 10240,
+            "max": 10320,
+            "count": 3
+          },
+          "load.packets_written": {
+            "median": 10280,
+            "min": 10240,
+            "max": 10320,
+            "count": 3
+          },
+          "load.write_errors": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.clients_disconnected": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.duration_ms": {
+            "median": 4001,
+            "min": 4000,
+            "max": 4007,
+            "count": 3
+          },
+          "server.tick_count": {
+            "median": 88,
+            "min": 87,
+            "max": 88,
+            "count": 3
+          },
+          "server.tick_avg_ms": {
+            "median": 2.6799,
+            "min": 2.103,
+            "max": 3.0282,
+            "count": 3
+          },
+          "server.tick_p95_ms": {
+            "median": 4.9026,
+            "min": 3.4702,
+            "max": 5.3966,
+            "count": 3
+          },
+          "server.tick_p99_ms": {
+            "median": 6.0774,
+            "min": 4.4141,
+            "max": 8.4787,
+            "count": 3
+          },
+          "server.tick_max_ms": {
+            "median": 6.0774,
+            "min": 4.4141,
+            "max": 8.4787,
+            "count": 3
+          },
+          "server.tick_overruns": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "server.tps1": {
+            "median": 19.4135,
+            "min": 19.3354,
+            "max": 20.0088,
+            "count": 3
+          },
+          "server.avg_tick_ms": {
+            "median": 3.7087,
+            "min": 3.0732,
+            "max": 4.122,
+            "count": 3
+          },
+          "server.cpu_percent_one_core": {
+            "median": 81.015,
+            "min": 51.855,
+            "max": 82.321,
+            "count": 3
+          },
+          "server.cpu_used_ms": {
+            "median": 3562.5,
+            "min": 2281.25,
+            "max": 3578.125,
+            "count": 3
+          },
+          "server.heap_used_start_mb": {
+            "median": 484.751,
+            "min": 471.65,
+            "max": 547.951,
+            "count": 3
+          },
+          "server.heap_used_end_mb": {
+            "median": 307.114,
+            "min": 303.311,
+            "max": 307.751,
+            "count": 3
+          },
+          "server.heap_used_delta_mb": {
+            "median": -177,
+            "min": -240.837,
+            "max": -168.34,
+            "count": 3
+          },
+          "server.online": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "gc.pause_count": {
+            "median": 33,
+            "min": 33,
+            "max": 33,
+            "count": 3
+          },
+          "gc.pause_total_ms": {
+            "median": 293.39699999999993,
+            "min": 279.70399999999995,
+            "max": 302.71399999999994,
+            "count": 3
+          },
+          "gc.pause_max_ms": {
+            "median": 30.839,
+            "min": 29.625,
+            "max": 33.002,
+            "count": 3
+          },
+          "gc.full_pause_count": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          }
+        }
+      },
+      "mass_disconnect": {
+        "ok_runs": 3,
+        "metrics": {
+          "load.clients_joined": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.join_ms": {
+            "median": 723,
+            "min": 641,
+            "max": 842,
+            "count": 3
+          },
+          "load.clients_disconnected": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.duration_ms": {
+            "median": 1525,
+            "min": 1525,
+            "max": 1528,
+            "count": 3
+          },
+          "server.tick_count": {
+            "median": 22,
+            "min": 20,
+            "max": 22,
+            "count": 3
+          },
+          "server.tick_avg_ms": {
+            "median": 32.9739,
+            "min": 32.5445,
+            "max": 40.7017,
+            "count": 3
+          },
+          "server.tick_p95_ms": {
+            "median": 5.7427,
+            "min": 5.0999,
+            "max": 9.314,
+            "count": 3
+          },
+          "server.tick_p99_ms": {
+            "median": 687.8986,
+            "min": 680.64,
+            "max": 752.5505,
+            "count": 3
+          },
+          "server.tick_max_ms": {
+            "median": 687.8986,
+            "min": 680.64,
+            "max": 752.5505,
+            "count": 3
+          },
+          "server.tick_overruns": {
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "count": 3
+          },
+          "server.tps1": {
+            "median": 17.7728,
+            "min": 17.3427,
+            "max": 17.8863,
+            "count": 3
+          },
+          "server.avg_tick_ms": {
+            "median": 23.9557,
+            "min": 23.1024,
+            "max": 27.7693,
+            "count": 3
+          },
+          "server.cpu_percent_one_core": {
+            "median": 34.441,
+            "min": 33.4,
+            "max": 54.357,
+            "count": 3
+          },
+          "server.cpu_used_ms": {
+            "median": 515.625,
+            "min": 500,
+            "max": 812.5,
+            "count": 3
+          },
+          "server.heap_used_start_mb": {
+            "median": 574.775,
+            "min": 514.305,
+            "max": 603,
+            "count": 3
+          },
+          "server.heap_used_end_mb": {
+            "median": 579.275,
+            "min": 519.305,
+            "max": 606.75,
+            "count": 3
+          },
+          "server.heap_used_delta_mb": {
+            "median": 4.5,
+            "min": 3.75,
+            "max": 5,
+            "count": 3
+          },
+          "server.online": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "gc.pause_count": {
+            "median": 32,
+            "min": 32,
+            "max": 32,
+            "count": 3
+          },
+          "gc.pause_total_ms": {
+            "median": 278.736,
+            "min": 265.018,
+            "max": 285.66799999999995,
+            "count": 3
+          },
+          "gc.pause_max_ms": {
+            "median": 30.25,
+            "min": 29.661,
+            "max": 31.104,
+            "count": 3
+          },
+          "gc.full_pause_count": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          }
+        }
+      },
+      "handshake_flood": {
+        "ok_runs": 3,
+        "metrics": {
+          "load.attempts": {
+            "median": 2000,
+            "min": 2000,
+            "max": 2000,
+            "count": 3
+          },
+          "load.connect_events": {
+            "median": 2000,
+            "min": 2000,
+            "max": 2000,
+            "count": 3
+          },
+          "load.open_at_grace": {
+            "median": 2000,
+            "min": 2000,
+            "max": 2000,
+            "count": 3
+          },
+          "load.early_closed": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.connect_errors": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.timeouts": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.attempt_completion_ms": {
+            "median": 2166,
+            "min": 2129,
+            "max": 2249,
+            "count": 3
+          },
+          "load.flood_elapsed_ms": {
+            "median": 3199,
+            "min": 3174,
+            "max": 3290,
+            "count": 3
+          },
+          "server.tick_count": {
+            "median": 72,
+            "min": 71,
+            "max": 74,
+            "count": 3
+          },
+          "server.tick_avg_ms": {
+            "median": 0.9771,
+            "min": 0.8946,
+            "max": 1.0296,
+            "count": 3
+          },
+          "server.tick_p95_ms": {
+            "median": 1.4672,
+            "min": 1.2715,
+            "max": 1.604,
+            "count": 3
+          },
+          "server.tick_p99_ms": {
+            "median": 7.851,
+            "min": 7.2637,
+            "max": 7.9931,
+            "count": 3
+          },
+          "server.tick_max_ms": {
+            "median": 7.851,
+            "min": 7.2637,
+            "max": 7.9931,
+            "count": 3
+          },
+          "server.tick_overruns": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "server.tps1": {
+            "median": 19.9905,
+            "min": 19.9845,
+            "max": 20.0173,
+            "count": 3
+          },
+          "server.avg_tick_ms": {
+            "median": 2.0422,
+            "min": 1.7893,
+            "max": 2.0672,
+            "count": 3
+          },
+          "server.cpu_percent_one_core": {
+            "median": 60.442,
+            "min": 56.449,
+            "max": 60.917,
+            "count": 3
+          },
+          "server.cpu_used_ms": {
+            "median": 2171.875,
+            "min": 2000,
+            "max": 2250,
+            "count": 3
+          },
+          "server.heap_used_start_mb": {
+            "median": 783.513,
+            "min": 748,
+            "max": 796.076,
+            "count": 3
+          },
+          "server.heap_used_end_mb": {
+            "median": 798.013,
+            "min": 762.5,
+            "max": 811.576,
+            "count": 3
+          },
+          "server.heap_used_delta_mb": {
+            "median": 14.5,
+            "min": 14.5,
+            "max": 15.5,
+            "count": 3
+          },
+          "server.online": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "gc.pause_count": {
+            "median": 28,
+            "min": 28,
+            "max": 28,
+            "count": 3
+          },
+          "gc.pause_total_ms": {
+            "median": 239.36499999999998,
+            "min": 236.32100000000003,
+            "max": 243.77999999999997,
+            "count": 3
+          },
+          "gc.pause_max_ms": {
+            "median": 28.467,
+            "min": 26.876,
+            "max": 29.599,
+            "count": 3
+          },
+          "gc.full_pause_count": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          }
+        }
+      }
+    },
+    "aegis": {
+      "legit_load": {
+        "ok_runs": 3,
+        "metrics": {
+          "load.clients_joined": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.join_ms": {
+            "median": 1795,
+            "min": 1783,
+            "max": 1974,
+            "count": 3
+          },
+          "load.packets_attempted": {
+            "median": 1384,
+            "min": 1376,
+            "max": 1392,
+            "count": 3
+          },
+          "load.packets_written": {
+            "median": 1384,
+            "min": 1376,
+            "max": 1392,
+            "count": 3
+          },
+          "load.write_errors": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.clients_disconnected": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.duration_ms": {
+            "median": 10006,
+            "min": 10006,
+            "max": 10016,
+            "count": 3
+          },
+          "server.tick_count": {
+            "median": 207,
+            "min": 206,
+            "max": 207,
+            "count": 3
+          },
+          "server.tick_avg_ms": {
+            "median": 2.4126,
+            "min": 2.3345,
+            "max": 2.4751,
+            "count": 3
+          },
+          "server.tick_p95_ms": {
+            "median": 4.3398,
+            "min": 3.7269,
+            "max": 4.4926,
+            "count": 3
+          },
+          "server.tick_p99_ms": {
+            "median": 6.5778,
+            "min": 5.6396,
+            "max": 7.8508,
+            "count": 3
+          },
+          "server.tick_max_ms": {
+            "median": 8.3784,
+            "min": 6.7476,
+            "max": 18.636,
+            "count": 3
+          },
+          "server.tick_overruns": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "server.tps1": {
+            "median": 19.5516,
+            "min": 19.4091,
+            "max": 19.5522,
+            "count": 3
+          },
+          "server.avg_tick_ms": {
+            "median": 2.1849,
+            "min": 2.1559,
+            "max": 2.2423,
+            "count": 3
+          },
+          "server.cpu_percent_one_core": {
+            "median": 41.427,
+            "min": 41.23,
+            "max": 51.036,
+            "count": 3
+          },
+          "server.cpu_used_ms": {
+            "median": 4265.625,
+            "min": 4265.625,
+            "max": 5281.25,
+            "count": 3
+          },
+          "server.heap_used_start_mb": {
+            "median": 511.5,
+            "min": 508.081,
+            "max": 533.201,
+            "count": 3
+          },
+          "server.heap_used_end_mb": {
+            "median": 335.581,
+            "min": 334.952,
+            "max": 343.248,
+            "count": 3
+          },
+          "server.heap_used_delta_mb": {
+            "median": -172.5,
+            "min": -198.249,
+            "max": -168.252,
+            "count": 3
+          },
+          "server.online": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "gc.pause_count": {
+            "median": 33,
+            "min": 33,
+            "max": 33,
+            "count": 3
+          },
+          "gc.pause_total_ms": {
+            "median": 285.70599999999996,
+            "min": 281.7929999999999,
+            "max": 290.572,
+            "count": 3
+          },
+          "gc.pause_max_ms": {
+            "median": 28.986,
+            "min": 27.356,
+            "max": 30.204,
+            "count": 3
+          },
+          "gc.full_pause_count": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          }
+        }
+      },
+      "packet_flood": {
+        "ok_runs": 3,
+        "metrics": {
+          "load.clients_joined": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.join_ms": {
+            "median": 716,
+            "min": 715,
+            "max": 865,
+            "count": 3
+          },
+          "load.packets_attempted": {
+            "median": 1490,
+            "min": 1465,
+            "max": 1510,
+            "count": 3
+          },
+          "load.packets_written": {
+            "median": 1490,
+            "min": 1465,
+            "max": 1510,
+            "count": 3
+          },
+          "load.write_errors": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.clients_disconnected": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.duration_ms": {
+            "median": 4002,
+            "min": 4000,
+            "max": 4003,
+            "count": 3
+          },
+          "server.tick_count": {
+            "median": 79,
+            "min": 79,
+            "max": 80,
+            "count": 3
+          },
+          "server.tick_avg_ms": {
+            "median": 10.376,
+            "min": 9.2788,
+            "max": 10.4833,
+            "count": 3
+          },
+          "server.tick_p95_ms": {
+            "median": 5.3985,
+            "min": 4.2541,
+            "max": 7.9712,
+            "count": 3
+          },
+          "server.tick_p99_ms": {
+            "median": 682.3527,
+            "min": 667.0447,
+            "max": 706.818,
+            "count": 3
+          },
+          "server.tick_max_ms": {
+            "median": 682.3527,
+            "min": 667.0447,
+            "max": 706.818,
+            "count": 3
+          },
+          "server.tick_overruns": {
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "count": 3
+          },
+          "server.tps1": {
+            "median": 18.8168,
+            "min": 18.598,
+            "max": 18.8421,
+            "count": 3
+          },
+          "server.avg_tick_ms": {
+            "median": 10.2871,
+            "min": 9.3077,
+            "max": 10.5547,
+            "count": 3
+          },
+          "server.cpu_percent_one_core": {
+            "median": 47.623,
+            "min": 24.534,
+            "max": 52.874,
+            "count": 3
+          },
+          "server.cpu_used_ms": {
+            "median": 2093.75,
+            "min": 1078.125,
+            "max": 2296.875,
+            "count": 3
+          },
+          "server.heap_used_start_mb": {
+            "median": 567.582,
+            "min": 551.829,
+            "max": 611.196,
+            "count": 3
+          },
+          "server.heap_used_end_mb": {
+            "median": 299.636,
+            "min": 283.329,
+            "max": 620.135,
+            "count": 3
+          },
+          "server.heap_used_delta_mb": {
+            "median": -267.946,
+            "min": -268.5,
+            "max": 8.939,
+            "count": 3
+          },
+          "server.online": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "gc.pause_count": {
+            "median": 33,
+            "min": 32,
+            "max": 33,
+            "count": 3
+          },
+          "gc.pause_total_ms": {
+            "median": 283.56399999999996,
+            "min": 271.115,
+            "max": 292.20200000000006,
+            "count": 3
+          },
+          "gc.pause_max_ms": {
+            "median": 28.668,
+            "min": 27.899,
+            "max": 29.368,
+            "count": 3
+          },
+          "gc.full_pause_count": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          }
+        }
+      },
+      "mass_disconnect": {
+        "ok_runs": 3,
+        "metrics": {
+          "load.clients_joined": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.join_ms": {
+            "median": 734,
+            "min": 651,
+            "max": 856,
+            "count": 3
+          },
+          "load.clients_disconnected": {
+            "median": 8,
+            "min": 8,
+            "max": 8,
+            "count": 3
+          },
+          "load.duration_ms": {
+            "median": 1574,
+            "min": 1527,
+            "max": 1579,
+            "count": 3
+          },
+          "server.tick_count": {
+            "median": 23,
+            "min": 22,
+            "max": 23,
+            "count": 3
+          },
+          "server.tick_avg_ms": {
+            "median": 29.3389,
+            "min": 28.2634,
+            "max": 32.5706,
+            "count": 3
+          },
+          "server.tick_p95_ms": {
+            "median": 5.1567,
+            "min": 4.5684,
+            "max": 6.3613,
+            "count": 3
+          },
+          "server.tick_p99_ms": {
+            "median": 646.6371,
+            "min": 621.0887,
+            "max": 681.911,
+            "count": 3
+          },
+          "server.tick_max_ms": {
+            "median": 646.6371,
+            "min": 621.0887,
+            "max": 681.911,
+            "count": 3
+          },
+          "server.tick_overruns": {
+            "median": 1,
+            "min": 1,
+            "max": 1,
+            "count": 3
+          },
+          "server.tps1": {
+            "median": 18.3163,
+            "min": 18.1451,
+            "max": 18.3306,
+            "count": 3
+          },
+          "server.avg_tick_ms": {
+            "median": 21.5649,
+            "min": 18.8737,
+            "max": 21.693,
+            "count": 3
+          },
+          "server.cpu_percent_one_core": {
+            "median": 41.752,
+            "min": 37.623,
+            "max": 51.085,
+            "count": 3
+          },
+          "server.cpu_used_ms": {
+            "median": 625,
+            "min": 562.5,
+            "max": 765.625,
+            "count": 3
+          },
+          "server.heap_used_start_mb": {
+            "median": 586.58,
+            "min": 546.852,
+            "max": 647.159,
+            "count": 3
+          },
+          "server.heap_used_end_mb": {
+            "median": 590.253,
+            "min": 551,
+            "max": 651.332,
+            "count": 3
+          },
+          "server.heap_used_delta_mb": {
+            "median": 4.148,
+            "min": 3.673,
+            "max": 4.174,
+            "count": 3
+          },
+          "server.online": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "gc.pause_count": {
+            "median": 32,
+            "min": 32,
+            "max": 33,
+            "count": 3
+          },
+          "gc.pause_total_ms": {
+            "median": 269.84400000000005,
+            "min": 268.505,
+            "max": 277.26699999999994,
+            "count": 3
+          },
+          "gc.pause_max_ms": {
+            "median": 29.526,
+            "min": 28.405,
+            "max": 34.075,
+            "count": 3
+          },
+          "gc.full_pause_count": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          }
+        }
+      },
+      "handshake_flood": {
+        "ok_runs": 3,
+        "metrics": {
+          "load.attempts": {
+            "median": 2000,
+            "min": 2000,
+            "max": 2000,
+            "count": 3
+          },
+          "load.connect_events": {
+            "median": 2000,
+            "min": 2000,
+            "max": 2000,
+            "count": 3
+          },
+          "load.open_at_grace": {
+            "median": 663,
+            "min": 656,
+            "max": 672,
+            "count": 3
+          },
+          "load.early_closed": {
+            "median": 1337,
+            "min": 1328,
+            "max": 1344,
+            "count": 3
+          },
+          "load.connect_errors": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.timeouts": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "load.attempt_completion_ms": {
+            "median": 1122,
+            "min": 1092,
+            "max": 1195,
+            "count": 3
+          },
+          "load.flood_elapsed_ms": {
+            "median": 1955,
+            "min": 1928,
+            "max": 1980,
+            "count": 3
+          },
+          "server.tick_count": {
+            "median": 47,
+            "min": 46,
+            "max": 47,
+            "count": 3
+          },
+          "server.tick_avg_ms": {
+            "median": 1.0171,
+            "min": 0.913,
+            "max": 1.1766,
+            "count": 3
+          },
+          "server.tick_p95_ms": {
+            "median": 2.3691,
+            "min": 2.1984,
+            "max": 2.4473,
+            "count": 3
+          },
+          "server.tick_p99_ms": {
+            "median": 7.5437,
+            "min": 6.6256,
+            "max": 7.7743,
+            "count": 3
+          },
+          "server.tick_max_ms": {
+            "median": 7.5437,
+            "min": 6.6256,
+            "max": 7.7743,
+            "count": 3
+          },
+          "server.tick_overruns": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "server.tps1": {
+            "median": 20.0213,
+            "min": 19.9901,
+            "max": 20.0217,
+            "count": 3
+          },
+          "server.avg_tick_ms": {
+            "median": 2.2308,
+            "min": 2.1715,
+            "max": 3.0972,
+            "count": 3
+          },
+          "server.cpu_percent_one_core": {
+            "median": 69.331,
+            "min": 68.089,
+            "max": 75.971,
+            "count": 3
+          },
+          "server.cpu_used_ms": {
+            "median": 1625,
+            "min": 1562.5,
+            "max": 1781.25,
+            "count": 3
+          },
+          "server.heap_used_start_mb": {
+            "median": 795.72,
+            "min": 766,
+            "max": 815.121,
+            "count": 3
+          },
+          "server.heap_used_end_mb": {
+            "median": 810.957,
+            "min": 780.738,
+            "max": 830.646,
+            "count": 3
+          },
+          "server.heap_used_delta_mb": {
+            "median": 15.237,
+            "min": 14.738,
+            "max": 15.525,
+            "count": 3
+          },
+          "server.online": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          },
+          "gc.pause_count": {
+            "median": 28,
+            "min": 28,
+            "max": 28,
+            "count": 3
+          },
+          "gc.pause_total_ms": {
+            "median": 243.704,
+            "min": 242.10299999999995,
+            "max": 255.22299999999996,
+            "count": 3
+          },
+          "gc.pause_max_ms": {
+            "median": 29.15,
+            "min": 28.721,
+            "max": 31.054,
+            "count": 3
+          },
+          "gc.full_pause_count": {
+            "median": 0,
+            "min": 0,
+            "max": 0,
+            "count": 3
+          }
+        }
+      }
+    }
+  }
+}

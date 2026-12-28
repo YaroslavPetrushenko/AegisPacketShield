@@ -38,6 +38,34 @@ All notable changes to AegisPacketShield are documented here. The format follows
 - The benchmark measures Paper only. It does not claim Folia/Spigot or untested
   Paper versions are covered by these performance numbers.
 
+### Validation
+
+- **62 unit tests** pass on the final 2.7.0 build.
+- **24/24 benchmark runs** completed with 0 failures: 3 fresh-server rounds × 2
+  labels (`vanilla`, `aegis`) × 4 scenarios on Paper 1.21.11 build 133, Java 21,
+  i5-12400F (12 logical processors), 32 GiB RAM, `-Xms1G -Xmx2G`. Metadata was
+  captured from a clean tree at commit `96b4d70a239da6c14a007da42c197dafcdd621dc`;
+  Aegis jar SHA-256 `0fa5f6ddc2be1e82eede1df86c807f1016bff23588d8939cdd784f34c4c0bb9a`.
+- Baseline medians (full min–max and GC data in the report):
+  - **Legitimate load** (8 clients × 20 packets/s for 10 s): both 8/8 online and
+    0 disconnected; Aegis tick avg 2.41 ms / p95 4.34 ms vs vanilla 2.60 ms /
+    4.54 ms; no ticks over 50 ms in either. Differences are within noise on this
+    shared-host run.
+  - **Packet flood** (8 clients × 500 packets/s for 4 s): Aegis disconnected 8/8
+    and the load generator could write 1,490 packets vs vanilla's 10,280 with no
+    disconnects; Aegis CPU 47.6% vs vanilla 81.0% of one core; p95 5.40 ms vs
+    4.90 ms. The one-off tick max (~682 ms on Aegis vs ~6 ms on vanilla) is Paper's
+    mass-disconnect cleanup: the **mass disconnect control** with no violations
+    showed tick max 687.9 ms on vanilla and 646.6 ms on Aegis.
+  - **Handshake flood** (2,000 raw connections from unique sources): Aegis closed
+    1,337 before the 150 ms grace point (66.9%), leaving 663 open; vanilla closed
+    0 and kept 2,000 open. Aegis tick avg 1.02 ms / p95 2.37 ms (vanilla 0.98 /
+    1.47 ms), TPS ≈20 for both, CPU 69.3% vs 60.4% (rejection costs more CPU per
+    attempt than accept-and-hold).
+- **LPX AntiPacketExploit comparison was not run**: the official product is a
+  paid resource and no licensed jar was available. The harness supports
+  `--lpx-jar` and will record the licensed jar's SHA-256 and add LPX rows.
+
 ## [2.6.0] - 2026-12-28
 
 ### Added
