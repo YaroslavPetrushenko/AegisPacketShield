@@ -4,6 +4,49 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.10.0] - 2026-12-28
+
+### Changed
+
+- **Expanded 26.x compatibility-core validation** with PacketEvents 2.15.1 and
+  `runtime-mode: auto` (which selected the compatibility runtime on both cores):
+  - **Purpur**: 26.2 build 2633, 26.3 build 2662, 26.4 build 2667 and 26.4.1 build 2669
+    each passed 17/17 checks;
+  - **Spigot**: 26.2 build 4648, 26.3 build 4666 and 26.4.1 build 4682 each passed
+    17/17 checks. Official Spigot BuildTools resolves both `--rev 26.4` and
+    `--rev 26.4.1` to the same 26.4.1 artifact, so no distinct Spigot 26.4 build
+    exists to test.
+- Documentation, plugin/config metadata and the Modrinth compatibility matrix now
+  describe the expanded native and compatibility coverage.
+
+### Notes
+
+- **No runtime or protection logic changed from 2.9.0.** The 65 unit tests, the 26.x
+  packet-accessor fixes and the earlier benchmark evidence remain applicable.
+- PacketEvents 2.15.1 logs that Minecraft 26.4.1 is unsupported (the newest version it
+  lists is 26.4). The 26.4.1 compatibility runs on Paper, Purpur and Spigot passed
+  17/17 but are recorded as observations, not supported claims, until PacketEvents
+  adds 26.4.1.
+- No Folia 26.4/26.4.1 build was published; other Bukkit-based forks were not
+  individually tested.
+- LPX AntiPacketExploit remains unrun because it is a paid resource and no licensed
+  jar is available. The benchmark baseline remains the 2.7.0 Paper 1.21.11 report.
+
+### Validation
+
+- **65 unit tests** pass on the final 2.10.0 build.
+- **15 live runs passed 17/17 (255/255 checks)**: six native Paper/Folia runs, two
+  forced PacketEvents runs on Paper, four Purpur auto-compatibility runs and three
+  Spigot auto-compatibility runs, all on Java 25.0.5.1.
+- Of these, **12 runs (204 checks)** are in configurations supported by PacketEvents
+  2.15.1; the remaining **3 runs (51 checks)** are 26.4.1 compatibility observations
+  where PacketEvents reports the version unsupported.
+- Each run exercised a real protocol join, six payload families (rename-item,
+  book-pages, book-total-length, container-click-slots, custom-payload-length,
+  custom-brand-length), two rate families (command-suggestions, movement), the
+  expected API `recentViolations(1)` check, final API `payload=6` / `packetRate=2`,
+  zero auto-blocks, clean stop and no plugin exceptions.
+
 ## [2.9.0] - 2026-12-28
 
 ### Fixed
@@ -508,6 +551,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.10.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.10.0
 [2.9.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.9.0
 [2.8.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.8.0
 [2.7.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.7.0

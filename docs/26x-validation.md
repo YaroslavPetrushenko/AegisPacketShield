@@ -1,42 +1,60 @@
-# Minecraft 26.2–26.4.1 live validation
+# Minecraft 26.x live validation
 
-This report records live compatibility validation for **AegisPacketShield 2.9.0**
-on Java 25. The 2.9.0 changes are packet-accessor compatibility fixes for
-Paper/Folia 26.x plus version metadata.
+This report records final-build live validation for **AegisPacketShield 2.10.0**
+on Java 25. The protection runtime is unchanged from 2.9.0; 2.10.0 expands the
+validated compatibility-core matrix to Purpur and Spigot.
 
 ## Result
 
-**102/102 checks passed** across six fresh native-runtime servers: 17/17 on
-each server.
+**255/255 checks passed** across **15 fresh-server runs**, each **17/17**, on
+Java **25.0.5.1+2**.
 
-| Server | Build | Protocol | Native runtime | PacketEvents 2.15.1 |
-|---|---:|---:|---:|---:|
-| Paper 26.2 | 135 | 776 | 17/17 | not tested |
-| Paper 26.3 | 278 | 777 | 17/17 | not tested |
-| Paper 26.4 | 71 | 778 | 17/17 | 17/17 (forced compat) |
-| Paper 26.4.1 | 93 | 779 | 17/17 | 17/17 observed, library unsupported |
-| Folia 26.2 | 7 | 776 | 17/17 | not tested |
-| Folia 26.3 | 31 | 777 | 17/17 | not tested |
+### Native runtime (6 runs, 102/102)
 
-No Folia 26.4/26.4.1 build was published. Spigot/Purpur/Bukkit 26.2+ was not
-tested.
+| Server | Build | Protocol | Runtime | Result |
+|---|---:|---:|---|---:|
+| Paper 26.2 | 135 | 776 | auto → native-netty | 17/17 |
+| Paper 26.3 | 278 | 777 | auto → native-netty | 17/17 |
+| Paper 26.4 | 71 | 778 | auto → native-netty | 17/17 |
+| Paper 26.4.1 | 93 | 779 | auto → native-netty | 17/17 |
+| Folia 26.2 | 7 | 776 | auto → native-netty | 17/17 |
+| Folia 26.3 | 31 | 777 | auto → native-netty | 17/17 |
 
-The PacketEvents 2.15.1 run on Paper 26.4.1 passed all 17 checks, but
-PacketEvents itself logs:
+No Folia 26.4/26.4.1 build was published.
 
-> Your build of PacketEvents does not support the Minecraft version 26.4.1!
-> The latest Minecraft version supported by your build of PacketEvents is
-> 26.4.0.
+### Compatibility runtime with PacketEvents 2.15.1 (9 runs, 153/153)
 
-That combination is therefore recorded as an observation, not a supported
-configuration. PacketEvents 2.15.1 lists 26.4 as supported and passed 17/17 on
-Paper 26.4.
+| Server | Build | Protocol | Runtime selected | PacketEvents support | Result |
+|---|---:|---:|---|---|---:|
+| Paper 26.4 | 71 | 778 | forced packetevents | 26.4 supported | 17/17 |
+| Paper 26.4.1 | 93 | 779 | forced packetevents | 26.4.1 reported unsupported | 17/17 observed* |
+| Purpur 26.2 | 2633 | 776 | auto → packetevents-compat | 26.2 supported | 17/17 |
+| Purpur 26.3 | 2662 | 777 | auto → packetevents-compat | 26.3 supported | 17/17 |
+| Purpur 26.4 | 2667 | 778 | auto → packetevents-compat | 26.4 supported | 17/17 |
+| Purpur 26.4.1 | 2669 | 779 | auto → packetevents-compat | 26.4.1 reported unsupported | 17/17 observed* |
+| Spigot 26.2 | 4648 | 776 | auto → packetevents-compat | 26.2 supported | 17/17 |
+| Spigot 26.3 | 4666 | 777 | auto → packetevents-compat | 26.3 supported | 17/17 |
+| Spigot 26.4.1 | 4682 | 779 | auto → packetevents-compat | 26.4.1 reported unsupported | 17/17 observed* |
+
+`*` PacketEvents 2.15.1 logs that it does not support Minecraft 26.4.1 and that
+the newest version it supports is 26.4. The three combinations that PacketEvents
+does not list as supported still passed the probe suite, but are recorded as
+observations, not supported claims, until PacketEvents adds 26.4.1 mappings.
+
+Twelve of the 15 runs (**204 checks**) are in configurations supported by
+PacketEvents 2.15.1. The three 26.4.1 compatibility observations account for
+**51 checks**.
+
+Spigot jars were built from the official Jenkins BuildTools with JDK 25. Both
+`--rev 26.4` and `--rev 26.4.1` resolved to the same `spigot-26.4.1.jar`
+artifact, so there is no distinct Spigot 26.4 build to test. Other Bukkit-based
+forks were not individually tested.
 
 ## Inputs
 
-- AegisPacketShield 2.9.0 jar SHA-256:
-  `22e1621052925406fb863e2c1118b0393976da220c558e3cc4eaba6b35c25cf2`
-  (size 249,415 bytes).
+- AegisPacketShield 2.10.0 jar SHA-256:
+  `8de81c6540d030e3a0b544aadb3f68bee26a1f314f538b33e2ef18c621c50e18`
+  (size 249,416 bytes).
 - Java: Eclipse Temurin **25.0.5.1+2** (JDK 25).
 - Server jars (SHA-256):
   - Paper 26.2 build 135: `ef3dbc68b013deafdbbee3bebf1ba351671ebcda94a8f136809b7532d5ba2fe1`
@@ -45,6 +63,13 @@ Paper 26.4.
   - Paper 26.4.1 build 93: `ba670a4a7c901911a4c54a5ac234c20428db3ea5c50bacb11ca2c5d614f12d5f`
   - Folia 26.2 build 7: `128a634192261cd38bb4a5dc54075018a0f896fd6c6f529e37dca6e99e32b3b3`
   - Folia 26.3 build 31: `c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e`
+  - Purpur 26.2 build 2633: `41f7c0535c1cec47ede48d25c8d9bd7f053d4dc44f87293e5a007314dbcfc32c`
+  - Purpur 26.3 build 2662: `7de4b76859d6611764c250833d5f658166f8a756440c01a27904d2400cf7a1d3`
+  - Purpur 26.4 build 2667: `0a0720b1cb2f372c6f4c9019b390e5eb38fbfa30a222c6e79798ccd571733b03`
+  - Purpur 26.4.1 build 2669: `4c6e57420e29dde177ce2650f1701d0e7c70a9849c263eff9a9c3f8e1939983d`
+  - Spigot 26.2 build 4648: `a880aea1313cc2c29d67a448cba37bb7314195d3c602519374ada35efc0ff4bb`
+  - Spigot 26.3 build 4666: `131caf7e2d013c88a14508f856f73939bce2599effc72c8635e1c6d6b65305d0`
+  - Spigot 26.4.1 build 4682: `0e63d4b974baeb30238d8db9aecba9249b0d5066e2917359b62575621cb5c8af`
 - PacketEvents 2.15.1 Spigot jar SHA-256:
   `7574f06ce5bbe2fc6c342c220465eeba4bae95b1aa9765d7ae2c636f370ddd53`
 - Test-only offline protocol client: `@wp2508/minecraft-protocol` 1.69.10
@@ -52,14 +77,16 @@ Paper 26.4.
 - Validation probe: a temporary Java plugin that loads the public
   `AegisPacketShieldApi` service, logs its runtime state, exposes the latest
   violation record and API counters, and is removed again after validation.
+  The live harness and server jars are temporary and are not part of the
+  published plugin.
 
 ## Per-server method
 
 Each server was started from a clean world and plugin directory with the final
-2.9.0 jar and the probe plugin. `online-mode=false`, the server bound to
+2.10.0 jar and the probe plugin. `online-mode=false`, the server bound to
 `127.0.0.1`, compression was enabled with threshold 256, and each exploit used
 a fresh protocol client with its own `127.50.x.x` loopback source address.
-After a real protocol join, the client sent the probe packet and waited for a
+After a real protocol join, the client sent one probe packet and waited for a
 kick; the harness then queried the public API's newest violation
 (`recentViolations(1)`).
 
@@ -85,50 +112,45 @@ The 17 checks were:
 16. No `AegisPacketShield` errors or exceptions occurred.
 17. The probe recorded no errors or exceptions.
 
-All eight final runs passed 17/17. Every exploit client was disconnected and
-the newest API violation matched the expected check. The native runs ended
-with 150–151 inspected frames, 142–143 inspected packets, `payload=6`,
-`packetRate=2` and `blocks=0`; the compatibility runs ended with 150 frames,
-93 packets, `payload=6`, `packetRate=2` and `blocks=0`.
+All 15 final runs passed 17/17. Every exploit client was disconnected and the
+newest API violation matched the expected check. Native runs ended with
+150–151 inspected frames, 142–143 inspected packets, `payload=6`,
+`packetRate=2` and `blocks=0`; compatibility runs ended with 149–151 frames,
+93–94 packets, `payload=6`, `packetRate=2` and `blocks=0`.
 
-## Fixes validated by this round
+## Packet-accessor fixes retained from 2.9.0
 
-The expanded probes exposed three Paper/Folia 26.x packet-accessor changes:
+The expanded probes in 2.9.0 exposed three Paper/Folia 26.x packet-accessor
+changes; these fixes remain in 2.10.0:
 
 - `ServerboundCommandSuggestionPacket`: `getCommand()` became the record
-  accessor `command()`. Without the fix, payload inspection logged a
-  `Method not found ... #getCommand()` warning and failed open while rate
-  limiting stayed active. The command-suggestion rate probe exercised the new
-  accessor with no warning.
+  accessor `command()`. The live command-suggestion rate probe exercises the
+  new accessor with no inspection warning.
 - `ServerboundSignUpdatePacket`: `getLines()` returning `String[]` became
-  `lines()` returning `List<String>`. Both forms are supported and covered by
-  unit tests.
+  `lines()` returning `List<String>`. Both forms are supported and unit-tested.
 - `ServerboundContainerClickPacket`: `getChangedSlots()` became
-  `changedSlots()`. The live 65-slot probe now triggers
-  `container-click-slots`.
+  `changedSlots()`. The live 65-slot probe triggers `container-click-slots`.
 
 The legacy accessors remain supported for 1.21.x and earlier 26.x builds. The
-unit-test suite now has **65 tests**.
+unit-test suite has **65 tests**.
 
 ## Scope and limitations
 
-- A 2.8.0 run on the same six servers passed 84/84 checks using a smaller
-  14-check startup/API/join/rename set. 2.9.0 replaces that result with the
-  17-check payload/rate set above.
 - Some payload boundaries (chat length, command length, book-page length and
   suggestion length) cannot all be exercised through valid 26.x client
   traffic; those limits and both old/new accessors remain covered by unit
   tests. The live probe deliberately limits itself to payloads that reach the
   plugin through a real protocol login.
-- Packet payload validation on Paper/Folia 26.x relies on Mojang-mapped
-  server internals through reflection. The three changed accessors above are
-  fixed; other future packet classes can still change.
+- This suite verifies packet payload/rate inspection and public API state. It
+  does not repeat the separate connection-flood, decompression-bomb or proxy
+  validation suites from earlier releases on every listed build.
 - PacketEvents 2.15.1 compatibility depends on PacketEvents' own protocol
-  support. Paper 26.4 is described as supported by 2.15.1 and passed live;
-  PacketEvents explicitly reports 26.4.1 unsupported even though the probe
-  passed.
-- No Folia 26.4/26.4.1 build existed, and Spigot, Purpur and other
-  Bukkit-based 26.2+ servers were not tested.
+  support. It lists 26.4 as supported and passed 17/17 on Paper 26.4, Purpur
+  26.4 and Spigot 26.2/26.3; it explicitly reports 26.4.1 unsupported even
+  though the 26.4.1 probes passed.
+- No Folia 26.4/26.4.1 build exists. Spigot BuildTools has no distinct 26.4
+  artifact (rev 26.4 resolves to 26.4.1). Other Bukkit-based forks were not
+  individually tested.
 - LPX AntiPacketExploit remains untested in the benchmark suite because it is
   a paid resource and no licensed jar was available. The harness accepts one
   via `--lpx-jar`; no performance superiority claim is made without it.

@@ -21,7 +21,7 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 
 | | Native runtime | PacketEvents compatibility runtime |
 |---|---|---|
-| Server | Paper/Folia 1.21.x and 26.x (native tested on 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and Paper 26.2–26.4.1 / Folia 26.2–26.3) | Spigot, Purpur and Bukkit-based servers on 1.21.x/26.1.2; optional fallback for Paper/Folia |
+| Server | Paper/Folia 1.21.x and 26.x (native tested on 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and Paper 26.2–26.4.1 / Folia 26.2–26.3) | Spigot, Purpur and Bukkit-based servers on 1.21.x/26.x; optional fallback for Paper/Folia |
 | Extra plugin | None | [PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+ |
 | How selected | `runtime-mode: auto` on Paper/Folia, or `native` | `runtime-mode: auto` on other cores, native fallback, or `packetevents` |
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet, before login/authentication |
@@ -65,23 +65,37 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 
 Historical 2.0.0 compatibility smoke coverage: startup, lifecycle, in-game join, payload violation kick, handshake-flood auto-block, `/aps unbanip`, `/aps status`, `/aps reload` on Paper 1.21.1 native (**11/11**), Paper 1.21.1 PacketEvents (**12/12**), Paper 1.21.4/1.21.8/1.21.11 (**12/12** each), Paper 26.1.2 with Java 25 (**12/12**), Spigot 1.21.1/1.21.11 (**12/12** each) and Spigot 26.1.2 with Java 25 (**12/12**). The dedicated PacketEvents payload suite passed **10/10** on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
 
-Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEvents. Live smoke on this build passed **12/12** on native Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2, and on native Folia 1.21.11 and 26.1.2. Native packet probes passed **12/12** on Folia 1.21.11 and 26.1.2 (command rate, edit-book pages, custom payload and client-brand checks). Folia 1.21.11 with PacketEvents installed passed **11/11** with native selected; Spigot 1.21.11 auto-selected compatibility and passed **11/11**. Version 2.1.0 smoke and 2.2.0 decompression-bomb coverage remain valid; 32 unit tests pass. Paper 26.4 with Java 25 passed that earlier startup/enable smoke; 2.8.0 and 2.9.0 later extended live coverage to 26.2–26.4.1 below.
+Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEvents. Live smoke on this build passed **12/12** on native Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2, and on native Folia 1.21.11 and 26.1.2. Native packet probes passed **12/12** on Folia 1.21.11 and 26.1.2 (command rate, edit-book pages, custom payload and client-brand checks). Folia 1.21.11 with PacketEvents installed passed **11/11** with native selected; Spigot 1.21.11 auto-selected compatibility and passed **11/11**. Version 2.1.0 smoke and 2.2.0 decompression-bomb coverage remain valid; 32 unit tests pass. Paper 26.4 with Java 25 passed that earlier startup/enable smoke; 2.8.0–2.10.0 later extended live coverage to 26.2–26.4.1 below.
 
-### 26.2–26.4.1 validation (2.9.0)
+### 26.2–26.4.1 validation (2.10.0)
+
+**Native runtime (Paper/Folia):** every server passed **17/17** checks.
 
 | Server core | 26.2 | 26.3 | 26.4 | 26.4.1 |
 |---|---|---|---|---|
 | Paper | ✅ payload + rate suite | ✅ payload + rate suite | ✅ payload + rate suite | ✅ payload + rate suite |
 | Folia | ✅ payload + rate suite | ✅ payload + rate suite | not available | not available |
 
-Java **25.0.5.1**, six live runs of **17/17** checks each (**102/102**):
+**Compatibility runtime with PacketEvents 2.15.1:** `runtime-mode: auto` on Spigot/Purpur and forced on Paper; every run passed **17/17**.
+
+| Server core | 26.2 | 26.3 | 26.4 | 26.4.1 |
+|---|---|---|---|---|
+| Paper (forced compatibility) | not tested | not tested | ✅ 17/17 | ✅ 17/17* |
+| Purpur (auto compatibility) | ✅ 17/17 | ✅ 17/17 | ✅ 17/17 | ✅ 17/17* |
+| Spigot (auto compatibility) | ✅ 17/17 | ✅ 17/17 | no distinct build | ✅ 17/17* |
+
+`*` PacketEvents 2.15.1 passed the same suite on 26.4.1 but logs that 26.4.1 is unsupported (its newest listed version is 26.4). Those three runs are recorded as observations, not supported claims, until PacketEvents adds 26.4.1. Spigot BuildTools resolves both `--rev 26.4` and `--rev 26.4.1` to the same `spigot-26.4.1.jar`, so no distinct Spigot 26.4 artifact exists.
+
+Java **25.0.5.1**: **15 runs**, each **17/17** (**255/255** checks): six native Paper/Folia runs (**102/102**) and nine compatibility runs (**153/153**). Of these, 12 runs (**204 checks**) are in configurations supported by PacketEvents 2.15.1; the three 26.4.1 compatibility observations account for **51 checks**.
 
 - Paper **26.2 build 135**, **26.3 build 278**, **26.4 build 71**, **26.4.1 build 93**;
 - Folia **26.2 build 7**, **26.3 build 31** (no Folia 26.4/26.4.1 build was published).
+- Purpur **26.2 build 2633**, **26.3 build 2662**, **26.4 build 2667**, **26.4.1 build 2669**;
+- Spigot **26.2 build 4648**, **26.3 build 4666**, **26.4.1 build 4682** (built with official BuildTools; `--rev 26.4` maps to the same 26.4.1 artifact).
 
-Each server started with native Netty and answered the public API (`mode=native-netty active=true`). A fresh real protocol client then exercised six payload checks and two packet-rate checks: oversized `rename-item-length` (65 > 64), `book-pages` (31 > 30), `book-total-length` (20,000 > 18,000 chars), `container-click-slots` (65 > 64), `custom-payload-length` (8,193 > 8,192 bytes), `custom-brand-length` (129 > 128 chars), `packet-rate:command-suggestions` and `packet-rate:movement`. Every exploit was rejected and kicked, API `recentViolations(1)` reported the expected check, and the run ended with API `payload=6`, `packetRate=2`, zero IP auto-blocks, a clean stop and no plugin exceptions.
+Each run answered the public API in the expected runtime mode (`native-netty` or `packetevents-compat`). A fresh real protocol client then exercised six payload checks and two packet-rate checks: oversized `rename-item-length` (65 > 64), `book-pages` (31 > 30), `book-total-length` (20,000 > 18,000 chars), `container-click-slots` (65 > 64), `custom-payload-length` (8,193 > 8,192 bytes), `custom-brand-length` (129 > 128 chars), `packet-rate:command-suggestions` and `packet-rate:movement`. Every exploit was rejected and kicked, API `recentViolations(1)` reported the expected check, and the run ended with API `payload=6`, `packetRate=2`, zero IP auto-blocks, a clean stop and no plugin exceptions.
 
-The same 17/17 suite passed on **Paper 26.4 forced onto the PacketEvents 2.15.1 compatibility runtime**. It also returned 17/17 on Paper 26.4.1, but PacketEvents 2.15.1 itself logs that it does not support 26.4.1; do not use that combination as a supported configuration until PacketEvents lists 26.4.1. The test-only offline client was `@wp2508/minecraft-protocol` 1.69.10 (not bundled). Spigot/Purpur/Bukkit 26.2+ and Folia 26.4/26.4.1 were not tested. Version 2.8.0 first covered 26.2–26.4.1 with a smaller 14-check join/rename suite; 2.9.0 expands it and fixes 26.x packet accessor changes.
+The test-only offline client was `@wp2508/minecraft-protocol` 1.69.10 (not bundled). Version 2.8.0 first covered 26.2–26.4.1 with a smaller 14-check join/rename suite; 2.9.0 expanded that to 17 checks and fixed 26.x packet accessor changes; 2.10.0 adds the Spigot/Purpur compatibility-core matrix. Other Bukkit-based forks were not individually tested.
 
 Server jar hashes, test-client details, the full check list and scope limits are recorded in [docs/26x-validation.md](docs/26x-validation.md).
 
@@ -90,25 +104,25 @@ Server jar hashes, test-client details, the full check list and scope limits are
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.9.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.10.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.9.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.9.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.10.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.10.0 enabled in native-netty mode.
 ```
 
-### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
+### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
-1. Install Java 21 (for 1.21.x) or Java 25 (for 26.1.2) and your server core.
+1. Install Java 21 (for 1.21.x) or Java 25 (for 26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.9.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.10.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.9.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.9.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.10.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.10.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -269,6 +283,8 @@ Version 2.8.0 extends live validation across **Paper 26.2, 26.3, 26.4 and 26.4.1
 
 Version 2.9.0 adapts packet inspection to Paper/Folia 26.x accessor changes and expands 26.x live validation to the payload/rate suite described above. `ServerboundCommandSuggestionPacket#command()`, `ServerboundSignUpdatePacket#lines()` returning a list and `ServerboundContainerClickPacket#changedSlots()` are now supported alongside legacy accessors; all three fixes have unit tests. Container clicks, book pages/total length, custom payloads, brand length, command-suggestion rate and movement rate were exercised live on all six servers. On the final 2.9.0 build: **65 unit tests**; six native 26.x runs **17/17** each (**102/102**); Paper 26.4 on PacketEvents 2.15.1 **17/17**. Some payload boundaries (chat length, command length, book-page length and suggestion length) cannot all be exercised through valid 26.x client traffic, so those checks remain unit-tested; the suggestion accessor itself is exercised by the live rate probe with no inspection warning. No Folia 26.4/26.4.1 build was available, and Spigot/Purpur/Bukkit 26.2+ was not tested.
 
+Version 2.10.0 adds live compatibility-core validation without changing the protection runtime from 2.9.0. On the final 2.10.0 build: **65 unit tests**; **15 runs** passed **17/17** each (**255/255** checks) — six native Paper/Folia runs, two forced PacketEvents runs on Paper, four Purpur runs with `runtime-mode: auto`, and three Spigot runs with `auto`. **Twelve runs (204 checks)** are in configurations supported by PacketEvents 2.15.1; three 26.4.1 compatibility runs (Paper forced, Purpur auto, Spigot auto; **51 checks**) passed 17/17 but are observations because PacketEvents 2.15.1 reports 26.4.1 unsupported. Purpur 26.2–26.4 and Spigot 26.2/26.3 are supported compatibility-core additions. Spigot BuildTools resolves `--rev 26.4` to the 26.4.1 artifact, so no distinct Spigot 26.4 build exists. No Folia 26.4/26.4.1 build exists, and other Bukkit-based forks were not individually tested.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -284,7 +300,7 @@ Version 2.9.0 adapts packet inspection to Paper/Folia 26.x accessor changes and 
 - Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
 - The API's in-memory violation history holds the latest **256** content-free packet/frame/compression violations (newest first); it is not the full alerts database and is not persisted across restarts.
 - **Pre-zlib detection depends on the compression setup path.** Paper/Folia expose the compression event; Spigot/Bukkit are handled through PacketEvents' outbound `SET_COMPRESSION` event. If a custom fork changes either path, the post-decompression frame guard stays active but the pre-zlib guard may not install; verify custom forks.
-- Native mode is tested on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and 26.2–26.4.1, and on Folia 1.21.11, 26.1.2, 26.2 and 26.3. On 26.2–26.4.1, live checks cover startup/API, real joins and the payload/rate suite above; the earlier broader suite through 26.1.2 still covers payload boundaries that the 26.x wire codec rejects before AegisPacketShield sees them. No Folia 26.4 build was available, and Spigot/Purpur/Bukkit 26.2+ was not tested. PacketEvents 2.15.1 compatibility was live-validated on Paper 26.4; it reports 26.4.1 as unsupported, so that combination is best-effort until PacketEvents adds support. Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if it is installed; Spigot/Purpur/Bukkit-based cores always use the compatibility runtime. Packet guards on untested versions are best-effort until validated.
+- Native mode is tested on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and 26.2–26.4.1, and on Folia 1.21.11, 26.1.2, 26.2 and 26.3. Compatibility mode is tested on Purpur 26.2–26.4.1 and Spigot 26.2, 26.3 and 26.4.1, plus forced PacketEvents on Paper 26.4/26.4.1. On 26.2–26.4.1, live checks cover startup/API, real joins and the payload/rate suite above; the earlier broader suite through 26.1.2 still covers payload boundaries that the 26.x wire codec rejects before AegisPacketShield sees them. No Folia 26.4 build and no distinct Spigot 26.4 build were available; other Bukkit-based forks were not tested. PacketEvents 2.15.1 reports 26.4.1 unsupported, so all 26.4.1 compatibility results are best-effort observations until PacketEvents adds support. Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if it is installed; Spigot/Purpur/Bukkit-based cores always use the compatibility runtime. Packet guards on untested versions are best-effort until validated.
 
 ## Comparative benchmarks
 
@@ -319,7 +335,7 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.9.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.10.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
 Unit tests (**65**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks), native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
