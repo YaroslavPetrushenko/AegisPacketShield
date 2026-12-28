@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.11.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; persists escalating auto-block strike history across restarts |
-| 2.11.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; persisted strike history live-validated on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.12.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds Paper 26.4.1 benchmark profile, protection logic unchanged from 2.11.0 |
+| 2.12.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; persisted strike history live-validated on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.11.0 | Same supported cores as 2.12.0 | Superseded; no Paper 26.4.1 benchmark profile |
 | 2.10.1 | Same supported cores as 2.11.0 | Superseded; no persistent escalating strike history or pre-zlib live validation |
 | 2.10.0 | Same supported cores as 2.10.1 | Superseded; no 26.x pre-zlib live validation suite |
 | 2.9.0 | Same supported cores as 2.10.0 except compatibility cores only listed through 26.1.2 | Superseded; includes the 26.x packet-accessor fixes, no compatibility-core 26.x validation |
@@ -110,6 +111,12 @@ forgets that guard key's strikes. The file contains IP guard keys and strike tim
 content. A hard crash before a flush can lose the newest strike update. On the final 2.11.0 build:
 **67 unit tests**; live restart validation passed **15/15** on Paper 26.4.1 (native) and **15/15** on
 Purpur 26.4 (auto PacketEvents), with auto-block durations escalating 1s → 2s → restart → 4s.
+
+Version 2.12.0 adds a reproducible Paper 26.4.1 / Java 25 benchmark profile and reports
+the clean-tree comparative baseline (24/24 runs). It does not change the protection
+runtime from 2.11.0; the 67 unit tests and earlier functional, pre-zlib and persistence
+validation remain applicable. Benchmark results are host-specific synthetic measurements,
+not a security certification; a direct LPX comparison still requires a licensed jar.
 
 ## Reporting a vulnerability
 

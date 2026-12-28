@@ -4,6 +4,48 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.12.0] - 2026-12-28
+
+### Added
+
+- **Paper 26.4.1 benchmark profile** in `benchmarks/`:
+  - `run-benchmark.js` now accepts `--mc-version`, records the selected client
+    package/version and defaults movement load to rotation-only `look` packets on
+    26.x. Minecraft 26.x rejects a second position packet in the same tick (even
+    on vanilla), so the 1.21.11 profile keeps `position` while 26.x uses `look`.
+  - `run.ps1` accepts `-McVersion 26.4.1` and pins/downloads Paper 26.4.1 build 93
+    with SHA-256 verification (or accepts `-PaperJar`/`-Java` for a local setup).
+  - The isolated `benchmarks/protocol-26/` package pins the test-only
+    `@wp2508/minecraft-protocol` 1.69.10 client and its matching data package;
+    the 1.21.11 client remains on `minecraft-protocol` 1.68.0.
+- Clean-tree baseline results for Paper 26.4.1 / Java 25 / AegisPacketShield
+  2.12.0: `benchmarks/results/2026-12-28-paper-26.4.1/report.md` and
+  `results.json`.
+
+### Notes
+
+- **No protection runtime logic changed from 2.11.0.** The 67 unit tests and the
+  prior 26.x functional/pre-zlib/persistence evidence remain applicable.
+- **24/24 benchmark runs completed, 0 failed** (3 rounds × 2 labels × 4 scenarios).
+  Clean worktree at benchmark metadata commit `3e38954`.
+- On Paper 26.4.1: legitimate load kept 8/8 clients online with 0 disconnects;
+  under a 500 movement-packets/s (look) flood Aegis disconnected 8/8 clients,
+  reduced packets written to 760 vs 10,240, CPU to 23.1% vs 56.1% and tick p95 to
+  3.82 ms vs 4.47 ms. A 2,000-connection handshake flood closed 1,345 connections
+  before grace vs 0, at 65.4% CPU vs 62.7% and TPS ≈20. The single ~75 ms
+  packet-flood tick matches the mass-disconnect control (72.9 ms Aegis / 70.2 ms
+  vanilla), not inspection cost.
+- LPX AntiPacketExploit was not run (paid resource, no licensed jar). The
+  benchmark accepts a licensed jar via `--lpx-jar` / `run.ps1 -LpxJar`.
+
+### Validation
+
+- **67 unit tests** pass on the final 2.12.0 build.
+- **24/24 benchmark runs** on Paper 26.4.1 build 93, Java 25.0.5.1, with the
+  final Aegis 2.12.0 jar; no LPX comparator.
+- Prior final-build evidence remains: 255/255 26.x payload/rate checks,
+  48/48 pre-zlib checks, and 30/30 persistent-strike restart checks.
+
 ## [2.11.0] - 2026-12-28
 
 ### Added
@@ -633,6 +675,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.12.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.12.0
 [2.11.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.11.0
 [2.10.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.10.1
 [2.10.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.10.0

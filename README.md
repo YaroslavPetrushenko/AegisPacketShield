@@ -291,6 +291,8 @@ Version 2.10.1 adds live pre-zlib validation without changing the runtime from 2
 
 Version 2.11.0 adds persistent escalating-block strike history (`block-strikes.yml`). On the final 2.11.0 build: **67 unit tests**; **30/30** live restart checks across two servers — **15/15** on Paper 26.4.1 native and **15/15** on Purpur 26.4 auto-PacketEvents. With a 1-second base auto-block and `block-on-packet-violation: true`, real `rename-item-length` exploits produced 1 s then 2 s blocks; after a clean restart the next exploit produced a 4 s block, continuing from the persisted strike count. The file recorded 2 strikes after the first shutdown and 3 after the second; API block durations, clean stops and exception checks all passed.
 
+Version 2.12.0 extends the reproducible benchmark suite to **Paper 26.4.1 on Java 25** with an isolated test-only 26.x protocol client; the protection runtime is unchanged from 2.11.0 and **67 unit tests** remain green. The clean-tree benchmark at commit `3e38954` completed **24/24 runs** with **0 failures**. On the 26.4.1 profile: legitimate load kept 8/8 clients online with 0 disconnects; under a 500 look-packets/s flood Aegis disconnected 8/8 clients and reduced packets written to 760 vs 10,240, CPU to 23.1% vs 56.1% and p95 tick to 3.82 ms vs 4.47 ms; a 2,000-connection handshake flood closed 1,345 connections before grace vs 0, at 65.4% CPU vs 62.7% and TPS ≈20. The single ~75 ms packet-flood tick matched the mass-disconnect control (72.9 ms Aegis / 70.2 ms vanilla), not inspection cost. LPX was not run; the full report is [benchmarks/results/2026-12-28-paper-26.4.1/report.md](benchmarks/results/2026-12-28-paper-26.4.1/report.md).
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -300,7 +302,7 @@ Version 2.11.0 adds persistent escalating-block strike history (`block-strikes.y
 - Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is persisted in `block-strikes.yml` and expires after `block-memory-seconds`; a manual unban clears it. A hard crash before the next maintenance/shutdown flush can lose the newest strike update.
 - Proxy-aware checks rely on the server's own forwarding implementation and begin at login; the plugin does not parse or verify Velocity/BungeeCord handshakes itself. Velocity modern forwarding is HMAC-verified by Paper, but BungeeCord legacy forwarding is unsigned, so firewall the backend and configure `proxy.trusted-proxies`. An empty trusted list accepts any TCP peer as a forwarding source. If forwarding is misconfigured or the client address equals the proxy peer, per-client IP checks stay disabled and `/aps status` reports zero resolved sessions.
 - Legacy BungeeCord/Velocity proxies may replace backend kick messages with a generic "connection to backend encountered a problem" screen; the deny still happens and is counted in `proxyStatus().joinDenials()`.
-- The comparative benchmark covers one Paper 1.21.11 build on one shared host with synthetic offline-mode clients. It is not a universal throughput ranking, does not measure Folia/Spigot performance, and does not include LPX unless a licensed official jar is supplied by the operator.
+- The comparative benchmark covers one Paper 1.21.11 build (Java 21, `position` movement load) and one Paper 26.4.1 build (Java 25, `look` movement load) on one shared host with synthetic offline-mode clients. It is not a universal throughput ranking, does not measure Folia/Spigot/Purpur performance, and does not include LPX unless a licensed official jar is supplied by the operator.
 - Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
 - `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
 - Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
@@ -310,9 +312,11 @@ Version 2.11.0 adds persistent escalating-block strike history (`block-strikes.y
 
 ## Comparative benchmarks
 
-Version 2.7.0 adds a reproducible **Paper 1.21.11** benchmark harness; the protection runtime is unchanged from 2.6.0. See the [benchmark guide](benchmarks/README.md) for the methodology, probes, commands and limitations, and the committed [baseline report](benchmarks/results/2026-12-28-paper-1.21.11/report.md) with raw runs in `results.json`.
+Version 2.7.0 added a reproducible **Paper 1.21.11** benchmark harness. Version 2.12.0 adds a **Paper 26.4.1** profile using Java 25 and an isolated 26.x test-only protocol client; protection runtime logic is unchanged from 2.11.0. See the [benchmark guide](benchmarks/README.md) for the methodology, probes, commands and limitations, and the two committed baseline reports with raw `results.json` data: [Paper 1.21.11](benchmarks/results/2026-12-28-paper-1.21.11/report.md) and [Paper 26.4.1](benchmarks/results/2026-12-28-paper-26.4.1/report.md).
 
-Baseline run: Paper 1.21.11 build 133, Java 21, 12 logical processors (i5-12400F), 32 GiB RAM, AegisPacketShield 2.7.0 with its bundled default config, `-Xms1G -Xmx2G`, three fresh-server rounds per label. The load generator runs on the same host. Values below are medians; the report contains min–max and GC data.
+### Paper 1.21.11 baseline (2.7.0)
+
+Paper 1.21.11 build 133, Java 21, 12 logical processors (i5-12400F), 32 GiB RAM, AegisPacketShield 2.7.0 with its bundled default config, `-Xms1G -Xmx2G`, three fresh-server rounds per label. The load generator runs on the same host; movement load uses `position` packets. Values below are medians; the report contains min–max and GC data.
 
 | Scenario | Vanilla Paper | AegisPacketShield 2.7.0 |
 |---|---|---|
@@ -323,9 +327,22 @@ Baseline run: Paper 1.21.11 build 133, Java 21, 12 logical processors (i5-12400F
 
 The **mass disconnect control** explains the one large tick (≈682 ms) in Aegis packet-flood: vanilla Paper shows the same one-off cleanup spike when eight clients leave together without any violation. The guard's packet-flood cost is better seen in p95 (5.40 ms vs 4.90 ms), the eight disconnects, the reduced packet stream that reaches the server and lower CPU during the storm; the single max tick is Paper disconnect cleanup, not packet inspection. Legitimate-load differences are within run-to-run noise in this small single-host run. Handshake rejection costs more server CPU per attempt than vanilla's accept-and-hold path, but closes two thirds of the connections before the grace point and keeps TPS near 20.
 
+### Paper 26.4.1 baseline (2.12.0)
+
+Paper 26.4.1 build 93, Java 25.0.5.1, the same 12-logical-processor host, AegisPacketShield 2.12.0 with its bundled default config, `-Xms1G -Xmx2G`, three fresh-server rounds per label, **24/24 runs completed**. Movement load uses rotation-only `look` packets: Minecraft 26.x rejects a second position packet in the same tick (including on vanilla with no plugins), so the 26.x profile uses `look` instead of `position`; compare metrics within this report, not raw movement-packet counts across profiles.
+
+| Scenario | Vanilla Paper 26.4.1 | AegisPacketShield 2.12.0 |
+|---|---|---|
+| **Legitimate load:** 8 clients, 20 movement packets/s each for 10 s | 8/8 online, 0 disconnected, tick avg 2.27 ms / p95 4.18 ms, CPU 32.6% | 8/8 online, 0 disconnected, tick avg 2.16 ms / p95 3.94 ms, CPU 30.5% |
+| **Packet flood:** 8 clients, 500 movement packets/s each for 4 s | 0 disconnected, 10,240 packets written, tick avg 2.79 ms / p95 4.47 ms, CPU 56.1% | **8/8 disconnected**, 760 packets written, tick avg 2.31 ms / p95 3.82 ms, CPU 23.1% |
+| **Handshake flood:** 2,000 raw TCP connections, concurrency 200 | 2,000 open after 150 ms grace, 0 closed early, tick avg 0.99 ms / p95 1.35 ms, CPU 62.7% | **1,345 closed before grace** (67.2%), 655 open, tick avg 1.14 ms / p95 3.14 ms, CPU 65.4% |
+| **Mass disconnect control:** 8 clients leave together with no violation | tick max 70.2 ms, 1 tick over 50 ms | tick max 72.9 ms, 1 tick over 50 ms |
+
+In the 26.4.1 packet-flood run, Aegis shows one ~75 ms tick (p99/max 75.3 ms) and the mass-disconnect control shows the same class of cleanup spike (70.2 ms vanilla, 72.9 ms Aegis); the guard's benefit is the eight disconnects, 760 packets written instead of 10,240 and 23.1% CPU instead of 56.1%, with lower p95 tick time. Legitimate load stayed at 8/8 online with no disconnects and differences within run-to-run noise. The handshake flood closed two thirds of connections before the 150 ms grace point and kept TPS at ~20, at a modest CPU cost over vanilla's accept-and-hold path.
+
 **LPX comparator status:** the committed baseline does **not** include LPX AntiPacketExploit. LPX is a paid BuiltByBit resource (<https://builtbybit.com/resources/lpx-antipacketexploit.15709/>); this repository never downloads, decompiles or redistributes it or uses leaked/mirrored builds. The harness accepts a legally licensed official jar via `--lpx-jar` / `run.ps1 -LpxJar`, records its SHA-256 and adds an LPX column when supplied. Without such a jar, no LPX performance claim is made.
 
-These measurements are host-specific synthetic load, not a universal ranking. They cover one Paper build on one shared host with `minecraft-protocol` offline clients; Folia, Spigot, other Paper versions and tuned configs are outside this performance matrix.
+These measurements are host-specific synthetic load, not a universal ranking. They cover one Paper build per profile on one shared host with synthetic offline clients; Folia, Spigot/Purpur, other Paper versions and tuned configs are outside this performance matrix.
 
 ## Privacy and logs
 

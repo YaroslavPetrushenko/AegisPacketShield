@@ -121,9 +121,10 @@ default config unless `--lpx-config` overlays files into the server directory.
 Validate that LPX's supported server versions and forwarding settings match the
 benchmark setup; the harness does not tune LPX for it.
 
-The committed results in `results/2026-12-28-paper-1.21.11/` are a **baseline
-report without LPX** because no licensed official jar was available when the
-report was generated. This is stated at the top of that report.
+Both committed reports (`results/2026-12-28-paper-1.21.11/` and
+`results/2026-12-28-paper-26.4.1/`) are **baseline reports without LPX** because
+no licensed official jar was available when they were generated. This is stated
+at the top of each report.
 
 ## What is measured
 
@@ -190,11 +191,16 @@ host-specific and compare medians within one report.
    Results are only comparable when both plugins use documented, comparable
    configs and the same server/proxy topology.
 
-The committed baseline is in
-[`results/2026-12-28-paper-1.21.11/report.md`](results/2026-12-28-paper-1.21.11/report.md)
-with raw runs in `results/2026-12-28-paper-1.21.11/results.json`.
+Committed baselines:
 
-## Committed baseline identity
+- Paper 1.21.11: [`results/2026-12-28-paper-1.21.11/report.md`](results/2026-12-28-paper-1.21.11/report.md)
+  with raw runs in `results/2026-12-28-paper-1.21.11/results.json`;
+- Paper 26.4.1: [`results/2026-12-28-paper-26.4.1/report.md`](results/2026-12-28-paper-26.4.1/report.md)
+  with raw runs in `results/2026-12-28-paper-26.4.1/results.json`.
+
+## Committed baseline identities
+
+### Paper 1.21.11 / AegisPacketShield 2.7.0
 
 - Clean worktree at commit `96b4d70a239da6c14a007da42c197dafcdd621dc` when the
   benchmark metadata was captured (`gitDirty: false`).
@@ -208,6 +214,22 @@ with raw runs in `results/2026-12-28-paper-1.21.11/results.json`.
   runs completed, 0 failed.
 - LPX AntiPacketExploit: **not run** in the committed baseline (no licensed jar
   was available). See the comparator-status section of the generated report.
+
+### Paper 26.4.1 / AegisPacketShield 2.12.0
+
+- Clean worktree at commit `3e38954d12e265e7ef89aaf8b8b8e67a364d480e` when the
+  benchmark metadata was captured (`gitDirty: false`).
+- Paper 26.4.1 build 93 jar SHA-256:
+  `ba670a4a7c901911a4c54a5ac234c20428db3ea5c50bacb11ca2c5d614f12d5f`.
+- AegisPacketShield 2.12.0 jar SHA-256:
+  `4dc833364fb1127dae5f0bf1258063934a5f02e52f81d6d41f5f7bf73df42b77`.
+- BenchmarkProbe 1.0.0 jar SHA-256:
+  `567a78870a07859e002b94f744b40e4d86de110067b48aed50210b5083d2f96d`.
+- Java 25.0.5.1; isolated `@wp2508/minecraft-protocol` 1.69.10; movement load
+  used rotation-only `look` packets because 26.x rejects a second position
+  packet per tick (including on vanilla with no plugins).
+- 3 rounds × 2 labels × 4 scenarios = **24/24** runs completed, 0 failed.
+- LPX AntiPacketExploit: **not run** (no licensed jar was available).
 
 ## Rebuilding the probe
 
