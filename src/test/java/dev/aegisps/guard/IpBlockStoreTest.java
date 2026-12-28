@@ -37,6 +37,11 @@ class IpBlockStoreTest {
         assertFalse(manual.automatic());
         assertNull(entries.stream().filter(entry -> entry.ip().equals("198.51.100.0")).findFirst().orElse(null));
         assertNotNull(entries.stream().filter(entry -> entry.ip().equals("198.51.100.149")).findFirst().orElse(null));
+        IpBlockStore.Stats stats = store.stats(now + 149L);
+        assertEquals(91, stats.activeEntries());
+        assertEquals(90, stats.automaticEntries());
+        assertEquals(1, stats.manualEntries());
+        assertEquals(60L, stats.automaticEvictions());
 
         store.saveIfDirty();
         IpBlockStore reloaded = new IpBlockStore(file, logger);
@@ -46,6 +51,11 @@ class IpBlockStoreTest {
         assertEquals(90L, afterReload.stream().filter(IpBlockStore.BlockEntry::automatic).count());
         assertTrue(afterReload.stream().anyMatch(entry -> entry.ip().equals("203.0.113.9") && !entry.automatic()));
         assertTrue(afterReload.stream().anyMatch(entry -> entry.ip().equals("198.51.100.149") && entry.automatic()));
+        IpBlockStore.Stats reloadedStats = reloaded.stats(now + 149L);
+        assertEquals(91, reloadedStats.activeEntries());
+        assertEquals(90, reloadedStats.automaticEntries());
+        assertEquals(1, reloadedStats.manualEntries());
+        assertEquals(0L, reloadedStats.automaticEvictions(), "eviction counter is per runtime load");
     }
 
     @Test
@@ -73,5 +83,10 @@ class IpBlockStoreTest {
         assertTrue(entries.stream().anyMatch(entry -> entry.ip().equals("203.0.113.1") && entry.automatic()));
         assertTrue(entries.stream().anyMatch(entry -> entry.ip().equals("203.0.113.2") && entry.automatic()));
         assertTrue(entries.stream().anyMatch(entry -> entry.ip().equals("203.0.113.3") && !entry.automatic()));
+        IpBlockStore.Stats stats = store.stats(2_000L);
+        assertEquals(3, stats.activeEntries());
+        assertEquals(2, stats.automaticEntries());
+        assertEquals(1, stats.manualEntries());
+        assertEquals(0L, stats.automaticEvictions());
     }
 }

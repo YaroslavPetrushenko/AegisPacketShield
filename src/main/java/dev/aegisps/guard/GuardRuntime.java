@@ -4,6 +4,7 @@ import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.alert.AlertService;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.BlocklistStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.antibot.EscalatingBlockStore;
@@ -162,6 +163,16 @@ public final class GuardRuntime {
 
     public List<IpBlockStore.BlockEntry> blockedIps() {
         return blockStore.list(System.currentTimeMillis());
+    }
+
+    public BlocklistStatus blocklistStatus() {
+        IpBlockStore.Stats stats = blockStore.stats(System.currentTimeMillis());
+        return new BlocklistStatus(
+                stats.activeEntries(),
+                stats.automaticEntries(),
+                stats.manualEntries(),
+                guard.settings().connectionGuard().autoBlock().maxEntries(),
+                stats.automaticEvictions());
     }
 
     public boolean isBlocked(String ipKey) {

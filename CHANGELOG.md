@@ -4,6 +4,53 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.17.0] - 2026-12-28
+
+### Added
+
+- **Blocklist composition and automatic-cap observability:**
+  - `/aps status` adds an `Auto-block cap:` line showing active automatic and
+    manual block counts, the configured
+    `connection-guard.auto-block.max-entries` and automatic cap evictions since
+    startup.
+  - `AegisPacketShieldApi.blocklistStatus()` returns an immutable
+    `BlocklistStatus` snapshot with `activeEntries`, `automaticEntries`,
+    `manualEntries`, `maxAutomaticEntries` and `automaticEvictions`. It is a
+    default interface method returning an all-zero inactive snapshot for
+    compatibility with existing implementers.
+  - `IpBlockStore` now exposes an in-memory `stats(long nowMillis)` snapshot and
+    counts automatic entries removed by cap enforcement. The counter resets
+    when the runtime loads the blocklist at startup and is not reset by
+    `/aps reload`.
+  - Expired blocks are excluded from the snapshot; the active count always equals
+    automatic + manual entries. `BlocklistStatus` validates its counters.
+- API documentation, README, Modrinth copy and SECURITY notes updated.
+
+### Notes
+
+- **No packet, frame, adaptive-rate, strike-policy, proxy or benchmark logic
+  changed from 2.16.0.** This release only adds read-only observability for the
+  existing blocklist and automatic cap.
+- Existing final-build evidence for unchanged paths remains applicable:
+  255/255 payload/rate, 48/48 pre-zlib, 30/30 restart persistence, 18/18
+  `/aps strikes` command smoke, 8/8 strike API smoke, 26/26 automatic-cap
+  startup smoke and the Paper 26.4.1 benchmark (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **76 unit tests** pass on the final 2.17.0 build, including blocklist stats
+  and eviction counting, reset on load, legacy flag inference and
+  `BlocklistStatus` validation.
+- **34/34 live API/status checks** on Java 25: **17/17** on Paper 26.4.1 native
+  and **17/17** on Purpur 26.4 auto-PacketEvents. With a cap of 100 and a seeded
+  `blocked-ips.yml` containing 130 legacy automatic blocks plus one manual
+  block, `blocklistStatus()` returned 91 active, 90 automatic, 1 manual, cap
+  100 and 40 evictions; `/aps status` showed
+  `Auto-block cap: 90/100 automatic entries, 1 manual, 40 evicted since startup`;
+  persisted YAML retained 90 automatic + 1 manual entries, with the oldest
+  automatic entries evicted and the newest retained.
+
 ## [2.16.0] - 2026-12-28
 
 ### Added
@@ -827,6 +874,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.17.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.17.0
 [2.16.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.16.0
 [2.15.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.15.0
 [2.14.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.14.0

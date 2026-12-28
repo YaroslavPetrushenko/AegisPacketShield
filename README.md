@@ -49,7 +49,7 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 - **Frame/packet-size guard:** both runtimes enforce compressed and declared decompressed size caps before zlib, then enforce decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget. Native mode does the second stage before packet decoding; compatibility mode (Spigot/Purpur/Bukkit and fallback) does it through PacketEvents events.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
-- **Developer API:** a public `AegisPacketShieldApi` service with live counters, recent violations, blocklist access, active strike-history summaries and block/unblock control; available from both runtimes with async/Folia-safe methods.
+- **Developer API:** a public `AegisPacketShieldApi` service with live counters, recent violations, blocklist access and composition summaries, active strike-history summaries and block/unblock control; available from both runtimes with async/Folia-safe methods.
 - **Fail-closed:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with a clear log message instead of leaving the server silently unprotected.
 - **No bundled runtime dependencies:** the same jar stays small; PacketEvents is used as a separate plugin when needed.
 
@@ -106,25 +106,25 @@ Server jar hashes, test-client details, the full check list and scope limits are
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.16.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.17.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.16.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.16.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.17.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.17.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.16.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.17.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.16.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.16.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.17.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.17.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -169,7 +169,7 @@ if (api != null && api.isActive()) {
 }
 ```
 
-The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. `antiBotStatus()` (since 2.5.0) exposes the current adaptive rate scale and counters; `proxyStatus()` (since 2.6.0) exposes forwarding state, resolved sessions and join denials; `strikes(int limit)` and `strikeStatus()` (since 2.15.0) expose active strike entries and the tracked/max/evicted summary. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
+The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. `antiBotStatus()` (since 2.5.0) exposes the current adaptive rate scale and counters; `proxyStatus()` (since 2.6.0) exposes forwarding state, resolved sessions and join denials; `strikes(int limit)` and `strikeStatus()` (since 2.15.0) expose active strike entries and the tracked/max/evicted summary; `blocklistStatus()` (since 2.17.0) exposes active automatic/manual block counts, the configured automatic cap and cap evictions. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
 
 ## Permissions
 
@@ -229,7 +229,7 @@ The `anti-bot` section adapts existing limits instead of replacing them. Each ha
 
 Escalating auto-blocks start from `connection-guard.auto-block.duration-seconds`. A second auto-block for the same IP guard key inside `block-memory-seconds` multiplies the duration by `escalation-multiplier`, and further repeats continue up to `max-block-seconds`. `/aps unbanip` and `api.unblockIp(...)` forget that IP's strike history; otherwise strikes expire after the memory window. Recent strike state is persisted in `plugins/AegisPacketShield/block-strikes.yml` and reloaded at startup, so escalation continues across restarts. The map and file are capped by `max-strike-entries` (default 50,000): when the cap is exceeded, the oldest entries are evicted in a batch down to about 90% of the cap. Updates are flushed by maintenance (every 30 seconds) and clean shutdown; a hard crash before a flush can lose the newest strike update. When escalation is enabled, `max-block-seconds` must be at least the configured base duration. Configs created before 2.5.0 without an `anti-bot` section load with the defaults shown above; a partially present section is validated strictly, and an older section without `max-strike-entries` uses the default.
 
-Automatic IP blocks are separately bounded by `connection-guard.auto-block.max-entries` (default 50,000, range 100–10,000,000). The limit applies to the in-memory blocklist and `blocked-ips.yml`: when active automatic entries exceed it, the oldest automatic blocks are evicted in a batch to about 90% of the cap (on the next auto-block, maintenance tick, startup load, or `/aps reload`). Manual and permanent blocks are never evicted by this limit. `blocked-ips.yml` records an `automatic` flag; legacy entries without it are treated as automatic only when their reason is `connection limit exceeded` or starts with `packet exploit: `. An older config without `connection-guard.auto-block.max-entries` uses the default.
+Automatic IP blocks are separately bounded by `connection-guard.auto-block.max-entries` (default 50,000, range 100–10,000,000). The limit applies to the in-memory blocklist and `blocked-ips.yml`: when active automatic entries exceed it, the oldest automatic blocks are evicted in a batch to about 90% of the cap (on the next auto-block, maintenance tick, startup load, or `/aps reload`). Manual and permanent blocks are never evicted by this limit. `blocked-ips.yml` records an `automatic` flag; legacy entries without it are treated as automatic only when their reason is `connection limit exceeded` or starts with `packet exploit: `. An older config without `connection-guard.auto-block.max-entries` uses the default. `/aps status` shows active automatic/manual entries, the configured automatic cap and cap evictions since startup; the same snapshot is available as `api.blocklistStatus()`.
 
 Both runtimes install a guard before zlib decompression. Native Paper/Folia reacts to Paper's compression event; when Paper/Folia use the compatibility runtime (forced or fallback), it reacts to the same event, while Spigot/Bukkit uses PacketEvents' outbound `SET_COMPRESSION` event. The guard rejects malformed compression headers, compressed payloads above `frame-guard.max-compressed-frame-bytes`, and frames declaring a decompressed size above `frame-guard.max-frame-bytes` before the output buffer is allocated. After decompression, the frame guard and PacketEvents checks still enforce size and rate budgets.
 
@@ -305,6 +305,8 @@ Version 2.15.0 exposes strike history through the public API. `strikes(int limit
 
 Version 2.16.0 bounds automatic IP blocks with `connection-guard.auto-block.max-entries` (default 50,000, range 100–10,000,000). When active automatic entries exceed the cap, the oldest are evicted in a batch to about 90%; manual and permanent blocks remain untouched. The `automatic` flag is persisted in `blocked-ips.yml`, and legacy entries without it are inferred from the known automatic reason strings. Enforcement runs on auto-block creation, startup load, maintenance and `/aps reload`, so an existing oversized file is trimmed even without new attack traffic. On the final 2.16.0 build: **75 unit tests** (cap eviction/persistence, legacy-flag inference, config default/range validation) and **26/26 live startup cap checks** — 13/13 on Paper 26.4.1 native and 13/13 on Purpur 26.4 auto-PacketEvents. With `max-entries: 100` and a seeded `blocked-ips.yml` containing 130 legacy automatic blocks plus one manual block, the API and persisted YAML showed 90 automatic + 1 manual entries, oldest evicted, newest retained, inferred flags written as `automatic`, and a clean shutdown with no plugin errors. No packet, frame, adaptive-rate, strike-policy, proxy or benchmark logic changed from 2.15.0.
 
+Version 2.17.0 exposes automatic-block cap state to operators. `/aps status` adds an `Auto-block cap:` line with active automatic/manual block counts, the configured automatic cap and automatic cap evictions since startup; `api.blocklistStatus()` returns the same snapshot as an immutable `BlocklistStatus` and is a default interface method for implementer compatibility. Only active, unexpired blocks are counted; the eviction counter resets when the runtime loads the blocklist at startup and is not reset by `/aps reload`. On the final 2.17.0 build: **76 unit tests** (blocklist stats/eviction counting, reset on load, `BlocklistStatus` validation) and **34/34 live API/status checks** — 17/17 on Paper 26.4.1 native and 17/17 on Purpur 26.4 auto-PacketEvents. With a cap of 100 and 130 legacy automatic blocks plus one manual block seeded in `blocked-ips.yml`, `blocklistStatus()` returned 91 active / 90 automatic / 1 manual / cap 100 / 40 evictions, `/aps status` showed `Auto-block cap: 90/100 automatic entries, 1 manual, 40 evicted since startup`, and persisted YAML retained 90 automatic + 1 manual with the newest automatic entry present and the oldest removed. No packet, frame, adaptive-rate, strike-policy, proxy or benchmark logic changed from 2.16.0.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -371,9 +373,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.16.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.17.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**75**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks), native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction, snapshot ordering/expiry, StrikeInfo/StrikeStatus validation, automatic block cap eviction/persistence, legacy automatic-flag inference, the automatic-block config default/range and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
+Unit tests (**76**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks), native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction, snapshot ordering/expiry, StrikeInfo/StrikeStatus validation, automatic block cap eviction/persistence and stats, legacy automatic-flag inference, the automatic-block config default/range, BlocklistStatus validation and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 

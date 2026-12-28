@@ -13,6 +13,7 @@ import dev.aegisps.antibot.AdaptiveRateController;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.antibot.EscalatingBlockStore;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.BlocklistStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
@@ -396,6 +397,16 @@ public final class CompatRuntime {
 
     public List<IpBlockStore.BlockEntry> blockedIps() {
         return blocks.list(System.currentTimeMillis());
+    }
+
+    public BlocklistStatus blocklistStatus() {
+        IpBlockStore.Stats stats = blocks.stats(System.currentTimeMillis());
+        return new BlocklistStatus(
+                stats.activeEntries(),
+                stats.automaticEntries(),
+                stats.manualEntries(),
+                settings.connectionGuard().autoBlock().maxEntries(),
+                stats.automaticEvictions());
     }
 
     public boolean isBlocked(String ipKey) {

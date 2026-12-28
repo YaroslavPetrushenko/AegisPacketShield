@@ -34,6 +34,16 @@ public interface AegisPacketShieldApi {
     List<BlockedIp> blockedIps();
 
     /**
+     * Active blocklist composition and automatic-block cap counters. Both
+     * trackers count only active, unexpired entries; evictions count automatic
+     * entries removed by the cap since the runtime loaded the blocklist.
+     * Added in 2.17.0.
+     */
+    default BlocklistStatus blocklistStatus() {
+        return BlocklistStatus.inactive();
+    }
+
+    /**
      * Checks whether an IP literal or IPv6 guard key is blocked.
      */
     boolean isBlocked(String ipOrGuardKey);

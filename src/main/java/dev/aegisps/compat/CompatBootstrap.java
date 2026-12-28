@@ -4,6 +4,7 @@ import com.github.retrooper.packetevents.PacketEvents;
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.RuntimeHandle;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.BlocklistStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
@@ -107,6 +108,11 @@ public final class CompatBootstrap implements RuntimeHandle {
     @Override
     public List<IpBlockStore.BlockEntry> blockedIps() {
         return runtime.blockedIps();
+    }
+
+    @Override
+    public BlocklistStatus blocklistStatus() {
+        return runtime.blocklistStatus();
     }
 
     @Override

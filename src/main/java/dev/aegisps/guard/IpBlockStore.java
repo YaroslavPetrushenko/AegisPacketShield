@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -29,6 +30,7 @@ public final class IpBlockStore {
     private final Logger logger;
     private final ConcurrentHashMap<String, BlockEntry> blocks = new ConcurrentHashMap<>();
     private final AtomicBoolean dirty = new AtomicBoolean();
+    private final AtomicLong automaticEvictions = new AtomicLong();
 
     public IpBlockStore(File file, Logger logger) {
         this.file = file;
@@ -38,6 +40,7 @@ public final class IpBlockStore {
     public void load() {
         blocks.clear();
         dirty.set(false);
+        automaticEvictions.set(0L);
         if (!file.isFile()) {
             return;
         }
@@ -166,6 +169,7 @@ public final class IpBlockStore {
         }
         int target = Math.max(0, maxEntries - Math.max(1, maxEntries / 10));
         int remaining = automatic.size() - target;
+        int evicted = 0;
         automatic.sort(Comparator.comparingLong(BlockEntry::createdAtMillis)
                 .thenComparing(BlockEntry::ip));
         for (BlockEntry entry : automatic) {
@@ -173,9 +177,13 @@ public final class IpBlockStore {
                 break;
             }
             if (blocks.remove(entry.ip(), entry)) {
-                dirty.set(true);
+                evicted++;
                 remaining--;
             }
+        }
+        if (evicted > 0) {
+            automaticEvictions.addAndGet(evicted);
+            dirty.set(true);
         }
     }
 
@@ -203,6 +211,23 @@ public final class IpBlockStore {
     public int count(long nowMillis) {
         prune(nowMillis);
         return blocks.size();
+    }
+
+    /** Active blocklist composition and cap-eviction counter for operators and API. */
+    public Stats stats(long nowMillis) {
+        prune(nowMillis);
+        int total = 0;
+        int automatic = 0;
+        for (BlockEntry entry : blocks.values()) {
+            if (entry.isExpired(nowMillis)) {
+                continue;
+            }
+            total++;
+            if (entry.automatic()) {
+                automatic++;
+            }
+        }
+        return new Stats(total, automatic, total - automatic, automaticEvictions.get());
     }
 
     public void prune(long nowMillis) {
@@ -278,5 +303,14 @@ public final class IpBlockStore {
         public boolean isExpired(long nowMillis) {
             return !permanent() && expiresAtMillis <= nowMillis;
         }
+    }
+
+    /** Immutable in-memory blocklist snapshot. */
+    public record Stats(
+            int activeEntries,
+            int automaticEntries,
+            int manualEntries,
+            long automaticEvictions
+    ) {
     }
 }

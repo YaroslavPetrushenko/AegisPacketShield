@@ -36,6 +36,7 @@ before use.
 | `metrics()` | Immutable `AegisMetrics` snapshot of the `/aps status` counters. |
 | `recentViolations(int limit)` | Up to `limit` newest-first `ViolationRecord` entries; non-positive returns an empty list. |
 | `blockedIps()` | Active `BlockedIp` entries, oldest first; expired entries are excluded. |
+| `blocklistStatus()` | Returns a `BlocklistStatus` summary: active automatic/manual block counts, configured `connection-guard.auto-block.max-entries` and automatic cap evictions since runtime load. Added in 2.17.0. |
 | `isBlocked(String ipOrGuardKey)` | Checks an IPv4 address, IPv6 address (grouped by the configured prefix), or an already-normalized guard key. |
 | `blockIp(String ipOrGuardKey, Duration duration, String reason)` | Adds or replaces a block. `null`/zero/negative duration means permanent. Returns `true` when the active runtime accepts it. |
 | `unblockIp(String ipOrGuardKey)` | Removes a block and returns `true` when an active entry existed. |
@@ -56,7 +57,8 @@ The adaptive controller is read lock-free on every frame; `antiBotStatus()`
 reports its current pressure-derived scale without exposing mutable state.
 `strikes()` and `strikeStatus()` read the bounded in-memory strike policy under
 short per-entry locks and never perform file I/O; they are safe from async and
-Folia threads.
+Folia threads. `blocklistStatus()` is a single in-memory pass over the active
+blocklist and likewise performs no file I/O.
 
 ### Data types
 
@@ -67,6 +69,13 @@ Folia threads.
   Details are content-free (lengths, counts and check names only).
 - `BlockedIp` — `ipGuardKey`, `reason`, `createdAt`, `expiresAt` (null for a
   permanent block).
+- `BlocklistStatus` — `activeEntries`, `automaticEntries`, `manualEntries`,
+  `maxAutomaticEntries` and `automaticEvictions`. `automaticEntries` plus
+  `manualEntries` equals `activeEntries`; only active, unexpired entries are
+  counted. `maxAutomaticEntries` is `0` in the inactive snapshot.
+  `automaticEvictions` counts automatic entries removed by the cap since the
+  runtime loaded the blocklist, including startup trimming; the counter resets
+  when the runtime starts, not on `/aps reload`.
 - `AntiBotStatus` — `enabled`, `rateScale` (1.0 is 100% of configured budgets),
   `adaptiveTightenings` (relaxed-to-tightened transitions) and `escalatedBlocks`
   (auto-blocks whose duration was lengthened). `rateScalePercent()` returns a
@@ -96,6 +105,7 @@ if (api != null && api.isActive()) {
     AegisMetrics metrics = api.metrics();
     AntiBotStatus antiBot = api.antiBotStatus();
     StrikeStatus strikeStatus = api.strikeStatus();
+    BlocklistStatus blocklist = api.blocklistStatus();
     ProxyStatus proxy = api.proxyStatus();
     if (proxy.active() && proxy.resolvedAddresses() > 0) {
         // logged-in players behind the proxy are using their forwarded client IP
@@ -106,6 +116,9 @@ if (api != null && api.isActive()) {
     long rejected = metrics.connectionsRejected();
     int recent = api.recentViolations(10).size();
     List<StrikeInfo> topStrikes = api.strikes(5);
+    if (blocklist.automaticEntries() > blocklist.maxAutomaticEntries() / 2) {
+        // automatic blocklist usage is above half of the configured cap
+    }
 
     api.blockIp("203.0.113.7", Duration.ofMinutes(15), "Under packet flood");
     boolean blocked = api.isBlocked("203.0.113.7");
@@ -136,6 +149,7 @@ menu are cancelled; player inventories are never modified.
 The API was introduced in 2.4.0. `antiBotStatus()` and `AntiBotStatus` were
 added in 2.5.0; `proxyStatus()` and `ProxyStatus` were added in 2.6.0;
 `strikes(int)`, `strikeStatus()`, `StrikeInfo` and `StrikeStatus` were added in
-2.15.0 with default methods to keep existing implementers source-compatible. The API
+2.15.0, and `blocklistStatus()` and `BlocklistStatus` were added in 2.17.0, with
+default methods to keep existing implementers source-compatible. The API
 follows the plugin's semantic version: additions may appear in minor releases,
 and incompatible changes will only be made in a major release.

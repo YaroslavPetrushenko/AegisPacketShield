@@ -3,6 +3,7 @@ package dev.aegisps.command;
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.BlocklistStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
@@ -151,6 +152,12 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
                 "blocked_ips", Integer.toString(guard.blockedIpCount()),
                 "tracked_ips", Integer.toString(guard.trackedIpStates()),
                 "auto_blocks", Long.toString(metrics.autoBlocks.sum()));
+        BlocklistStatus blocklist = runtime.blocklistStatus();
+        sendPlain(sender, "status-blocklist",
+                "automatic", Integer.toString(blocklist.automaticEntries()),
+                "manual", Integer.toString(blocklist.manualEntries()),
+                "max", Integer.toString(blocklist.maxAutomaticEntries()),
+                "evictions", Long.toString(blocklist.automaticEvictions()));
         AntiBotStatus antiBot = runtime.antiBotStatus();
         sendPlain(sender, "status-antibot",
                 "state", messages.raw(antiBot.enabled() ? "enabled-word" : "disabled-word"),

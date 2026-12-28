@@ -2,6 +2,7 @@ package dev.aegisps;
 
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
+import dev.aegisps.api.BlocklistStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.guard.GuardMetrics;
@@ -24,6 +25,8 @@ public interface RuntimeHandle {
     List<ViolationRecord> recentViolations(int limit);
 
     List<IpBlockStore.BlockEntry> blockedIps();
+
+    BlocklistStatus blocklistStatus();
 
     boolean isBlocked(String ipKey);
 

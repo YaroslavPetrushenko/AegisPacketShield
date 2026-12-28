@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.16.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; caps automatic IP blocklist entries without evicting manual blocks |
-| 2.16.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; automatic-block cap live-smoke-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.17.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds `blocklistStatus()` API and `/aps status` auto-block cap line |
+| 2.17.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; blocklist status API/status line live-smoke-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.16.0 | Same supported cores as 2.17.0 | Superseded; no blocklist composition API or auto-block cap status line |
 | 2.15.0 | Same supported cores as 2.16.0 | Superseded; no cap on automatic IP block entries |
 | 2.14.0 | Same supported cores as 2.15.0 | Superseded; no public strike-history API |
 | 2.13.0 | Same supported cores as 2.14.0 | Superseded; no `/aps strikes` command or strike status counters |
@@ -162,6 +163,23 @@ live startup cap checks passed on Paper 26.4.1 native (13/13) and Purpur 26.4
 with PacketEvents 2.15.1 (13/13) using a seeded blocklist with 130 legacy
 automatic blocks and one manual block at a limit of 100. No packet, frame,
 adaptive-rate, strike-policy, proxy or benchmark logic changed from 2.15.0.
+
+Version 2.17.0 exposes automatic-block cap state to operators. `/aps status`
+adds an `Auto-block cap:` line with active automatic/manual counts, the
+configured `connection-guard.auto-block.max-entries` and automatic cap
+evictions since startup. `api.blocklistStatus()` returns an immutable
+`BlocklistStatus` snapshot and is a default method, preserving compatibility for
+existing implementers; the inactive snapshot is all zeros. Only active,
+unexpired blocks are counted, and the eviction counter resets when the runtime
+loads the blocklist at startup (not on `/aps reload`). **76 unit tests** pass;
+**34/34 live API/status checks** passed on Paper 26.4.1 native (17/17) and
+Purpur 26.4 with PacketEvents 2.15.1 (17/17). With 130 legacy automatic blocks
+and one manual block at a cap of 100, the API returned 91 active, 90 automatic,
+1 manual, cap 100 and 40 evictions, `/aps status` showed
+`Auto-block cap: 90/100 automatic entries, 1 manual, 40 evicted since startup`,
+and persisted YAML retained 90 automatic + 1 manual with the newest automatic
+entry present and the oldest removed. No packet, frame, adaptive-rate,
+strike-policy, proxy or benchmark logic changed from 2.16.0.
 
 ## Reporting a vulnerability
 

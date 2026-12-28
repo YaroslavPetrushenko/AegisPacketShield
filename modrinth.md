@@ -31,7 +31,7 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 - **Packet/frame guard:** both runtimes reject oversized compressed/declared frames before zlib, then enforce max decompressed size, per-session frame and byte rate, server-wide budget, and an immediate overload signal. Native Paper/Folia runs the frame guard before packet decoding; the compatibility runtime runs it through PacketEvents.
 - **Packet guard:** 34 configurable packet-family limits plus payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
-- **Developer API:** a public `AegisPacketShieldApi` service for live metrics, recent violations, blocklist access, active strike-history summaries and block/unblock control, safe from async and Folia threads.
+- **Developer API:** a public `AegisPacketShieldApi` service for live metrics, recent violations, blocklist access and composition summaries, active strike-history summaries and block/unblock control, safe from async and Folia threads.
 - **Fail-closed startup:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with an explanatory log message.
 
 ## Compatibility matrix
@@ -72,14 +72,14 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 ### Paper/Folia 1.21.x and 26.x (zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.16.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.17.0.jar` into `plugins/`.
 3. Restart. Check the console for `enabled in native-netty mode`.
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (1.21.x) or Java 25 (26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/`.
-3. Put `AegisPacketShield-2.16.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.17.0.jar` into `plugins/` and restart.
 4. Confirm the console reports `enabled in packetevents-compat mode`.
 
 If PacketEvents is absent on a server that needs it, AegisPacketShield disables itself and prints the exact requirement.
@@ -112,13 +112,14 @@ Add-ons can load the registered service with `Bukkit.getServicesManager().load(A
 AegisPacketShieldApi api = Bukkit.getServicesManager().load(AegisPacketShieldApi.class);
 AegisMetrics metrics = api.metrics();
 AntiBotStatus antiBot = api.antiBotStatus();
+BlocklistStatus blocklist = api.blocklistStatus();
 ProxyStatus proxy = api.proxyStatus();
 List<ViolationRecord> recent = api.recentViolations(20);
 api.blockIp("203.0.113.7", Duration.ofMinutes(10), "Under attack");
 api.openHistoryGui(player);
 ```
 
-All methods are thread-safe for async/Folia use. `antiBotStatus()` reports the current adaptive rate scale, tightenings and escalated blocks; `proxyStatus()` reports forwarding mode, trusted-rule count, resolved forwarded sessions and join denials; `strikes(int limit)` and `strikeStatus()` expose active strike entries and tracked/max/evicted counters. The violation history keeps the latest 256 content-free packet/frame/compression violations in memory. `blockIp` does not kick sessions already online; use `/aps banip` for that. Full reference: [docs/API.md](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/docs/API.md).
+All methods are thread-safe for async/Folia use. `antiBotStatus()` reports the current adaptive rate scale, tightenings and escalated blocks; `proxyStatus()` reports forwarding mode, trusted-rule count, resolved forwarded sessions and join denials; `strikes(int limit)` and `strikeStatus()` expose active strike entries and tracked/max/evicted counters; `blocklistStatus()` exposes active automatic/manual block counts, the configured automatic cap and cap evictions since startup. `/aps status` shows the same automatic-block cap line. The violation history keeps the latest 256 content-free packet/frame/compression violations in memory. `blockIp` does not kick sessions already online; use `/aps banip` for that. Full reference: [docs/API.md](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/docs/API.md).
 
 ## Defaults that work out of the box
 
@@ -190,6 +191,8 @@ Version 2.14.0 makes strike history operator-visible: `/aps strikes [page]` list
 Version 2.15.0 exposes the same strike observability through the public API. `strikes(int limit)` returns up to `limit` `StrikeInfo` entries ordered by strike count then recency; `strikeStatus()` returns tracked/max/evicted counters. Both are default interface methods for implementer compatibility and are overridden by the plugin service. **72 unit tests** (record validation added) and **8/8 live API smoke checks** — 4/4 on Paper 26.4.1 native and 4/4 on Purpur 26.4 auto-PacketEvents with seeded active/expired strike data. No packet/frame/proxy/benchmark or strike-policy semantics changed from 2.14.0.
 
 Version 2.16.0 bounds automatic IP blocks with `connection-guard.auto-block.max-entries` (default 50,000, range 100–10,000,000). When active automatic entries exceed the cap, the oldest are evicted in a batch to about 90%; manual and permanent blocks are never evicted. `blocked-ips.yml` persists an `automatic` flag, legacy entries without it are inferred from automatic reason strings, and enforcement runs on auto-block creation, startup load, maintenance and `/aps reload`. **75 unit tests** cover cap eviction/persistence, legacy-flag inference and config defaults/ranges; **26/26 live startup cap checks** passed (13/13 Paper 26.4.1 native, 13/13 Purpur 26.4 auto-PacketEvents) with 130 legacy automatic blocks + 1 manual block at a limit of 100, leaving 90 automatic + 1 manual. No packet/frame/adaptive-rate/strike-policy/proxy/benchmark semantics changed from 2.15.0.
+
+Version 2.17.0 exposes automatic-block cap state to operators. `/aps status` adds an `Auto-block cap:` line with active automatic/manual counts, the configured cap and automatic cap evictions since startup; `blocklistStatus()` returns the same data as `BlocklistStatus` (`activeEntries`, `automaticEntries`, `manualEntries`, `maxAutomaticEntries`, `automaticEvictions`) via a default API method. Only active, unexpired blocks are counted; the eviction counter resets on startup load and not on `/aps reload`. **76 unit tests** and **34/34 live API/status checks** (17/17 Paper 26.4.1 native, 17/17 Purpur 26.4 auto-PacketEvents) cover a cap of 100 with 130 legacy automatic + 1 manual block, showing 91 active / 90 automatic / 1 manual / 40 evictions and the matching `/aps status` line. No packet/frame/adaptive-rate/strike-policy/proxy/benchmark semantics changed from 2.16.0.
 
 Read the [full validation and setup guide](https://github.com/YaroslavPetrushenko/AegisPacketShield#security-validation).
 

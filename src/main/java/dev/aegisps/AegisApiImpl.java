@@ -5,6 +5,7 @@ import dev.aegisps.api.AegisPacketShieldApi;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.BlockedIp;
+import dev.aegisps.api.BlocklistStatus;
 import dev.aegisps.api.StrikeInfo;
 import dev.aegisps.api.StrikeStatus;
 import dev.aegisps.api.ViolationRecord;
@@ -99,6 +100,12 @@ final class AegisApiImpl implements AegisPacketShieldApi {
         RuntimeHandle runtime = runtime();
         String key = normalize(runtime, ipOrGuardKey);
         return key != null && runtime.isBlocked(key);
+    }
+
+    @Override
+    public BlocklistStatus blocklistStatus() {
+        RuntimeHandle runtime = runtime();
+        return runtime == null ? BlocklistStatus.inactive() : runtime.blocklistStatus();
     }
 
     @Override
