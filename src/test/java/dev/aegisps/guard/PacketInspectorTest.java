@@ -4,6 +4,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,6 +48,14 @@ class PacketInspectorTest {
         assertEquals(-1, PacketInspector.brandChars(negative));
     }
 
+    @Test
+    void byteArrayBrandDataFromNewerServerVersionsIsSupported() {
+        assertEquals(128, PacketInspector.brandChars(encodedBrandBytes("B".repeat(128))));
+        assertEquals(129, PacketInspector.brandChars(encodedBrandBytes("B".repeat(129))));
+        assertEquals(-1, PacketInspector.brandChars((byte[]) null));
+        assertEquals(-1, PacketInspector.brandChars(new byte[]{0x05, 'A'}));
+    }
+
     private static ByteBuf encodedBrand(String brand) {
         byte[] utf8 = brand.getBytes(StandardCharsets.UTF_8);
         ByteBuf buffer = Unpooled.buffer();
@@ -62,5 +71,18 @@ class PacketInspectorTest {
             current >>>= 7;
         }
         buffer.writeByte(current);
+    }
+
+    private static byte[] encodedBrandBytes(String brand) {
+        byte[] utf8 = brand.getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int current = utf8.length;
+        while ((current & ~0x7F) != 0) {
+            out.write((current & 0x7F) | 0x80);
+            current >>>= 7;
+        }
+        out.write(current);
+        out.writeBytes(utf8);
+        return out.toByteArray();
     }
 }

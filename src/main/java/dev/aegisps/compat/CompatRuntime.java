@@ -41,10 +41,10 @@ import java.util.function.LongSupplier;
 import java.util.logging.Logger;
 
 /**
- * PacketEvents compatibility runtime used on Spigot, Paper builds other than
- * 1.21.1, and Paper 1.21.1 when native mode is unavailable. Admission happens
- * on the first inbound handshake packet; after that, PacketEvents supplies
- * version-independent packet names and wrappers for every 1.21.x release.
+ * PacketEvents compatibility runtime used on Spigot, Purpur and other
+ * Bukkit-based cores, and as the fallback/forced runtime on Paper/Folia.
+ * Admission happens on the first inbound handshake packet; after that,
+ * PacketEvents supplies version-independent packet names and wrappers.
  */
 public final class CompatRuntime {
     static final String COMPRESSION_WATCHER = "aegisps_compat_compression_watch";

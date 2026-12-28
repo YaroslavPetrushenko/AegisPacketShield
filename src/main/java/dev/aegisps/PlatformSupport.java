@@ -13,8 +13,17 @@ public final class PlatformSupport {
         return dash > 0 ? bukkitVersion.substring(0, dash) : bukkitVersion;
     }
 
-    public static boolean isPaper1211() {
-        return "Paper".equalsIgnoreCase(Bukkit.getName()) && "1.21.1".equals(serverVersion());
+    /**
+     * Paper and Folia share the Mojang-mapped Netty pipeline used by the native
+     * runtime. Other platforms keep using the PacketEvents compatibility runtime.
+     */
+    public static boolean supportsNativeRuntime() {
+        String name = Bukkit.getName();
+        if (!"Paper".equalsIgnoreCase(name) && !"Folia".equalsIgnoreCase(name)) {
+            return false;
+        }
+        String version = serverVersion();
+        return version.startsWith("1.21") || version.startsWith("26.");
     }
 
     public static boolean hasPacketEvents() {

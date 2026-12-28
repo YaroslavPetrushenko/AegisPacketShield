@@ -3,6 +3,7 @@ package dev.aegisps.guard;
 import dev.aegisps.config.Settings;
 import dev.aegisps.util.Reflect;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 
 import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
@@ -220,6 +221,8 @@ public final class PacketInspector {
                 Object data = Reflect.call(payload, "data");
                 if (data instanceof ByteBuf buffer) {
                     brandChars = brandChars(buffer);
+                } else if (data instanceof byte[] brandData) {
+                    brandChars = brandChars(brandData);
                 }
             }
         }
@@ -257,6 +260,22 @@ public final class PacketInspector {
         byte[] bytes = new byte[value];
         data.getBytes(start + prefixLength, bytes);
         return new String(bytes, StandardCharsets.UTF_8).length();
+    }
+
+    /**
+     * Newer Paper/Folia payload records (for example 1.21.11+) expose
+     * custom-payload data as a byte array rather than a Netty ByteBuf.
+     */
+    static int brandChars(byte[] data) {
+        if (data == null) {
+            return -1;
+        }
+        ByteBuf buffer = Unpooled.wrappedBuffer(data);
+        try {
+            return brandChars(buffer);
+        } finally {
+            buffer.release();
+        }
     }
 
     private static String channelOf(Object payload) {

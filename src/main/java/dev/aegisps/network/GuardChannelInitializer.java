@@ -54,7 +54,7 @@ final class GuardChannelInitializer extends ChannelInitializer<Channel> {
             invokeDelegate(channel);
             ChannelPipeline pipeline = channel.pipeline();
             if (pipeline.get("splitter") == null || pipeline.get("packet_handler") == null) {
-                throw new IllegalStateException("Expected Paper 1.21.1 pipeline handlers are missing "
+                throw new IllegalStateException("Expected Paper/Folia pipeline handlers are missing "
                         + "(splitter/packet_handler)");
             }
             pipeline.addAfter("splitter", GuardRuntime.FRAME_HANDLER, new FrameGuardHandler(session, runtime));

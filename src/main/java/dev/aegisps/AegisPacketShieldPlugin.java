@@ -15,9 +15,9 @@ import java.nio.file.Files;
 import java.util.logging.Level;
 
 /**
- * Cross-platform entry point. Paper 1.21.1 uses the validated native Netty
- * runtime; every other supported server uses the PacketEvents compatibility
- * runtime. Native classes are only loaded when that backend is selected.
+ * Cross-platform entry point. Paper/Folia use the native Netty runtime; Spigot,
+ * Purpur and Bukkit-based cores use the PacketEvents compatibility runtime.
+ * Native classes are only loaded when that backend is selected.
  */
 public final class AegisPacketShieldPlugin extends JavaPlugin {
     private RuntimeHandle handle;
@@ -36,8 +36,9 @@ public final class AegisPacketShieldPlugin extends JavaPlugin {
             Settings settings = Settings.load(loadConfig());
             Settings.RuntimeMode requested = settings.runtimeMode();
             boolean nativeWanted = requested == Settings.RuntimeMode.NATIVE
-                    || (requested == Settings.RuntimeMode.AUTO && PlatformSupport.isPaper1211());
+                    || (requested == Settings.RuntimeMode.AUTO && PlatformSupport.supportsNativeRuntime());
             RuntimeHandle started = null;
+            String nativeFailureReason = null;
             if (nativeWanted) {
                 try {
                     started = NativeBootstrap.start(this, settings, debugLogger);
@@ -45,16 +46,24 @@ public final class AegisPacketShieldPlugin extends JavaPlugin {
                     if (requested == Settings.RuntimeMode.NATIVE) {
                         throw nativeFailure;
                     }
-                    getLogger().log(Level.WARNING, "Native Paper 1.21.1 runtime is unavailable; "
+                    nativeFailureReason = nativeFailure.getMessage();
+                    getLogger().log(Level.WARNING, "Native Netty runtime is unavailable on "
+                            + PlatformSupport.serverName() + " " + PlatformSupport.serverVersion() + "; "
                             + "trying PacketEvents compatibility mode. Reason: " + nativeFailure.getMessage());
                 }
             }
             if (started == null) {
                 if (!PlatformSupport.hasPacketEvents()) {
+                    String where = PlatformSupport.serverName() + " " + PlatformSupport.serverVersion();
+                    if (nativeWanted) {
+                        throw new IllegalStateException("Native Netty runtime could not start on " + where
+                                + (nativeFailureReason == null ? "" : " (" + nativeFailureReason + ")")
+                                + " and PacketEvents is not installed. Install PacketEvents 2.x for the "
+                                + "compatibility fallback or use a supported Paper/Folia build with runtime-mode=auto/native.");
+                    }
                     throw new IllegalStateException("PacketEvents is not installed. It is required for "
-                            + "runtime-mode=" + requested.name().toLowerCase()
-                            + " on " + PlatformSupport.serverName() + " " + PlatformSupport.serverVersion()
-                            + ". Install PacketEvents 2.x or run Paper 1.21.1 with runtime-mode=auto/native.");
+                            + "runtime-mode=" + requested.name().toLowerCase() + " on " + where
+                            + " (native runtime supports Paper/Folia 1.21.x/26.x without PacketEvents).");
                 }
                 started = CompatBootstrap.start(this, settings, debugLogger);
             }

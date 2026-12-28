@@ -4,22 +4,24 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.2.0 native | Paper 1.21.1 (Java 21) | Supported; pre-zlib guard live-tested |
-| 2.2.0 compatibility | Paper/Purpur/Spigot/Bukkit-based 1.21.x and 26.1.2, plus Folia 1.21.11/26.1.2, with PacketEvents 2.15.1+ (Java 21 for 1.21.x, Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested on Paper, Spigot and Folia |
+| 2.3.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; zero PacketEvents dependency |
+| 2.3.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested |
+| 2.2.0 | Paper/Folia/Purpur/Spigot/Bukkit-based 1.21.x and 26.1.2 with PacketEvents 2.15.1+ | Superseded; pre-zlib guard compatibility layer |
 | 2.1.0 | Same compatibility matrix as 2.2.0 | Superseded; pre-zlib guard was native-only |
 | 2.0.0 | Paper/Purpur/Spigot/Bukkit 1.21.x and 26.1.2 with PacketEvents 2.15.1+ | Superseded; prior release remains under MIT |
 | 1.0.1 | Paper 1.21.1 (Java 21) | Superseded |
-| Anything else | Other server versions/loaders, including Folia without PacketEvents and 26.2–26.4 | Not supported |
+| Anything else | Other server versions/loaders, untested 26.2–26.4, Spigot/Purpur without PacketEvents | Not supported |
 
-AegisPacketShield's native runtime relies on Paper 1.21.1's Netty pipeline names and NMS packet
-accessors. It refuses to start if the native pipeline hook cannot be installed. Both runtimes now
+AegisPacketShield's native runtime relies on Paper/Folia's Mojang-mapped Netty pipeline names and server
+packet accessors. It refuses to start if the native pipeline hook cannot be installed. Both runtimes
 install a guard before zlib decompression when compression is negotiated; malformed compression
 headers and oversized compressed or declared decompressed frames are rejected before decompression.
-The compatibility runtime follows Paper/Folia's compression event or PacketEvents' outbound
-`SET_COMPRESSION` event on Spigot/Bukkit. The PacketEvents compatibility runtime relies on PacketEvents
-2.15.1+ for protocol mapping; a wrapper failure passes that packet through with a rate-limited warning
-while rate limits and packet-size limits remain active. On Folia, alerts and player kicks are dispatched
-through region/entity schedulers. Missing PacketEvents on a compatibility server fails closed.
+Native Paper/Folia follows Paper's compression event; the compatibility runtime follows that event too,
+or PacketEvents' outbound `SET_COMPRESSION` event on Spigot/Bukkit. The PacketEvents compatibility runtime
+relies on PacketEvents 2.15.1+ for protocol mapping; a wrapper failure passes that packet through with a
+rate-limited warning while rate limits and packet-size limits remain active. On Folia, alerts and player
+kicks are dispatched through region/entity schedulers. Missing PacketEvents on a compatibility-only
+server fails closed; the native runtime needs no external plugin.
 
 ## Reporting a vulnerability
 
@@ -38,7 +40,8 @@ coordinated release before public disclosure.
 
 ## In scope
 
-- Bypasses or crashes of `connection-guard`, `frame-guard` or `packet-guard` on Paper 1.21.1.
+- Bypasses or crashes of `connection-guard`, `frame-guard` or `packet-guard` on the tested native
+  Paper/Folia builds or the PacketEvents compatibility runtime.
 - Ways to make the plugin fail open during startup, `/aps reload`, `attack mode`, `panic mode` or
   IP blocking.
 - Unbounded memory, disk or CPU growth caused by a remote client through the plugin's own logic.

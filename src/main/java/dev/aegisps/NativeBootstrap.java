@@ -15,9 +15,8 @@ import java.io.File;
 import java.util.Locale;
 
 /**
- * Validated Paper 1.21.1 runtime using the native Netty pipeline hook. Keeping
- * this bootstrap separate means no native/Adventure classes are loaded on
- * Spigot or non-1.21.1 servers.
+ * Native Netty runtime for Paper/Folia. Keeping this bootstrap separate means
+ * no native/Adventure classes are loaded on Spigot or Bukkit-based cores.
  */
 public final class NativeBootstrap implements RuntimeHandle {
     private final AegisPacketShieldPlugin plugin;
@@ -38,7 +37,7 @@ public final class NativeBootstrap implements RuntimeHandle {
     }
 
     public static boolean isSupportedPlatform() {
-        return "Paper".equalsIgnoreCase(Bukkit.getName()) && "1.21.1".equals(serverVersion());
+        return PlatformSupport.supportsNativeRuntime();
     }
 
     public static String serverVersion() {
@@ -72,7 +71,8 @@ public final class NativeBootstrap implements RuntimeHandle {
             ServerScheduling.TaskHandle task = ServerScheduling.runAsyncTimer(
                     plugin, runtime::maintenance, 600L, 600L);
             plugin.getLogger().info("AegisPacketShield " + plugin.getDescription().getVersion()
-                    + " initialized the native Paper 1.21.1 runtime. "
+                    + " initialized the native Netty runtime on "
+                    + PlatformSupport.serverName() + " " + PlatformSupport.serverVersion() + ". "
                     + "connection-guard=" + (settings.connectionGuard().enabled()
                     && !settings.connectionGuard().behindProxy())
                     + ", frame-guard=" + settings.frameGuard().enabled()
@@ -105,7 +105,7 @@ public final class NativeBootstrap implements RuntimeHandle {
 
     @Override
     public String modeName() {
-        return "native-paper";
+        return "native-netty";
     }
 
     @Override

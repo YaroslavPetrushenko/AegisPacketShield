@@ -4,6 +4,47 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.3.0] - 2026-12-28
+
+### Added
+
+- **Zero-dependency native runtime on Paper and Folia.** `runtime-mode: auto` now selects native Netty on
+  Paper/Folia 1.21.x and 26.x instead of requiring PacketEvents. The native runtime still provides
+  pre-pipeline connection admission, pre-zlib validation, frame guard and the 34-family packet guard.
+- Cross-version native payload coverage for the client-brand limit. Newer Paper/Folia custom-payload
+  records expose `DiscardedPayload.data` as `byte[]` rather than a Netty `ByteBuf`; both layouts are
+  validated now, with a regression test.
+- Clearer fallback diagnostics: native startup failures report the server core/version and the failure
+  reason; missing PacketEvents messages now distinguish native-capable Paper/Folia from compatibility-only
+  Spigot/Purpur/Bukkit builds.
+
+### Changed
+
+- Native mode is now named `native-netty` and logs the actual server name/version, for example
+  `initialized the native Netty runtime on Folia 1.21.11`.
+- Platform selection uses a shared Paper/Folia compatibility check instead of a hard-coded Paper 1.21.1
+  check. PacketEvents remains required for the compatibility runtime used on Spigot/Purpur/Bukkit and as
+  an optional fallback/forced mode on Paper/Folia.
+- Removed hard-coded Paper 1.21.1 wording from native diagnostics and pipeline errors.
+
+### Validation
+
+- **32 unit tests** pass, including byte-array brand payload decoding.
+- Native `auto` smoke tests without PacketEvents: **12/12** on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and
+  26.1.2, and on Folia 1.21.11 and 26.1.2.
+- Native payload probes: **12/12** on Folia 1.21.11 and 26.1.2 (command rate limit, edit-book pages,
+  custom-payload length, client-brand length).
+- Folia 1.21.11 with PacketEvents installed: **11/11**; native mode was selected and coexisted with the
+  installed PacketEvents plugin.
+- Spigot 1.21.11 `auto` still selected the PacketEvents compatibility runtime and passed **11/11**.
+- Version 2.2.0 decompression-bomb and Folia/Spigot compatibility validation remains valid.
+
+### Notes
+
+- Paper/Folia versions outside the tested list attempt native in `auto` mode and fall back to PacketEvents
+  when installed. Spigot, Purpur and other Bukkit-based cores still require PacketEvents.
+- Paper 26.4 was only startup-smoke-tested earlier; 26.2–26.4 remain outside the live test matrix.
+
 ## [2.2.0] - 2026-12-28
 
 ### Added
@@ -159,6 +200,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
+[2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
 [2.1.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.1.0
 [1.0.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.1
 [1.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.0

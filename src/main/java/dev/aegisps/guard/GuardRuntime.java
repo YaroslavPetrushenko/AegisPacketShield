@@ -239,7 +239,7 @@ public final class GuardRuntime {
         if (lastInspectionWarning.compareAndSet(previous, now)) {
             plugin.getLogger().warning("AegisPacketShield: failed to inspect payload for packet " + packetName
                     + " (" + error.getMessage() + "). Rate limits remain active; "
-                    + "check compatibility with Paper 1.21.1.");
+                    + "check compatibility with this server build.");
         }
     }
 
