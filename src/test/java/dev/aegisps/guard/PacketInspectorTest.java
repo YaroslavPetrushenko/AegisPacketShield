@@ -144,6 +144,43 @@ class PacketInspectorTest {
         assertEquals("jigsaw-final-state-length", jigsawFinalState.check());
     }
 
+    @Test
+    void recipeAndCookiePayloadLimitsSupportLegacyRecordAndNumericVariants() throws Exception {
+        Settings settings = defaultSettings();
+        String r128 = "r".repeat(128);
+        String r129 = "r".repeat(129);
+
+        assertNull(PacketInspector.validate(
+                "ServerboundPlaceRecipePacket", new LegacyPlaceRecipe(r128), settings));
+        assertNull(PacketInspector.validate(
+                "ServerboundPlaceRecipePacket", new RecordPlaceRecipe(r128), settings));
+        assertEquals("place-recipe-length", PacketInspector.validate(
+                "ServerboundPlaceRecipePacket", new LegacyPlaceRecipe(r129), settings).check());
+        assertNull(PacketInspector.validate(
+                "ServerboundPlaceRecipePacket", new NumericRecipe(new RecipeDisplayId(42)), settings),
+                "26.x numeric recipe display ids have no string length limit");
+
+        assertNull(PacketInspector.validate(
+                "ServerboundRecipeBookSeenRecipePacket", new LegacyRecipeBook(r128), settings));
+        assertNull(PacketInspector.validate(
+                "ServerboundRecipeBookSeenRecipePacket", new RecordRecipeBook(r128), settings));
+        assertEquals("recipe-book-length", PacketInspector.validate(
+                "ServerboundRecipeBookSeenRecipePacket", new RecordRecipeBook(r129), settings).check());
+
+        String k128 = "k".repeat(128);
+        String k129 = "k".repeat(129);
+        byte[] p5120 = new byte[5120];
+        byte[] p5121 = new byte[5121];
+        assertNull(PacketInspector.validate(
+                "ServerboundCookieResponsePacket", new LegacyCookie(k128, p5120), settings));
+        assertNull(PacketInspector.validate(
+                "ServerboundCookieResponsePacket", new RecordCookie(k128, p5120), settings));
+        assertEquals("cookie-key-length", PacketInspector.validate(
+                "ServerboundCookieResponsePacket", new LegacyCookie(k129, p5120), settings).check());
+        assertEquals("cookie-payload-length", PacketInspector.validate(
+                "ServerboundCookieResponsePacket", new RecordCookie(k128, p5121), settings).check());
+    }
+
     private static Settings defaultSettings() throws Exception {
         try (InputStream stream = PacketInspectorTest.class.getResourceAsStream("/config.yml")) {
             String text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
@@ -213,6 +250,43 @@ class PacketInspectorTest {
     }
 
     private record RecordJigsaw(String name, String target, String pool, String finalState) {
+    }
+
+    private record LegacyPlaceRecipe(String recipe) {
+        public String getRecipe() {
+            return recipe;
+        }
+    }
+
+    private record RecordPlaceRecipe(String recipe) {
+    }
+
+    private record LegacyRecipeBook(String recipe) {
+        public String getRecipe() {
+            return recipe;
+        }
+    }
+
+    private record RecordRecipeBook(String recipe) {
+    }
+
+    private record RecipeDisplayId(int id) {
+    }
+
+    private record NumericRecipe(RecipeDisplayId recipe) {
+    }
+
+    private record LegacyCookie(String key, byte[] payload) {
+        public String getKey() {
+            return key;
+        }
+
+        public byte[] getPayload() {
+            return payload;
+        }
+    }
+
+    private record RecordCookie(String key, byte[] payload) {
     }
 
     private static ByteBuf encodedBrand(String brand) {

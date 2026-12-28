@@ -6,10 +6,13 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCh
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientChatCommandUnsigned;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientChatMessage;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCookieResponse;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCraftRecipeRequest;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientEditBook;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientNameItem;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPluginMessage;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientSetStructureBlock;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientSetDisplayedRecipe;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientTabComplete;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateCommandBlock;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateCommandBlockMinecart;
@@ -125,6 +128,16 @@ final class CompatPacketRules {
                         wrapper.getFinalState(),
                         limits);
             }
+            case "CRAFT_RECIPE_REQUEST" -> validateRecipe("place-recipe",
+                    resourceString(new WrapperPlayClientCraftRecipeRequest(event).getRecipeKey()),
+                    limits.recipeIdChars());
+            case "SET_DISPLAYED_RECIPE" -> validateRecipe("recipe-book",
+                    resourceString(new WrapperPlayClientSetDisplayedRecipe(event).getRecipe()),
+                    limits.recipeIdChars());
+            case "COOKIE_RESPONSE" -> {
+                WrapperPlayClientCookieResponse wrapper = new WrapperPlayClientCookieResponse(event);
+                yield validateCookie(resourceString(wrapper.getKey()), wrapper.getPayload(), limits);
+            }
             case "EDIT_BOOK" -> validateBook(new WrapperPlayClientEditBook(event), limits);
             case "CLICK_WINDOW" -> validateClickWindow(new WrapperPlayClientClickWindow(event), limits);
             case "PLUGIN_MESSAGE" -> validatePluginMessage(new WrapperPlayClientPluginMessage(event), limits);
@@ -169,6 +182,23 @@ final class CompatPacketRules {
 
     private static String resourceString(ResourceLocation resource) {
         return resource == null ? null : resource.toString();
+    }
+
+    static Violation validateRecipe(String check, String recipe, int maxChars) {
+        return checkLength(check, recipe, maxChars);
+    }
+
+    static Violation validateCookie(String key, byte[] payload, Settings.PayloadLimits limits) {
+        Violation keyViolation = checkLength("cookie-key", key, limits.cookieKeyChars());
+        if (keyViolation != null) {
+            return keyViolation;
+        }
+        int bytes = payload == null ? 0 : payload.length;
+        if (bytes > limits.cookiePayloadBytes()) {
+            return new Violation("cookie-payload-length",
+                    "bytes " + bytes + " > " + limits.cookiePayloadBytes());
+        }
+        return null;
     }
 
     private static Violation validateSign(String[] lines, int maxLineChars) {

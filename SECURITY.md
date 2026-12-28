@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.19.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds strike-history clear command/API without lifting IP blocks |
-| 2.19.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; strike-clear command/API live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.20.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds recipe/cookie decoded-payload limits on both runtimes |
+| 2.20.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; recipe/cookie payload limits live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.19.0 | Same supported cores as 2.20.0 | Superseded; no recipe/cookie decoded-payload limits |
 | 2.18.0 | Same supported cores as 2.19.0 | Superseded; no strike-history clear command or API |
 | 2.17.0 | Same supported cores as 2.18.0 | Superseded; no structure/jigsaw payload field limits |
 | 2.16.0 | Same supported cores as 2.17.0 | Superseded; no blocklist composition API or auto-block cap status line |
@@ -215,6 +216,27 @@ single/all clearing through API and command, tab completion, help/status
 output, empty/invalid/missing/extra-argument responses, cleared persisted
 strike YAML, preserved manual block and clean shutdown. No packet, frame,
 connection, adaptive-rate-policy, proxy or benchmark logic changed from 2.18.0.
+
+Version 2.20.0 extends decoded-payload checks to cookie responses and recipe
+IDs. New `packet-guard.payload-limits` keys/defaults are
+`recipe-id-chars` (128), `cookie-key-chars` (128) and
+`cookie-payload-bytes` (5120). Native reflection supports legacy getters and
+newer record accessors, including 1.21.x `ResourceLocation` recipe IDs and
+26.x numeric `RecipeDisplayId` values (numeric fields are accepted unchanged).
+PacketEvents wrappers use the equivalent fields and skip absent string recipe
+keys on 26.x; cookie key/payload are checked in both runtimes. **82 unit tests**
+pass, including recipe/cookie boundaries, both validators, config fallback and
+range errors. **26/26 live checks** passed on the final build: 8/8 on Paper
+26.4.1 native, 8/8 on Purpur 26.4 auto PacketEvents 2.15.1 and 10/10 on Paper
+1.21.1 native. With smoke `cookie-payload-bytes: 64`, cookie key 129 and
+payload 65 were kicked on all three; 1.21.1 place-recipe/recipe-book 129 were
+kicked while boundary 128 was accepted; 26.x numeric recipe packets were
+accepted; `/aps status` reported the expected 2 or 4 payload violations, zero
+auto-blocks and clean shutdowns. An unsolicited cookie boundary response is
+disconnected by vanilla as `unexpected_query_response`, so cookie boundary
+128/5120 acceptance is unit-tested while live checks verify over-limit
+interception. No frame, connection, adaptive-rate, strike-policy, proxy or
+benchmark logic changed from 2.19.0.
 
 ## Reporting a vulnerability
 

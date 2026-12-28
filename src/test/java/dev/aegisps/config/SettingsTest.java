@@ -54,6 +54,9 @@ class SettingsTest {
         assertEquals(128, settings.packetGuard().payloadLimits().jigsawTargetChars());
         assertEquals(128, settings.packetGuard().payloadLimits().jigsawPoolChars());
         assertEquals(2048, settings.packetGuard().payloadLimits().jigsawFinalStateChars());
+        assertEquals(128, settings.packetGuard().payloadLimits().recipeIdChars());
+        assertEquals(128, settings.packetGuard().payloadLimits().cookieKeyChars());
+        assertEquals(5120, settings.packetGuard().payloadLimits().cookiePayloadBytes());
         assertEquals(5.0, settings.alertCooldownSeconds());
         assertTrue(settings.antiBot().enabled());
         assertTrue(settings.antiBot().adaptiveRateLimit());
@@ -93,7 +96,10 @@ class SettingsTest {
                 .replaceAll("(?m)^    jigsaw-name-chars: 128\\r?\\n", "")
                 .replaceAll("(?m)^    jigsaw-target-chars: 128\\r?\\n", "")
                 .replaceAll("(?m)^    jigsaw-pool-chars: 128\\r?\\n", "")
-                .replaceAll("(?m)^    jigsaw-final-state-chars: 2048\\r?\\n", "");
+                .replaceAll("(?m)^    jigsaw-final-state-chars: 2048\\r?\\n", "")
+                .replaceAll("(?m)^    recipe-id-chars: 128\\r?\\n", "")
+                .replaceAll("(?m)^    cookie-key-chars: 128\\r?\\n", "")
+                .replaceAll("(?m)^    cookie-payload-bytes: 5120\\r?\\n", "");
         assertFalse(legacy.contains("structure-name-chars"), "fixture must omit the new key");
         Settings settings = Settings.load(yaml(legacy));
         Settings.PayloadLimits limits = settings.packetGuard().payloadLimits();
@@ -103,6 +109,9 @@ class SettingsTest {
         assertEquals(128, limits.jigsawTargetChars());
         assertEquals(128, limits.jigsawPoolChars());
         assertEquals(2048, limits.jigsawFinalStateChars());
+        assertEquals(128, limits.recipeIdChars());
+        assertEquals(128, limits.cookieKeyChars());
+        assertEquals(5120, limits.cookiePayloadBytes());
     }
 
     @Test
@@ -125,6 +134,11 @@ class SettingsTest {
                 () -> Settings.load(yaml(config.replace(
                         "    structure-name-chars: 128", "    structure-name-chars: 0"))));
         assertTrue(structure.getMessage().contains("packet-guard.payload-limits.structure-name-chars"));
+
+        Settings.SettingsException cookie = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    cookie-payload-bytes: 5120", "    cookie-payload-bytes: -1"))));
+        assertTrue(cookie.getMessage().contains("packet-guard.payload-limits.cookie-payload-bytes"));
     }
 
     @Test

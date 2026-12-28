@@ -4,6 +4,58 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.20.0] - 2026-12-28
+
+### Added
+
+- **Recipe ID and cookie response payload limits:**
+  - New `packet-guard.payload-limits` keys and defaults:
+    `recipe-id-chars: 128`, `cookie-key-chars: 128` and
+    `cookie-payload-bytes: 5120`.
+  - On 1.21.x, native reflection validates the `ResourceLocation` recipe
+    fields of `ServerboundPlaceRecipePacket` and
+    `ServerboundRecipeBookSeenRecipePacket`; 26.x uses numeric
+    `RecipeDisplayId` values, so those packets are accepted unchanged.
+  - `ServerboundCookieResponsePacket` key and payload are checked in native and
+    PacketEvents runtimes (`cookie-key-length`, `cookie-payload-length`).
+  - The PacketEvents validator uses the equivalent
+    `CRAFT_RECIPE_REQUEST`, `SET_DISPLAYED_RECIPE` and `COOKIE_RESPONSE`
+    wrappers and safely skips absent string recipe keys on 26.x.
+  - Older configs without the new keys use the defaults; values are validated
+    as positive integer lengths up to 1,000,000 (cookie payload bytes 0–2 MiB).
+  - Debug-log descriptions include only field lengths/byte counts for these
+    packets.
+
+### Notes
+
+- **No frame, connection, adaptive-rate, strike-policy, proxy or benchmark
+  logic changed from 2.19.0.** This release expands decoded payload
+  inspection; structure/jigsaw, book, sign, command, chat, container and custom
+  payload checks remain unchanged.
+- Existing final-build evidence for unchanged paths remains applicable:
+  255/255 original payload/rate checks, 48/48 pre-zlib, 30/30 restart
+  persistence, 18/18 `/aps strikes`, 8/8 strike API, 26/26 automatic-cap,
+  34/34 blocklist-status, 36/36 structure/jigsaw and 58/58 strike-clear
+  checks, plus the Paper 26.4.1 benchmark (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **82 unit tests** pass on the final 2.20.0 build, including recipe and cookie
+  boundaries, legacy/record accessors, numeric 26.x recipe IDs, the
+  PacketEvents helpers, legacy config fallback and range errors.
+- **26/26 live checks** on the final build: **8/8** on Paper 26.4.1 native,
+  **8/8** on Purpur 26.4 auto-PacketEvents 2.15.1 and **10/10** on Paper
+  1.21.1 native. With smoke `cookie-payload-bytes: 64`, cookie key 129 and
+  payload 65 were kicked with the expected checks on all three; 1.21.1
+  place-recipe and recipe-book 129 were kicked while boundary 128 was
+  accepted; 26.x numeric recipe packets were accepted; `/aps status` reported
+  the expected 2 or 4 payload violations, zero auto-blocks and clean shutdowns.
+- Vanilla disconnect of an unsolicited cookie boundary response
+  (`unexpected_query_response`) means live checks cover over-limit
+  interception, while cookie boundaries (key 128/payload 5120) are covered by
+  unit tests.
+
 ## [2.19.0] - 2026-12-28
 
 ### Added
@@ -974,6 +1026,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.20.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.20.0
 [2.19.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.19.0
 [2.18.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.18.0
 [2.17.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.17.0

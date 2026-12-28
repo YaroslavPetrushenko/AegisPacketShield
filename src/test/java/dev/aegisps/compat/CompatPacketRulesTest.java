@@ -40,6 +40,29 @@ class CompatPacketRulesTest {
                 CompatPacketRules.validateJigsaw("n", "t", "p", f2049, limits).check());
     }
 
+    @Test
+    void recipeAndCookiePayloadLimitsAreValidated() throws Exception {
+        Settings settings = defaultSettings();
+        Settings.PayloadLimits limits = settings.packetGuard().payloadLimits();
+        String r128 = "r".repeat(128);
+        String r129 = "r".repeat(129);
+        String k128 = "k".repeat(128);
+        String k129 = "k".repeat(129);
+
+        assertNull(CompatPacketRules.validateRecipe("place-recipe", r128, limits.recipeIdChars()));
+        assertNull(CompatPacketRules.validateRecipe("recipe-book", r128, limits.recipeIdChars()));
+        assertEquals("place-recipe-length",
+                CompatPacketRules.validateRecipe("place-recipe", r129, limits.recipeIdChars()).check());
+        assertEquals("recipe-book-length",
+                CompatPacketRules.validateRecipe("recipe-book", r129, limits.recipeIdChars()).check());
+
+        assertNull(CompatPacketRules.validateCookie(k128, new byte[5120], limits));
+        assertEquals("cookie-key-length",
+                CompatPacketRules.validateCookie(k129, new byte[5120], limits).check());
+        assertEquals("cookie-payload-length",
+                CompatPacketRules.validateCookie(k128, new byte[5121], limits).check());
+    }
+
     private static Settings defaultSettings() throws Exception {
         try (InputStream stream = CompatPacketRulesTest.class.getResourceAsStream("/config.yml")) {
             String text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);

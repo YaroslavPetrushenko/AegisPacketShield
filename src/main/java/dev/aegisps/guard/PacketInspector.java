@@ -109,6 +109,13 @@ public final class PacketInspector {
                     checkLength("command-block", string(packet, "getCommand"), limits.commandBlockChars());
             case "ServerboundSetStructureBlockPacket" -> validateStructure(packet, limits);
             case "ServerboundSetJigsawBlockPacket" -> validateJigsaw(packet, limits);
+            case "ServerboundPlaceRecipePacket" ->
+                    validateRecipe("place-recipe", Reflect.callAny(packet, "getRecipe", "recipe"),
+                            limits.recipeIdChars());
+            case "ServerboundRecipeBookSeenRecipePacket" ->
+                    validateRecipe("recipe-book", Reflect.callAny(packet, "getRecipe", "recipe"),
+                            limits.recipeIdChars());
+            case "ServerboundCookieResponsePacket" -> validateCookie(packet, limits);
             case "ServerboundEditBookPacket" -> validateBook(packet, limits);
             case "ServerboundContainerClickPacket" -> validateContainerClick(packet, limits);
             case "ServerboundCustomPayloadPacket" -> validateCustomPayload(packet, limits);
@@ -199,6 +206,32 @@ public final class PacketInspector {
         }
         return checkLength("jigsaw-final-state",
                 stringAny(packet, "getFinalState", "finalState"), limits.jigsawFinalStateChars());
+    }
+
+    private static Violation validateRecipe(String check, Object recipe, int maxChars) {
+        return checkLength(check, recipeName(recipe), maxChars);
+    }
+
+    private static String recipeName(Object recipe) {
+        if (recipe == null || recipe instanceof Number
+                || recipe.getClass().getSimpleName().contains("RecipeDisplayId")) {
+            return null;
+        }
+        return recipe.toString();
+    }
+
+    private static Violation validateCookie(Object packet, Settings.PayloadLimits limits) {
+        Violation key = checkLength("cookie-key",
+                stringAny(packet, "key", "getKey"), limits.cookieKeyChars());
+        if (key != null) {
+            return key;
+        }
+        Object payload = Reflect.callAny(packet, "payload", "getPayload");
+        if (payload instanceof byte[] bytes && bytes.length > limits.cookiePayloadBytes()) {
+            return new Violation("cookie-payload-length",
+                    "bytes " + bytes.length + " > " + limits.cookiePayloadBytes());
+        }
+        return null;
     }
 
     private static Violation validateContainerClick(Object packet, Settings.PayloadLimits limits) {
@@ -363,6 +396,15 @@ public final class PacketInspector {
                                 + ",target=" + length(stringAny(packet, "getTarget", "target"))
                                 + ",pool=" + length(stringAny(packet, "getPool", "pool"))
                                 + ",final-state=" + length(stringAny(packet, "getFinalState", "finalState"));
+                case "ServerboundPlaceRecipePacket", "ServerboundRecipeBookSeenRecipePacket" -> {
+                    String recipe = recipeName(Reflect.callAny(packet, "getRecipe", "recipe"));
+                    yield recipe == null ? "recipe=numeric-or-none" : "recipe-chars=" + recipe.length();
+                }
+                case "ServerboundCookieResponsePacket" -> {
+                    Object payload = Reflect.callAny(packet, "payload", "getPayload");
+                    yield "key=" + length(stringAny(packet, "key", "getKey"))
+                            + ",bytes=" + (payload instanceof byte[] bytes ? bytes.length : 0);
+                }
                 case "ServerboundSignUpdatePacket" -> describeSign(packet);
                 case "ServerboundEditBookPacket" -> describeBook(packet);
                 case "ServerboundContainerClickPacket" -> {

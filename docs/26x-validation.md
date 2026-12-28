@@ -244,6 +244,46 @@ Each run verified:
 PacketEvents validators directly, including legacy/record accessor variants and
 config fallback; `SettingsTest` covers the default/range errors.
 
+## Recipe and cookie payload validation on 2.20.0
+
+The final 2.20.0 build passed **8/8** live packet checks on Paper 26.4.1
+native and **8/8** on Purpur 26.4 auto-PacketEvents 2.15.1, plus **10/10** on
+Paper 1.21.1 native as the legacy-format comparator. Clients were
+`@wp2508/minecraft-protocol` 1.69.10 for 26.x and `minecraft-protocol` 1.68.0
+for 1.21.1. The smoke config lowered `cookie-payload-bytes` from 5120 to 64 so
+an over-limit cookie payload could reach the plugin instead of the vanilla
+5120-byte decoder.
+
+On Paper 26.4.1 and Purpur 26.4 each run verified:
+
+- cookie key 129 and cookie payload 65 were kicked with `cookie-key-length`
+  and `cookie-payload-length`;
+- numeric `craft_recipe_request` and `displayed_recipe` packets (26.x
+  `RecipeDisplayId` ids) were accepted, since 26.x no longer sends a string
+  recipe id;
+- `/aps status` reported 2 payload violations and 0 auto-blocks, and the server
+  shut down cleanly without plugin errors.
+
+Paper 1.21.1 additionally verified:
+
+- valid 128-character `ResourceLocation` recipe ids in both `place recipe` and
+  `displayed recipe` packets were accepted;
+- oversized 129-character recipe ids were kicked with `place-recipe-length` and
+  `recipe-book-length`;
+- cookie key 129 and payload 65 were kicked with the same checks;
+- `/aps status` reported 4 payload violations and 0 auto-blocks, with a clean
+  shutdown.
+
+An unsolicited valid cookie boundary packet is disconnected by vanilla with
+`multiplayer.disconnect.unexpected_query_response` (the client only answers a
+server-issued cookie request), so cookie boundary acceptance at key 128 /
+payload 5120 is verified by unit tests. The live runs verify that the plugin
+intercepts over-limit cookie packets before the vanilla handler.
+
+`PacketInspectorTest` and `CompatPacketRulesTest` cover recipe/cookie
+validators, boundaries, numeric 26.x handling and config fallback;
+`SettingsTest` covers defaults and range errors.
+
 ## Scope and limitations
 
 - Some payload boundaries (chat length, command length, book-page length and
