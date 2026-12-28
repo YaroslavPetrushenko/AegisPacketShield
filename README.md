@@ -49,7 +49,7 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 - **Frame/packet-size guard:** both runtimes enforce compressed and declared decompressed size caps before zlib, then enforce decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget. Native mode does the second stage before packet decoding; compatibility mode (Spigot/Purpur/Bukkit and fallback) does it through PacketEvents events.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
-- **Developer API:** a public `AegisPacketShieldApi` service with live counters, recent violations, blocklist access and block/unblock control; available from both runtimes with async/Folia-safe methods.
+- **Developer API:** a public `AegisPacketShieldApi` service with live counters, recent violations, blocklist access, active strike-history summaries and block/unblock control; available from both runtimes with async/Folia-safe methods.
 - **Fail-closed:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with a clear log message instead of leaving the server silently unprotected.
 - **No bundled runtime dependencies:** the same jar stays small; PacketEvents is used as a separate plugin when needed.
 
@@ -106,25 +106,25 @@ Server jar hashes, test-client details, the full check list and scope limits are
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.14.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.15.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.14.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.14.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.15.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.15.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.14.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.15.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.14.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.14.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.15.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.15.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -169,7 +169,7 @@ if (api != null && api.isActive()) {
 }
 ```
 
-The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. `antiBotStatus()` (since 2.5.0) exposes the current adaptive rate scale and counters; `proxyStatus()` (since 2.6.0) exposes forwarding state, resolved sessions and join denials. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
+The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. `antiBotStatus()` (since 2.5.0) exposes the current adaptive rate scale and counters; `proxyStatus()` (since 2.6.0) exposes forwarding state, resolved sessions and join denials; `strikes(int limit)` and `strikeStatus()` (since 2.15.0) expose active strike entries and the tracked/max/evicted summary. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
 
 ## Permissions
 
@@ -298,6 +298,8 @@ Version 2.13.0 hardens persistent escalating blocks: the strike map and `block-s
 
 Version 2.14.0 makes the persistent strike history operator-visible. `/aps strikes [page]` lists active guard keys (8 per page), ordered by strike count and then recency, with last-offense age; the header shows tracked/max/evicted counts. `/aps status` adds a `Strike history: tracked/max guard keys, evicted since startup` line, and help/tab-completion include the command. Expired entries are hidden and invalid page numbers are rejected. On the final 2.14.0 build: **70 unit tests** (including snapshot ordering/expiry and eviction counting) and **18/18 live smoke checks** — 9/9 on Paper 26.4.1 native and 9/9 on Purpur 26.4 auto-PacketEvents with a seeded `block-strikes.yml` containing two active and one expired entry. The live smoke confirmed header totals, ordering/counts, expired-entry hiding, invalid-page handling, the status line, help output, clean shutdown and no exceptions. No packet/frame/benchmark or anti-bot policy semantics changed; this release only exposes snapshot/eviction state.
 
+Version 2.15.0 exposes strike history through the public API. `strikes(int limit)` returns up to `limit` active `StrikeInfo` entries ordered by strike count and then recency (non-positive returns an empty list); `strikeStatus()` returns a `StrikeStatus` summary with tracked entries, the configured maximum and cap evictions. Both methods are default methods on `AegisPacketShieldApi` for implementer compatibility and are overridden by the plugin service. On the final 2.15.0 build: **72 unit tests** (record validation added) and **8/8 live API smoke checks** — 4/4 on Paper 26.4.1 native and 4/4 on Purpur 26.4 auto-PacketEvents with seeded active/expired strikes (`tracked=2`, `max=50000`, `evictions=0`, ordered 3-strike then 1-strike entries, limit/zero handling). No packet/frame/proxy/benchmark or strike-policy semantics changed from 2.14.0.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -363,9 +365,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.14.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.15.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**70**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks), native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction, snapshot ordering/expiry and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
+Unit tests (**72**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks), native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction, snapshot ordering/expiry, StrikeInfo/StrikeStatus validation and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 

@@ -39,6 +39,8 @@ public interface RuntimeHandle {
 
     long strikeEvictions();
 
+    int maxStrikeEntries();
+
     ProxyStatus proxyStatus();
 
     /** Stops accepting work and detaches hooks/listeners. Must be safe to call more than once. */

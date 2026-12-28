@@ -1,4 +1,4 @@
-# AegisPacketShield 2.14.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.15.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.

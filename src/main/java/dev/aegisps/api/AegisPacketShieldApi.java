@@ -52,6 +52,22 @@ public interface AegisPacketShieldApi {
     AntiBotStatus antiBotStatus();
 
     /**
+     * Active escalating-block strike entries, ordered by strike count (highest
+     * first) and then by last-offense recency. Expired entries are excluded.
+     * Added in 2.15.0.
+     *
+     * @param limit maximum entries to return; non-positive returns an empty list
+     */
+    default List<StrikeInfo> strikes(int limit) {
+        return List.of();
+    }
+
+    /** Bounded strike-history summary for the active runtime. Added in 2.15.0. */
+    default StrikeStatus strikeStatus() {
+        return StrikeStatus.inactive();
+    }
+
+    /**
      * Proxy forwarding state and counters. When forwarding is active, logged-in
      * players behind the proxy use their server-forwarded client IP for blocklist,
      * per-IP session limits, packet auto-blocks and eviction.

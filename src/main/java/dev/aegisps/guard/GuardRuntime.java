@@ -118,6 +118,10 @@ public final class GuardRuntime {
         return guard.strikeEvictions();
     }
 
+    public int maxStrikeEntries() {
+        return guard.maxStrikeEntries();
+    }
+
     public ProxyStatus proxyStatus() {
         Settings current = guard.settings();
         return new ProxyStatus(

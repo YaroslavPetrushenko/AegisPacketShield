@@ -413,6 +413,10 @@ public final class ConnectionGuard {
         return escalation.evictions();
     }
 
+    public int maxStrikeEntries() {
+        return settings.antiBot().maxStrikeEntries();
+    }
+
     public int activeConnections() {
         return (int) Math.min(Integer.MAX_VALUE, activeConnections.get());
     }

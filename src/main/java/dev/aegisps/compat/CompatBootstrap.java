@@ -145,6 +145,11 @@ public final class CompatBootstrap implements RuntimeHandle {
     }
 
     @Override
+    public int maxStrikeEntries() {
+        return runtime.maxStrikeEntries();
+    }
+
+    @Override
     public ProxyStatus proxyStatus() {
         return runtime.proxyStatus();
     }

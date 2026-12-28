@@ -5,7 +5,10 @@ import dev.aegisps.api.AegisPacketShieldApi;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.BlockedIp;
+import dev.aegisps.api.StrikeInfo;
+import dev.aegisps.api.StrikeStatus;
 import dev.aegisps.api.ViolationRecord;
+import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.guard.GuardMetrics;
 import dev.aegisps.guard.IpBlockStore;
 import dev.aegisps.util.IpUtils;
@@ -140,6 +143,38 @@ final class AegisApiImpl implements AegisPacketShieldApi {
     public AntiBotStatus antiBotStatus() {
         RuntimeHandle runtime = runtime();
         return runtime == null ? AntiBotStatus.inactive() : runtime.antiBotStatus();
+    }
+
+    @Override
+    public List<StrikeInfo> strikes(int limit) {
+        RuntimeHandle runtime = runtime();
+        if (runtime == null || limit <= 0) {
+            return List.of();
+        }
+        List<EscalatingBlockPolicy.StrikeEntry> entries = runtime.strikeEntries();
+        int count = Math.min(limit, entries.size());
+        List<StrikeInfo> result = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            EscalatingBlockPolicy.StrikeEntry entry = entries.get(i);
+            result.add(new StrikeInfo(
+                    entry.ipKey(),
+                    entry.strikes(),
+                    Instant.ofEpochMilli(entry.lastOffenseMillis())
+            ));
+        }
+        return List.copyOf(result);
+    }
+
+    @Override
+    public StrikeStatus strikeStatus() {
+        RuntimeHandle runtime = runtime();
+        if (runtime == null) {
+            return StrikeStatus.inactive();
+        }
+        return new StrikeStatus(
+                runtime.trackedStrikeEntries(),
+                runtime.maxStrikeEntries(),
+                runtime.strikeEvictions());
     }
 
     @Override

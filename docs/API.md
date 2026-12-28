@@ -40,6 +40,8 @@ before use.
 | `blockIp(String ipOrGuardKey, Duration duration, String reason)` | Adds or replaces a block. `null`/zero/negative duration means permanent. Returns `true` when the active runtime accepts it. |
 | `unblockIp(String ipOrGuardKey)` | Removes a block and returns `true` when an active entry existed. |
 | `antiBotStatus()` | Returns an `AntiBotStatus` snapshot: enabled flag, current adaptive rate scale in `(0, 1]`, tightenings and escalated blocks. Added in 2.5.0. |
+| `strikes(int limit)` | Up to `limit` active `StrikeInfo` entries ordered by strike count (highest first) then last-offense recency; non-positive returns an empty list. Added in 2.15.0. |
+| `strikeStatus()` | Returns a `StrikeStatus` summary: tracked entries, configured `anti-bot.max-strike-entries` and cap evictions since runtime start. Added in 2.15.0. |
 | `proxyStatus()` | Returns a `ProxyStatus` snapshot: behind-proxy flag, forwarded-address setting, trusted-rule count, resolved forwarded sessions and join denials. Added in 2.6.0. |
 | `openHistoryGui(Player player)` | Opens the operator GUI on the player's owning thread. Safe from any thread. |
 
@@ -52,6 +54,9 @@ immediately but **do not kick players who are already online**; use
 `/aps banip` when a ban must also disconnect matching sessions.
 The adaptive controller is read lock-free on every frame; `antiBotStatus()`
 reports its current pressure-derived scale without exposing mutable state.
+`strikes()` and `strikeStatus()` read the bounded in-memory strike policy under
+short per-entry locks and never perform file I/O; they are safe from async and
+Folia threads.
 
 ### Data types
 
@@ -68,6 +73,10 @@ reports its current pressure-derived scale without exposing mutable state.
   rounded whole percentage and `tightened()` is true below 1.0. The scale moves
   in 5% steps and recovers to 1.0 after the configured calm period. Manual
   `unblockIp` clears that IP's repeat-offense strike history.
+- `StrikeInfo` — `ipGuardKey`, `strikes` (at least 1) and `lastOffense`
+  (`Instant`). Only active, unexpired entries are returned.
+- `StrikeStatus` — `trackedEntries`, `maxEntries` and `evictions`. `trackedEntries`
+  includes all current map entries; `maxEntries` is `0` in the inactive snapshot.
 - `ProxyStatus` — `behindProxy`, `useForwardedAddress`, `trustedProxyRules`,
   `resolvedAddresses` (successful session rebinds to a server-forwarded client
   IP) and `joinDenials` (logins rejected by a forwarded-IP block or per-IP
@@ -86,6 +95,7 @@ AegisPacketShieldApi api = Bukkit.getServicesManager()
 if (api != null && api.isActive()) {
     AegisMetrics metrics = api.metrics();
     AntiBotStatus antiBot = api.antiBotStatus();
+    StrikeStatus strikeStatus = api.strikeStatus();
     ProxyStatus proxy = api.proxyStatus();
     if (proxy.active() && proxy.resolvedAddresses() > 0) {
         // logged-in players behind the proxy are using their forwarded client IP
@@ -95,6 +105,7 @@ if (api != null && api.isActive()) {
     }
     long rejected = metrics.connectionsRejected();
     int recent = api.recentViolations(10).size();
+    List<StrikeInfo> topStrikes = api.strikes(5);
 
     api.blockIp("203.0.113.7", Duration.ofMinutes(15), "Under packet flood");
     boolean blocked = api.isBlocked("203.0.113.7");
@@ -123,6 +134,8 @@ menu are cancelled; player inventories are never modified.
 ## Versioning
 
 The API was introduced in 2.4.0. `antiBotStatus()` and `AntiBotStatus` were
-added in 2.5.0; `proxyStatus()` and `ProxyStatus` were added in 2.6.0. The API
+added in 2.5.0; `proxyStatus()` and `ProxyStatus` were added in 2.6.0;
+`strikes(int)`, `strikeStatus()`, `StrikeInfo` and `StrikeStatus` were added in
+2.15.0 with default methods to keep existing implementers source-compatible. The API
 follows the plugin's semantic version: additions may appear in minor releases,
 and incompatible changes will only be made in a major release.

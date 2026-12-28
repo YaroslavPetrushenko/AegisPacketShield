@@ -421,6 +421,10 @@ public final class CompatRuntime {
         return escalation.evictions();
     }
 
+    public int maxStrikeEntries() {
+        return settings.antiBot().maxStrikeEntries();
+    }
+
     public ProxyStatus proxyStatus() {
         Settings current = settings;
         return new ProxyStatus(

@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.14.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds `/aps strikes`, status counters and snapshot/eviction observability |
-| 2.14.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; strike observability live-smoke-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.15.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds public `strikes(int)` and `strikeStatus()` API |
+| 2.15.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; strike API live-smoke-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.14.0 | Same supported cores as 2.15.0 | Superseded; no public strike-history API |
 | 2.13.0 | Same supported cores as 2.14.0 | Superseded; no `/aps strikes` command or strike status counters |
 | 2.12.0 | Same supported cores as 2.13.0 | Superseded; no `max-strike-entries` bound |
 | 2.11.0 | Same supported cores as 2.12.0 | Superseded; no Paper 26.4.1 benchmark profile |
@@ -138,6 +139,15 @@ policy, packet, frame, proxy or benchmark logic changed from 2.13.0. **70 unit
 tests** pass; the command was live-smoke-tested 9/9 on Paper 26.4.1 native and
 9/9 on Purpur 26.4 with PacketEvents 2.15.1 using pre-seeded active and expired
 strike entries.
+
+Version 2.15.0 exposes persistent strike state through the public API:
+`strikes(int limit)` returns active `StrikeInfo` entries ordered by strike count
+and recency, and `strikeStatus()` returns tracked/max/evicted counters. Both are
+default interface methods for implementer compatibility. They read only the
+bounded in-memory policy and never perform file I/O. **72 unit tests** pass; live
+API smoke passed 4/4 on Paper 26.4.1 native and 4/4 on Purpur 26.4 with
+PacketEvents 2.15.1 using seeded active and expired strike entries. No protection
+policy, packet, frame, proxy or benchmark logic changed from 2.14.0.
 
 ## Reporting a vulnerability
 

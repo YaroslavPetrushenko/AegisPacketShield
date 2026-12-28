@@ -4,6 +4,45 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.15.0] - 2026-12-28
+
+### Added
+
+- **Public strike-history API** (since 2.15.0):
+  - `AegisPacketShieldApi.strikes(int limit)` returns up to `limit` active
+    `StrikeInfo` entries (`ipGuardKey`, `strikes`, `lastOffense`) ordered by
+    strike count (highest first) and then last-offense recency; a non-positive
+    limit returns an empty list.
+  - `AegisPacketShieldApi.strikeStatus()` returns a `StrikeStatus` summary
+    (`trackedEntries`, configured `maxEntries`, cap `evictions` since runtime
+    start).
+  - Both methods are default interface methods returning empty/inactive values,
+    preserving source compatibility for existing implementers; the plugin
+    service overrides them and both runtimes map to the shared bounded policy.
+  - New immutable API records `StrikeInfo` and `StrikeStatus` validate their
+    fields; expired strike entries are never returned.
+- API documentation and README examples updated for the new methods and types.
+
+### Notes
+
+- **No packet, frame, pre-zlib, proxy, benchmark or strike-policy semantics
+  changed from 2.14.0.** The new API methods are read-only snapshots of the
+  bounded in-memory strike policy; they never perform file I/O.
+- Existing evidence for unchanged paths remains applicable: 255/255 payload/rate,
+  48/48 pre-zlib, 30/30 restart persistence, 18/18 `/aps strikes` command smoke
+  and the Paper 26.4.1 benchmark (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **72 unit tests** pass on the final 2.15.0 build, including StrikeInfo and
+  StrikeStatus validation.
+- **8/8 live API smoke checks** on Java 25: **4/4** on Paper 26.4.1 native and
+  **4/4** on Purpur 26.4 auto PacketEvents. With a seeded active/expired
+  `block-strikes.yml`, the probe verified `tracked=2`, `max=50000`,
+  `evictions=0`, ordered entries `198.51.100.10:3` then `198.51.100.20:1`,
+  `strikes(1)` size 1 and `strikes(0)` size 0, clean shutdown and no exceptions.
+
 ## [2.14.0] - 2026-12-28
 
 ### Added
@@ -747,6 +786,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.15.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.15.0
 [2.14.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.14.0
 [2.13.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.13.0
 [2.12.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.12.0
