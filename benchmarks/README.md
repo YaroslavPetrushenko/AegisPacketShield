@@ -1,9 +1,9 @@
 # AegisPacketShield benchmarks
 
 This directory contains a reproducible, self-hosted comparative benchmark for
-AegisPacketShield on **Paper 1.21.11**. It runs fresh servers, drives real
-Minecraft protocol load and writes both machine-readable results and a Markdown
-report.
+AegisPacketShield on **Paper 1.21.11** and **Paper 26.4.1** profiles. It runs
+fresh servers, drives real Minecraft protocol load and writes both
+machine-readable results and a Markdown report.
 
 The benchmark is intentionally conservative about comparisons:
 
@@ -18,19 +18,25 @@ The benchmark is intentionally conservative about comparisons:
 ## Requirements
 
 - Windows with PowerShell 7 (`pwsh`) for `run.ps1`, or any OS with Node.js 20+
-  and Java 21 for direct `node run-benchmark.js` use.
-- Java 21 on `PATH`, or pass `-Java <path-to-java.exe>` / `--java <path>`.
+  and the matching Java for direct `node run-benchmark.js` use.
+- Java **21** for the 1.21.11 profile or Java **25** for the 26.4.1 profile, on
+  `PATH` or via `-Java <path-to-java.exe>` / `--java <path>`.
 - Internet access on the first run so Paperclip can download its pinned vanilla
   server dependency. The one-time patched runtime is cached in
   `benchmarks/work/_paper_template/` and reused by later runs.
 - `benchmarks/package-lock.json` pins `minecraft-protocol` 1.68.0 for the
-  protocol load generator.
+  1.21.11 protocol load generator.
+- `benchmarks/protocol-26/package-lock.json` pins the isolated
+  `@wp2508/minecraft-protocol` 1.69.10 client (test-only, BSD-3-Clause) for the
+  26.x profile. It is isolated so its matching `@wp2508/minecraft-data` does
+  not conflict with the 1.21.11 client's `minecraft-data`.
 
-`run.ps1` downloads Paper 1.21.11 build 133 from the official PaperMC Fill API
-and verifies this SHA-256 before running:
+`run.ps1` downloads the pinned Paper build for the selected `-McVersion` from
+the official PaperMC Fill API and verifies its SHA-256 before running:
 
 ```text
-2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1  paper-1.21.11-133.jar
+1.21.11: 2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1  paper-1.21.11-133.jar
+26.4.1:  ba670a4a7c901911a4c54a5ac234c20428db3ea5c50bacb11ca2c5d614f12d5f  paper-26.4.1-93.jar
 ```
 
 ## Quick start
@@ -50,6 +56,15 @@ to `benchmarks/results/latest/`, and runs:
 
 for `vanilla` and `aegis` labels, three rounds each.
 
+To run the Paper 26.4.1 profile with Java 25:
+
+```powershell
+.\run.ps1 -Rounds 3 -McVersion 26.4.1 `
+  -Java 'C:\path\to\jdk-25\bin\java.exe' `
+  -AegisJar ..\dist\AegisPacketShield-2.12.0.jar `
+  -OutDir results\2026-12-28-paper-26.4.1
+```
+
 A fully explicit invocation (the one used for the committed results):
 
 ```powershell
@@ -64,12 +79,17 @@ Direct Node invocation (works on PowerShell, cmd, bash and CI):
 ```bash
 cd benchmarks
 npm ci
+# for the 26.4.1 profile, also install the isolated 26.x client:
+# (cd protocol-26 && npm ci)
 node run-benchmark.js \
   --paper /path/to/paper-1.21.11-133.jar \
   --aegis /path/to/AegisPacketShield-2.7.0.jar \
   --rounds 3 \
   --out results/2026-12-28-paper-1.21.11
 ```
+
+For 26.4.1, pass `--mc-version 26.4.1 --move-packet look` and a Java 25
+binary; the `look` default is automatic when `--mc-version` starts with `26.`.
 
 ## LPX AntiPacketExploit
 
@@ -107,7 +127,7 @@ report was generated. This is stated at the top of that report.
 
 ## What is measured
 
-Every run starts a fresh server directory and uses the same pinned Paper build,
+Every run starts a fresh server directory and uses the selected pinned Paper build,
 `-Xms1G -Xmx2G`, and a tiny probe plugin ([`probe/BenchmarkProbe.java`](probe/src/benchmark/BenchmarkProbe.java),
 packaged as [`probe/BenchmarkProbe.jar`](probe/BenchmarkProbe.jar)). The probe
 plugin is enabled for vanilla, Aegis and any LPX run alike.
@@ -121,10 +141,18 @@ parsed into `results.json` and the report.
 
 | Scenario | Load | What it shows |
 |---|---|---|
-| `legit_load` | 8 offline protocol clients from distinct loopback addresses join (`127.10.0.x`); after 2 s warm-up they send movement at 20/s each for 10 s. | Whether normal play stays healthy: stays online, tick time/CPU/heap near vanilla. |
+| `legit_load` | 8 offline protocol clients from distinct loopback addresses join (`127.10.0.x`); after 2 s warm-up they send movement packets at 20/s each for 10 s. | Whether normal play stays healthy: stays online, tick time/CPU/heap near vanilla. |
 | `packet_flood` | One throwaway client warms the kick/disconnect path; 8 clients (`127.20.0.x`) join, then each attempts 500 movement packets/s for 4 s. | Whether abusive senders are shed and how the server behaves during the storm. |
 | `mass_disconnect` | 8 clients (`127.40.0.x`) join, then all disconnect together with no violation. | Paper's own mass-disconnect cleanup cost, so a large one-off tick in `packet_flood` is not mistaken for packet-inspection overhead. |
 | `handshake_flood` | 2000 raw TCP connections from unique loopback sources `127.30.x.y`, concurrency 200, 150 ms grace, sockets held 1000 ms. | Application-layer admission: how many connections are closed before the grace point and the tick/CPU cost of the storm. |
+
+The 1.21.11 profile uses `position` packets for movement load. The 26.x profile
+uses rotation-only `look` packets: Minecraft 26.x rejects a second position
+packet in the same server tick, including on vanilla, so a position flood would
+measure that server-side kick rather than guard behavior. Both packet shapes
+belong to the same `movement` rate-limit family for AegisPacketShield, and both
+are accepted by vanilla at legitimate rates. Compare metrics within one
+profile, not raw movement-packet counts across profiles.
 
 The server is never exposed beyond `127.0.0.1`; all clients are synthetic
 `minecraft-protocol` offline clients. The load generator and server share one
@@ -151,7 +179,7 @@ host-specific and compare medians within one report.
 
 ## Reproducing and comparing
 
-1. Use the same Paper jar (SHA-256 is recorded in the report).
+1. Use the same profile, Java major version and Paper jar (SHA-256 is recorded in the report).
 2. Use the exact Aegis jar whose SHA-256 is recorded; `run.ps1` defaults to the
    newest `dist` jar, so pass `-AegisJar` when comparing a specific build.
 3. Run at least 3 rounds. The harness starts a new server for every
@@ -196,5 +224,6 @@ jar cf benchmarks\probe\BenchmarkProbe.jar -C "$env:TEMP\aps-bench-probe-classes
 ```
 
 The benchmark itself is Paper-only because the probe uses Paper's tick event and
-`getAverageTickTime()`; functional validation for Folia/Spigot and proxy setups
-lives in the main README.
+`getAverageTickTime()`; the same probe jar was smoke-tested on both 1.21.11 and
+26.4.1. Functional validation for Folia/Spigot/Purpur and proxy setups lives in
+the main README.

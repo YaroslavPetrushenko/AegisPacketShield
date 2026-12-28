@@ -10,26 +10,52 @@ param(
     [string]$WorkDir = '',
     [string]$Scenarios = '',
     [string]$Labels = '',
+    [string]$McVersion = '1.21.11',
     [int]$PortBase = 26000
 )
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
-$paperUrl = 'https://fill-data.papermc.io/v1/objects/2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1/paper-1.21.11-133.jar'
-$paperSha256 = '2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1'
+$paperUrl121 = 'https://fill-data.papermc.io/v1/objects/2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1/paper-1.21.11-133.jar'
+$paperSha121 = '2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1'
+$paperUrl2641 = 'https://fill-data.papermc.io/v1/objects/ba670a4a7c901911a4c54a5ac234c20428db3ea5c50bacb11ca2c5d614f12d5f/paper-26.4.1-93.jar'
+$paperSha2641 = 'ba670a4a7c901911a4c54a5ac234c20428db3ea5c50bacb11ca2c5d614f12d5f'
+
+if ($McVersion -eq '26.4.1') {
+    $paperUrl = $paperUrl2641
+    $paperSha256 = $paperSha2641
+    $defaultPaperName = 'paper-26.4.1-93.jar'
+    $paperLabel = 'Paper 26.4.1 build 93'
+} elseif ($McVersion -eq '1.21.11') {
+    $paperUrl = $paperUrl121
+    $paperSha256 = $paperSha121
+    $defaultPaperName = 'paper-1.21.11-133.jar'
+    $paperLabel = 'Paper 1.21.11 build 133'
+} elseif ([string]::IsNullOrWhiteSpace($PaperJar)) {
+    throw "Unsupported McVersion '$McVersion': pass -PaperJar explicitly or use 1.21.11 or 26.4.1"
+}
 
 if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'node_modules\minecraft-protocol\package.json'))) {
     npm ci --no-audit --no-fund --silent | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
 }
+if ($McVersion -like '26.*' -and -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'protocol-26\node_modules\@wp2508\minecraft-protocol\package.json'))) {
+    Push-Location -LiteralPath (Join-Path $PSScriptRoot 'protocol-26')
+    try {
+        npm ci --no-audit --no-fund --silent | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'npm ci failed for protocol-26' }
+    } finally {
+        Pop-Location
+    }
+}
 
 if ([string]::IsNullOrWhiteSpace($PaperJar)) {
     $cacheDir = Join-Path $env:TEMP 'aegis-benchmark-cache'
     New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
-    $PaperJar = Join-Path $cacheDir 'paper-1.21.11-133.jar'
+    $PaperJar = Join-Path $cacheDir $defaultPaperName
     if (-not (Test-Path -LiteralPath $PaperJar)) {
-        Write-Host "Downloading pinned Paper 1.21.11 build 133 to $PaperJar"
+        Write-Host "Downloading pinned $paperLabel to $PaperJar"
         & curl.exe -L --fail --silent --show-error --retry 3 --retry-delay 2 --max-time 900 -o $PaperJar $paperUrl
         if ($LASTEXITCODE -ne 0) { throw 'Paper download failed' }
     }
@@ -64,7 +90,8 @@ $nodeArgs = @(
     "--rounds=$Rounds",
     "--out=$OutDir",
     "--work=$WorkDir",
-    "--port-base=$PortBase"
+    "--port-base=$PortBase",
+    "--mc-version=$McVersion"
 )
 if (-not [string]::IsNullOrWhiteSpace($Scenarios)) { $nodeArgs += "--scenarios=$Scenarios" }
 if (-not [string]::IsNullOrWhiteSpace($Labels)) { $nodeArgs += "--labels=$Labels" }

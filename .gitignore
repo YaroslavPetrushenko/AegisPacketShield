@@ -10,6 +10,7 @@ logs/
 .DS_Store
 Thumbs.db
 benchmarks/node_modules/
+benchmarks/protocol-26/node_modules/
 benchmarks/work/
 benchmarks/results/latest/
 benchmarks/probe/classes/

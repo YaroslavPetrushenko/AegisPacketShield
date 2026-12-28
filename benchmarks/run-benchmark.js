@@ -16,7 +16,12 @@ const os = require('os');
 const net = require('net');
 const crypto = require('crypto');
 const { spawn, spawnSync, execFileSync } = require('child_process');
-const mc = require('minecraft-protocol');
+const legacyMc = require('minecraft-protocol');
+let activeMc = legacyMc;
+let activeMcVersion = '1.21.11';
+let activeProtocolPackage = 'minecraft-protocol';
+let activeProtocolVersion = require('minecraft-protocol/package.json').version;
+let activeMovePacket = 'position';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DEFAULTS = {
@@ -30,6 +35,7 @@ const DEFAULTS = {
   xms: '1G',
   xmx: '2G',
   portBase: 26000,
+  mcVersion: '1.21.11',
 };
 
 const SCENARIOS = {
@@ -65,6 +71,23 @@ const SCENARIOS = {
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function selectProtocolVersion(version) {
+  activeMcVersion = version;
+  if (version.startsWith('26.')) {
+    activeProtocolPackage = '@wp2508/minecraft-protocol';
+    const moduleRoot = path.join(__dirname, 'protocol-26', 'node_modules', '@wp2508', 'minecraft-protocol');
+    if (!fs.existsSync(path.join(moduleRoot, 'package.json'))) {
+      throw new Error('26.x benchmark client is missing; run "npm ci" in benchmarks/protocol-26');
+    }
+    activeMc = require(moduleRoot);
+    activeProtocolVersion = require(path.join(moduleRoot, 'package.json')).version;
+  } else {
+    activeProtocolPackage = 'minecraft-protocol';
+    activeMc = legacyMc;
+    activeProtocolVersion = require('minecraft-protocol/package.json').version;
+  }
+}
 
 function parseArgs(argv) {
   const out = {};
@@ -543,11 +566,11 @@ function launchClient(name, localAddress, port) {
   const state = {
     name, localAddress, login: false, ended: false, error: '', kickReason: '', client: null,
   };
-  const client = mc.createClient({
+  const client = activeMc.createClient({
     host: '127.0.0.1',
     port,
     username: name,
-    version: '1.21.11',
+    version: activeMcVersion,
     auth: 'offline',
     hideErrors: true,
     connect(c) {
@@ -630,10 +653,18 @@ function startMovementSender(states, intervalMs, batchSize) {
     if (!active || state.ended || state.error || !state.login) return;
     attempts++;
     try {
-      state.client.write('position', {
-        x: 0.5, y: -60.0, z: 0.5,
-        flags: { onGround: true, hasHorizontalCollision: false },
-      });
+      if (activeMovePacket === 'look') {
+        state.client.write('look', {
+          yaw: (attempts * 0.5) % 360,
+          pitch: 0,
+          flags: { onGround: true, hasHorizontalCollision: false },
+        });
+      } else {
+        state.client.write('position', {
+          x: 0.5, y: -60.0, z: 0.5,
+          flags: { onGround: true, hasHorizontalCollision: false },
+        });
+      }
       written++;
     } catch (error) {
       errors++;
@@ -1082,11 +1113,11 @@ function rowsForScenario(scenario) {
 function scenarioDescription(scenario, cfg) {
   if (scenario === 'legit_load') {
     return 'Fresh server; ' + cfg.clients + ' offline protocol clients join from distinct loopback addresses (127.10.0.x).'
-      + ' After a ' + cfg.warmupMs + ' ms warm-up, movement is sent at ' + Math.round(1000 / cfg.moveIntervalMs * cfg.moveBatch)
+      + ' After a ' + cfg.warmupMs + ' ms warm-up, ' + activeMovePacket + ' packets are sent at ' + Math.round(1000 / cfg.moveIntervalMs * cfg.moveBatch)
       + '/s per client for ' + cfg.measureMs + ' ms while the server probe records tick duration, TPS, JVM CPU and heap.';
   }
   if (scenario === 'packet_flood') {
-    return 'Fresh server; ' + cfg.clients + ' clients join from 127.20.0.x, then send movement packets at '
+    return 'Fresh server; ' + cfg.clients + ' clients join from 127.20.0.x, then send ' + activeMovePacket + ' packets at '
       + Math.round(1000 / cfg.moveIntervalMs * cfg.moveBatch) + '/s per client for ' + cfg.floodMs
       + ' ms. The scenario measures whether the server sheds abusive senders while keeping tick/CPU cost bounded.';
   }
@@ -1135,7 +1166,10 @@ function buildReport(metadata, opts, runs, aggregateResult, scenarios, labels) {
   lines.push('- Host memory: ' + fmt(metadata.os.totalMemoryMb, 0) + ' MiB');
   lines.push('- Node.js: ' + metadata.node + '; JVM launcher: `' + metadata.javaVersion + '`');
   lines.push('- Git commit: `' + (metadata.gitCommit || 'unknown') + '` (dirty=' + metadata.gitDirty + ')');
+  lines.push('- Minecraft server version: `' + metadata.mcVersion + '`');
+  lines.push('- Movement load packet: `' + metadata.movePacket + '`');
   lines.push('- Paper jar SHA-256: `' + metadata.paper.sha256 + '`');
+  lines.push('- Load client: Node.js `' + metadata.minecraftProtocolPackage + '` ' + metadata.minecraftProtocolVersion);
   lines.push('- Aegis jar SHA-256: `' + metadata.aegis.sha256 + '`');
   if (metadata.lpx) lines.push('- LPX jar SHA-256: `' + metadata.lpx.sha256 + '`');
   if (metadata.aegisVersion) lines.push('- Aegis version observed in the server: `' + metadata.aegisVersion + '`');
@@ -1181,7 +1215,7 @@ function buildReport(metadata, opts, runs, aggregateResult, scenarios, labels) {
   lines.push('```powershell');
   lines.push('cd benchmarks');
   lines.push('npm ci');
-  lines.push('node run-benchmark.js --paper <official Paper 1.21.11 jar> --aegis <AegisPacketShield jar> --rounds ' + opts.rounds + ' --out results/reproduced');
+  lines.push('node run-benchmark.js --paper <official Paper ' + metadata.mcVersion + ' jar> --aegis <AegisPacketShield jar> --mc-version ' + metadata.mcVersion + ' --rounds ' + opts.rounds + ' --out results/reproduced');
   lines.push('# Optional, with a legally licensed official LPX jar:');
   lines.push('node run-benchmark.js --paper <paper.jar> --aegis <aegis.jar> --lpx-jar <official-LPX.jar> --lpx-config <overlay-dir> --rounds ' + opts.rounds + ' --out results/reproduced-lpx');
   lines.push('```');
@@ -1200,7 +1234,8 @@ function buildReport(metadata, opts, runs, aggregateResult, scenarios, labels) {
   lines.push('');
   lines.push('- LPX AntiPacketExploit is not bundled. A direct LPX comparison requires the operator to supply a licensed official jar.');
   lines.push('- The default Aegis configuration is intentionally used; tuning it differently changes CPU overhead and rejection behavior.');
-  lines.push('- Client-side load is Node.js `minecraft-protocol` ' + metadata.minecraftProtocolVersion + ' in offline mode; it is not a real Minecraft client.');
+  lines.push('- Client-side load is Node.js `' + metadata.minecraftProtocolPackage + '` ' + metadata.minecraftProtocolVersion + ' in offline mode; it is not a real Minecraft client.');
+  lines.push('- Movement load uses `' + metadata.movePacket + '` packets. Minecraft 26.x rejects more than one position packet per tick from the same client (including vanilla); the 26.x profile therefore uses rotation-only `look` packets, while the 1.21.x profile keeps the original `position` packets.');
   lines.push('- Paper/Folia version coverage beyond the recorded Paper jar is outside this benchmark; functional validation lives in the main README.');
   lines.push('');
   return lines.join('\n');
@@ -1211,7 +1246,7 @@ async function main() {
   if (args.help) {
     console.log('Usage: node run-benchmark.js --paper <paper.jar> --aegis <aegis.jar> [--probe <probe.jar>]'
       + ' [--lpx-jar <official-LPX.jar>] [--lpx-config <overlay-dir>] [--java <java>] [--rounds N]'
-      + ' [--scenarios a,b,c] [--labels vanilla,aegis] [--out <dir>] [--work <dir>] [--port-base N] [--xms 1G] [--xmx 2G]');
+      + ' [--mc-version 1.21.11|26.4.1] [--move-packet position|look] [--scenarios a,b,c] [--labels vanilla,aegis] [--out <dir>] [--work <dir>] [--port-base N] [--xms 1G] [--xmx 2G]');
     return;
   }
   const opts = {
@@ -1228,7 +1263,12 @@ async function main() {
     portBase: Number(args['port-base'] || DEFAULTS.portBase),
     xms: args.xms || DEFAULTS.xms,
     xmx: args.xmx || DEFAULTS.xmx,
+    mcVersion: args['mc-version'] || DEFAULTS.mcVersion,
+    movePacket: args['move-packet'] || ((args['mc-version'] || DEFAULTS.mcVersion).startsWith('26.') ? 'look' : 'position'),
   };
+  selectProtocolVersion(opts.mcVersion);
+  if (!['position', 'look'].includes(opts.movePacket)) throw new Error('unknown --move-packet: ' + opts.movePacket);
+  activeMovePacket = opts.movePacket;
   let labels = String(args.labels || DEFAULTS.labels).split(',').map((s) => s.trim()).filter(Boolean);
   if (opts.lpxJar && !labels.includes('lpx')) labels.push('lpx');
   if (labels.includes('lpx') && !opts.lpxJar) throw new Error('--lpx-jar is required for the lpx label');
@@ -1260,7 +1300,10 @@ async function main() {
     paper: fileMeta(opts.paper),
     aegis: fileMeta(opts.aegis),
     probe: fileMeta(opts.probe),
-    minecraftProtocolVersion: require('minecraft-protocol/package.json').version,
+    mcVersion: opts.mcVersion,
+    movePacket: opts.movePacket,
+    minecraftProtocolPackage: activeProtocolPackage,
+    minecraftProtocolVersion: activeProtocolVersion,
   };
   if (opts.lpxJar) metadata.lpx = fileMeta(opts.lpxJar);
   if (args['lpx-sha256'] && opts.lpxJar && metadata.lpx.sha256.toLowerCase() !== String(args['lpx-sha256']).toLowerCase()) {

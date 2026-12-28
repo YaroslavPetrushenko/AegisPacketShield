@@ -1,0 +1,12 @@
+{
+  "name": "aegis-packet-shield-benchmark-protocol-26",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Isolated 26.x protocol client for the Paper 26.x benchmark profile",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@wp2508/minecraft-protocol": "1.69.10"
+  }
+}
