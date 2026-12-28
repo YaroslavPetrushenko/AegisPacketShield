@@ -15,7 +15,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PacketInspectorTest {
     @Test
@@ -76,6 +79,35 @@ class PacketInspectorTest {
         PacketInspector.Violation recordName = PacketInspector.validate(
                 "ServerboundCommandSuggestionPacket", new RecordCommandSuggestion(oversized), settings);
         assertEquals("command-suggestion-length", recordName.check());
+    }
+
+    @Test
+    void commandAndTabContentRulesRunAfterLengthChecks() throws Exception {
+        Settings settings = defaultSettings();
+        PacketInspector.Violation command = PacketInspector.validate(
+                "ServerboundChatCommandPacket",
+                new FakeChatCommand("  mv   HELP   ^ topsecret"), settings);
+        assertNotNull(command);
+        assertEquals("command-denied", command.check());
+        assertEquals("matched blocked command prefix /mv help ^", command.detail());
+        assertFalse(command.detail().contains("topsecret"));
+
+        assertNull(PacketInspector.validate(
+                "ServerboundChatCommandPacket",
+                new FakeChatCommand("execute if entity @s run say hi"), settings));
+
+        PacketInspector.Violation tab = PacketInspector.validate(
+                "ServerboundCommandSuggestionPacket",
+                new RecordCommandSuggestion("//CALC 1+1"), settings);
+        assertNotNull(tab);
+        assertEquals("command-suggestion-denied", tab.check());
+        assertTrue(tab.detail().contains("//calc "));
+
+        PacketInspector.Violation lengthFirst = PacketInspector.validate(
+                "ServerboundChatCommandPacket",
+                new FakeChatCommand("//calc " + "x".repeat(2000)), settings);
+        assertNotNull(lengthFirst);
+        assertEquals("command-length", lengthFirst.check());
     }
 
     @Test
@@ -195,6 +227,9 @@ class PacketInspectorTest {
     }
 
     private record RecordCommandSuggestion(String command) {
+    }
+
+    private record FakeChatCommand(String command) {
     }
 
     private record LegacySign(String[] lines) {

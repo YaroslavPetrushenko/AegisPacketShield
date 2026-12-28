@@ -61,6 +61,11 @@ class SettingsTest {
         assertEquals(5, settings.packetGuard().rateViolation().kickAt());
         assertEquals(1, settings.packetGuard().rateViolation().episodeSeconds());
         assertEquals(30, settings.packetGuard().rateViolation().decaySeconds());
+        assertTrue(settings.packetGuard().commandRules().enabled());
+        assertTrue(settings.packetGuard().commandRules().blockedCommandPrefixes().contains("//calc"));
+        assertFalse(settings.packetGuard().commandRules().blockedCommandPrefixes().contains("/execute"));
+        assertTrue(settings.packetGuard().commandRules().blockedTabPrefixes().contains("//to"));
+        assertTrue(settings.packetGuard().commandRules().blockedTabSubstrings().contains("targetoffset"));
         assertEquals(5.0, settings.alerts().cooldownSeconds());
         assertEquals("", settings.alerts().webhookUrl());
         assertTrue(settings.alerts().historyEnabled());
@@ -141,6 +146,55 @@ class SettingsTest {
         Settings settings = Settings.load(yaml(legacy));
         assertEquals(1, settings.packetGuard().rateViolation().episodeSeconds());
         assertEquals(5, settings.packetGuard().rateViolation().kickAt());
+    }
+
+    @Test
+    void legacyCommandRulesSectionUsesConservativeDefaults() throws Exception {
+        String legacy = bundledConfig()
+                .replaceAll("(?ms)^  command-rules:\\s*\\n.*?(?=^  # Format: check_name)", "");
+        assertFalse(legacy.contains("command-rules:"), "fixture must omit the new section");
+        Settings settings = Settings.load(yaml(legacy));
+        assertTrue(settings.packetGuard().commandRules().enabled());
+        assertTrue(settings.packetGuard().commandRules().blockedCommandPrefixes().contains("/mv ^"));
+        assertFalse(settings.packetGuard().commandRules().blockedCommandPrefixes().contains("/execute"));
+        assertTrue(settings.packetGuard().commandRules().blockedTabPrefixes().contains("//calc "));
+    }
+
+    @Test
+    void parsesAndNormalizesCommandRules() throws Exception {
+        String config = bundledConfig().replaceAll(
+                "(?ms)^  command-rules:\\s*\\n.*?(?=^  # Format: check_name)",
+                "  command-rules:\n"
+                        + "    enabled: false\n"
+                        + "    blocked-command-prefixes:\n"
+                        + "      - \"MV   HELP   ^\"\n"
+                        + "      - \"//Eval\"\n"
+                        + "    blocked-tab-prefixes:\n"
+                        + "      - \"//To\"\n"
+                        + "    blocked-tab-substrings:\n"
+                        + "      - \"For(\"\n");
+        Settings settings = Settings.load(yaml(config));
+        Settings.CommandRulesConfig rules = settings.packetGuard().commandRules();
+        assertFalse(rules.enabled());
+        assertEquals(java.util.List.of("/mv help ^", "//eval"), rules.blockedCommandPrefixes());
+        assertEquals(java.util.List.of("//to"), rules.blockedTabPrefixes());
+        assertEquals(java.util.List.of("for("), rules.blockedTabSubstrings());
+    }
+
+    @Test
+    void rejectsBlankCommandAndTabRules() throws Exception {
+        String config = bundledConfig();
+        Settings.SettingsException command = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "      - \"//calc\"\n", "      - \"\"\n"))));
+        assertTrue(command.getMessage().contains(
+                "packet-guard.command-rules.blocked-command-prefixes"));
+
+        Settings.SettingsException tab = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "      - \"//to\"\n", "      - \"   \"\n"))));
+        assertTrue(tab.getMessage().contains(
+                "packet-guard.command-rules.blocked-tab-prefixes"));
     }
 
     @Test

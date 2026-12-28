@@ -2,6 +2,7 @@ package dev.aegisps.config;
 
 import dev.aegisps.util.IpUtils;
 import dev.aegisps.util.IpRange;
+import dev.aegisps.util.CommandText;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -46,6 +47,21 @@ public record Settings(
             "pong", "set-carried-item", "rename-item", "sign-update", "command-block",
             "structure-block", "beacon", "jigsaw", "client-command", "chat-ack",
             "chat-session", "resource-pack", "cookie", "client-information", "custom-query"
+    );
+
+    private static final CommandRulesConfig DEFAULT_COMMAND_RULES = new CommandRulesConfig(
+            true,
+            List.of(
+                    "//calc", "//calculate", "//eval", "//evaluate", "//solve",
+                    "/hd readtext", "/holo readtext", "/hologram readtext",
+                    "/holograms readtext", "/holographicdisplays readtext",
+                    "/pex promote", "/pex demote",
+                    "/mv ^", "/mv help ^", "/mvhelp ^",
+                    "/mv <", "/mv help <", "/mvhelp <",
+                    "/$"
+            ),
+            List.of("//to", "//calc "),
+            List.of("targetoffset", "for(", "^(")
     );
 
     public Settings {
@@ -236,6 +252,24 @@ public record Settings(
         } else {
             rateViolation = new RateViolationConfig(true, 5, 1, 30);
         }
+        CommandRulesConfig commandRules;
+        if (root.contains("packet-guard.command-rules")) {
+            Reader rules = root.section("packet-guard.command-rules");
+            commandRules = new CommandRulesConfig(
+                    rules.bool("enabled"),
+                    normalizeCommandPrefixes(
+                            rules.stringList("blocked-command-prefixes"),
+                            "packet-guard.command-rules.blocked-command-prefixes"),
+                    normalizeTabPatterns(
+                            rules.stringList("blocked-tab-prefixes"),
+                            "packet-guard.command-rules.blocked-tab-prefixes"),
+                    normalizeTabPatterns(
+                            rules.stringList("blocked-tab-substrings"),
+                            "packet-guard.command-rules.blocked-tab-substrings")
+            );
+        } else {
+            commandRules = DEFAULT_COMMAND_RULES;
+        }
         PacketGuardConfig packets = new PacketGuardConfig(
                 root.bool("packet-guard.enabled"),
                 bypassPermission,
@@ -244,7 +278,8 @@ public record Settings(
                 total,
                 Collections.unmodifiableMap(limits),
                 payloadLimits,
-                rateViolation
+                rateViolation,
+                commandRules
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
@@ -287,6 +322,31 @@ public record Settings(
         } catch (URISyntaxException e) {
             return false;
         }
+    }
+
+    private static List<String> normalizeCommandPrefixes(List<String> raw, String path) {
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        for (String value : raw) {
+            String normalized = CommandText.normalizeCommand(value);
+            if (normalized.isEmpty()) {
+                throw new SettingsException("Configuration error: " + path
+                        + ": rule must not be blank");
+            }
+            result.add(normalized);
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<String> normalizeTabPatterns(List<String> raw, String path) {
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        for (String value : raw) {
+            if (value.isBlank()) {
+                throw new SettingsException("Configuration error: " + path
+                        + ": rule must not be blank");
+            }
+            result.add(CommandText.normalizeTabPattern(value));
+        }
+        return List.copyOf(result);
     }
 
     private static int payloadLimit(Reader payload, String key, int fallback) {
@@ -432,7 +492,8 @@ public record Settings(
             BucketSpec total,
             Map<String, BucketSpec> rateLimits,
             PayloadLimits payloadLimits,
-            RateViolationConfig rateViolation
+            RateViolationConfig rateViolation,
+            CommandRulesConfig commandRules
     ) {
     }
 
@@ -441,6 +502,14 @@ public record Settings(
             int kickAt,
             int episodeSeconds,
             int decaySeconds
+    ) {
+    }
+
+    public record CommandRulesConfig(
+            boolean enabled,
+            List<String> blockedCommandPrefixes,
+            List<String> blockedTabPrefixes,
+            List<String> blockedTabSubstrings
     ) {
     }
 

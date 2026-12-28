@@ -4,9 +4,10 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.26.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds persisted alert history, `/aps alerts history [page]` and optional Discord-compatible webhook; live-tested on Paper 1.21.1 native |
-| 2.26.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; alert history/webhook live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
-| 2.25.0 | Same supported cores as 2.26.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
+| 2.27.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds command and tab-completion content rules; live-tested on Paper 1.21.1 native |
+| 2.27.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; command/tab rules live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
+| 2.26.0 | Same supported cores as 2.27.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
+| 2.25.0 | Same supported cores as 2.27.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
 | 2.24.0 | Same supported cores as 2.25.0 | Superseded; packet-count VL let a lag burst add several VL and cause a false kick |
 | 2.23.0 | Same supported cores as 2.24.0 | Superseded; rate violations kick on first excess packet/frame |
 | 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
@@ -346,6 +347,35 @@ Alert history/webhook delivery is best-effort (asynchronous bounded queues; no
 guaranteed delivery), and the default history stores generated player/IP/check
 metadata for 14 days; tune or disable it according to your retention policy.
 
+Version 2.27.0 adds command and tab-completion content rules under
+`packet-guard.command-rules`: anchored slash-command prefixes and literal
+case-insensitive tab prefixes/substrings. Command matching normalizes case,
+collapses whitespace and supplies a missing leading slash; tab trailing spaces
+are significant. A match cancels the packet and kicks with `command-denied` or
+`command-suggestion-denied`. Details contain only the matched rule, not the
+submitted command text, so alerts, violation history and `alerts-history.log`
+stay content-free. `aegisps.bypass` and `bypass-players` skip the rules along
+with the rest of packet guard. Defaults are intentionally narrow and exclude
+`/execute`, generic `/promote`/`/demote`, single-slash `/to `/`/calc ` and the
+broad `*.` tab pattern; these are opt-in for operators who accept the added
+false-positive risk.
+
+**107 unit tests** pass (8 new). **32/32 live checks** pass on the final build:
+16/16 on Paper 1.21.1 native and 16/16 on Paper 1.21.1 forced onto PacketEvents
+2.15.1. Each run verified a tab-complete `//calc …` kick with
+`command-suggestion-denied` and the expected prefix detail, a `chat_command`
+matching `/mv help ^` kicked with `command-denied`, an allowed `/list` command
+and tab completion staying connected, and the configured bypass player able to
+send blocked command/tab traffic without a kick. `/aps violations` showed two
+entries with both checks and no secret command argument; `/aps status` reported
+2 payload violations; `alerts-history.log` contained exactly two rule alerts and
+no player command text; only those two kick alerts were delivered. Both runs
+shut down cleanly with no plugin errors. The test config used
+`alerts.cooldown-seconds: 0.0` so both alerts were delivered and recorded. This
+command-rule-only release did not re-run 26.x or Purpur and does not change
+packet, frame, VL, adaptive-rate, strike, proxy or alert-journal semantics from
+2.26.0.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
@@ -410,3 +440,7 @@ coordinated release before public disclosure.
   the plugin, but anyone who can read `config.yml` or the Discord channel can use it. Restrict
   config-file access, rotate the webhook if exposed, and restrict `alerts-history.log` access:
   it retains generated player, IP guard key, check and detail metadata for 14 days by default.
+- Review custom `packet-guard.command-rules` on staging before production. These are literal
+  kick-on-match rules, not an anti-cheat; broad prefixes/substrings can affect legitimate commands
+  or tab completion. Keep `aegisps.bypass`/`bypass-players` limited to trusted operators, and do not
+  add `/execute` or short generic patterns unless your server's command policy requires them.

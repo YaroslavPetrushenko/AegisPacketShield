@@ -18,6 +18,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUp
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateCommandBlockMinecart;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateJigsawBlock;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateSign;
+import dev.aegisps.guard.CommandRuleMatcher;
 import dev.aegisps.config.Settings;
 
 import java.nio.charset.StandardCharsets;
@@ -101,12 +102,12 @@ final class CompatPacketRules {
         return switch (event.getPacketName()) {
             case "CHAT_MESSAGE" -> checkLength("chat",
                     new WrapperPlayClientChatMessage(event).getMessage(), limits.chatChars());
-            case "CHAT_COMMAND" -> checkLength("command",
-                    new WrapperPlayClientChatCommand(event).getCommand(), limits.commandChars());
-            case "CHAT_COMMAND_UNSIGNED" -> checkLength("command",
-                    new WrapperPlayClientChatCommandUnsigned(event).getCommand(), limits.commandChars());
-            case "TAB_COMPLETE" -> checkLength("command-suggestion",
-                    new WrapperPlayClientTabComplete(event).getText(), limits.suggestionChars());
+            case "CHAT_COMMAND" -> validateCommand(
+                    new WrapperPlayClientChatCommand(event).getCommand(), settings);
+            case "CHAT_COMMAND_UNSIGNED" -> validateCommand(
+                    new WrapperPlayClientChatCommandUnsigned(event).getCommand(), settings);
+            case "TAB_COMPLETE" -> validateTabComplete(
+                    new WrapperPlayClientTabComplete(event).getText(), settings);
             case "NAME_ITEM" -> checkLength("rename-item",
                     new WrapperPlayClientNameItem(event).getItemName(), limits.renameChars());
             case "UPDATE_SIGN" -> validateSign(new WrapperPlayClientUpdateSign(event).getTextLines(),
@@ -150,6 +151,28 @@ final class CompatPacketRules {
         return length > max
                 ? new Violation(check + "-length", "length " + length + " > " + max)
                 : null;
+    }
+
+    static Violation validateCommand(String command, Settings settings) {
+        Violation length = checkLength("command", command,
+                settings.packetGuard().payloadLimits().commandChars());
+        return length != null
+                ? length
+                : ruleViolation(CommandRuleMatcher.matchCommand(
+                        command, settings.packetGuard().commandRules()));
+    }
+
+    static Violation validateTabComplete(String text, Settings settings) {
+        Violation length = checkLength("command-suggestion", text,
+                settings.packetGuard().payloadLimits().suggestionChars());
+        return length != null
+                ? length
+                : ruleViolation(CommandRuleMatcher.matchTab(
+                        text, settings.packetGuard().commandRules()));
+    }
+
+    private static Violation ruleViolation(CommandRuleMatcher.Match match) {
+        return match == null ? null : new Violation(match.check(), match.detail());
     }
 
     static Violation validateStructure(String name, String metadata, Settings.PayloadLimits limits) {

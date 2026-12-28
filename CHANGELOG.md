@@ -4,6 +4,81 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.27.0] - 2026-12-28
+
+### Added
+
+- **Command content rules (`packet-guard.command-rules`)** closing comparison
+  gap G6:
+  - `blocked-command-prefixes` — anchored slash-command prefixes checked
+    case-insensitively after whitespace collapse and leading-slash
+    normalization; commands may arrive with or without a leading `/`;
+  - `blocked-tab-prefixes` and `blocked-tab-substrings` — literal,
+    case-insensitive tab-completion rules; trailing spaces remain significant;
+  - `enabled: true` by default with conservative defaults: WorldEdit
+    calculation/evaluation (`//calc`, `//eval`, etc.), HolographicDisplays
+    `readtext`, PermissionsEx promote/demote forms, Multiverse selector forms
+    and `/$`; tab prefixes `//to`/`//calc `; tab substrings
+    `targetoffset`/`for(`/`^(`;
+  - `/execute`, generic `/promote`/`/demote`, single-slash `/to `/`/calc ` and
+    the broad `*.` tab pattern are deliberately **not** defaults; operators can
+    add them when their policy requires them.
+- **New checks:** `command-denied` and `command-suggestion-denied`. A match
+  cancels the packet and kicks immediately; the alert/violation detail includes
+  only the matched rule (for example `matched blocked command prefix /mv help ^`),
+  never the player's submitted command text. Details are therefore safe for
+  `/aps violations`, alerts and `alerts-history.log`.
+- Matching order is field-length first, then content rules. `aegisps.bypass` and
+  `bypass-players` skip the command/tab rules with the rest of packet guard;
+  connection and frame limits still apply.
+
+### Engineering
+
+- New `CommandText` normalizer: command text is stripped, whitespace-collapsed,
+  given one leading slash when absent and lower-cased; tab-completion text is
+  lower-cased but not trimmed, so rules such as `"/to "` keep their exact
+  trailing-space meaning.
+- New shared `CommandRuleMatcher` is used by native `PacketInspector` and
+  PacketEvents `CompatPacketRules`; configuration values are validated,
+  normalized, de-duplicated and fail closed on blank entries.
+- PacketInspector and CompatPacketRules still enforce the existing command and
+  suggestion length caps before the content rules; no other packet, VL, adaptive
+  rate, strike, proxy or alert-journal semantics changed.
+
+### Validation
+
+- **107 unit tests** pass (8 new): command normalization/slash addition,
+  whitespace/case handling, anchored prefix matching, tab prefix/substring
+  matching, disabled/empty rules, detail privacy, config defaults/legacy
+  fallback/custom lists/blank-rule rejection, and native + compatibility
+  integration ordering.
+- **32/32 live checks** pass on the final 2.27.0 candidate:
+  - **16/16** on Paper 1.21.1 native;
+  - **16/16** on Paper 1.21.1 forced onto PacketEvents 2.15.1.
+- Each live run verified:
+  - a tab-complete `//calc …` packet was rejected with
+    `command-suggestion-denied` and detail `matched blocked tab prefix "//calc "`;
+  - a `chat_command` matching `/mv help ^` was rejected with `command-denied`;
+  - an allowed `/list` command and tab completion kept the client connected;
+  - the configured bypass player `AegisBypassProbe` could send the blocked
+    command/tab and stayed connected;
+  - `/aps violations` showed exactly two entries with both checks and no secret
+    argument text; `/aps status` reported 2 payload violations;
+  - `alerts-history.log` contained exactly two rule alerts and no player command
+    text; only those two kick alerts were delivered to staff;
+  - shutdown was clean and no plugin errors appeared.
+- Test config used `alerts.cooldown-seconds: 0.0` so both separate alerts were
+  delivered and persisted; production keeps its 5 s default. This release is
+  command-rule-only; 26.x and Purpur were not re-run.
+
+### Notes
+
+- These are literal policy rules, not an anti-cheat. Adding broad patterns can
+  kick legitimate commands or tab completion; test custom lists on staging.
+- This closes **G6** in [LPX_COMPARISON.md](LPX_COMPARISON.md). Remaining open
+  P0 gaps are G1 item/NBT/Netty decode protection, G2 per-check VL/punish
+  policy, G3 printer/Schematica and G4 Geyser/Bedrock.
+
 ## [2.26.0] - 2026-12-28
 
 ### Added
@@ -1326,6 +1401,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.27.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.27.0
 [2.26.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.26.0
 [2.25.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.25.0
 [2.24.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.24.0

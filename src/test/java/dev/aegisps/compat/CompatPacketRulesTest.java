@@ -9,6 +9,7 @@ import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class CompatPacketRulesTest {
@@ -61,6 +62,26 @@ class CompatPacketRulesTest {
                 CompatPacketRules.validateCookie(k129, new byte[5120], limits).check());
         assertEquals("cookie-payload-length",
                 CompatPacketRules.validateCookie(k128, new byte[5121], limits).check());
+    }
+
+    @Test
+    void commandAndTabContentRulesRunAfterLengthChecks() throws Exception {
+        Settings settings = defaultSettings();
+        CompatPacketRules.Violation command = CompatPacketRules.validateCommand(
+                "  MV   HELP   ^ topsecret", settings);
+        assertEquals("command-denied", command.check());
+        assertEquals("matched blocked command prefix /mv help ^", command.detail());
+        assertFalse(command.detail().contains("topsecret"));
+        assertNull(CompatPacketRules.validateCommand(
+                "execute if entity @s run say hi", settings));
+
+        CompatPacketRules.Violation tab = CompatPacketRules.validateTabComplete(
+                "//CALC 1+1", settings);
+        assertEquals("command-suggestion-denied", tab.check());
+
+        CompatPacketRules.Violation lengthFirst = CompatPacketRules.validateCommand(
+                "//calc " + "x".repeat(2000), settings);
+        assertEquals("command-length", lengthFirst.check());
     }
 
     private static Settings defaultSettings() throws Exception {

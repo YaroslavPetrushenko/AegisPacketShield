@@ -1,4 +1,4 @@
-# AegisPacketShield 2.26.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.27.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -143,6 +143,42 @@ packet-guard:
     kick-at: 5
     episode-seconds: 1
     decay-seconds: 30
+  # Command and tab-completion content rules. A match cancels the packet and
+  # kicks with command-denied or command-suggestion-denied. aegisps.bypass and
+  # bypass-players skip these rules. Command matching is case-insensitive with
+  # whitespace collapsed and a leading slash added when absent.
+  command-rules:
+    enabled: true
+    # Anchored slash-command prefixes. /execute, /promote, /demote, /to and
+    # /calc are deliberately not defaults; add them if your server needs them.
+    blocked-command-prefixes:
+      - "//calc"
+      - "//calculate"
+      - "//eval"
+      - "//evaluate"
+      - "//solve"
+      - "/hd readtext"
+      - "/holo readtext"
+      - "/hologram readtext"
+      - "/holograms readtext"
+      - "/holographicdisplays readtext"
+      - "/pex promote"
+      - "/pex demote"
+      - "/mv ^"
+      - "/mv help ^"
+      - "/mvhelp ^"
+      - "/mv <"
+      - "/mv help <"
+      - "/mvhelp <"
+      - "/$"
+    # Literal, case-insensitive tab-completion rules. Trailing spaces matter.
+    blocked-tab-prefixes:
+      - "//to"
+      - "//calc "
+    blocked-tab-substrings:
+      - "targetoffset"
+      - "for("
+      - "^("
   # Format: check_name: { rate: packets/sec, burst: bucket capacity }
   # burst is the maximum immediate spike; it must be at least 1.
   rate-limits:

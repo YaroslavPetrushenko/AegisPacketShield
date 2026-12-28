@@ -95,13 +95,22 @@ public final class PacketInspector {
      */
     public static Violation validate(String packetName, Object packet, Settings settings) {
         Settings.PayloadLimits limits = settings.packetGuard().payloadLimits();
+        Settings.CommandRulesConfig commandRules = settings.packetGuard().commandRules();
         return switch (baseName(packetName)) {
             case "ServerboundChatPacket" -> checkLength("chat", string(packet, "message"), limits.chatChars());
-            case "ServerboundChatCommandPacket", "ServerboundChatCommandSignedPacket" ->
-                    checkLength("command", string(packet, "command"), limits.commandChars());
-            case "ServerboundCommandSuggestionPacket" ->
-                    checkLength("command-suggestion", stringAny(packet, "getCommand", "command"),
-                            limits.suggestionChars());
+            case "ServerboundChatCommandPacket", "ServerboundChatCommandSignedPacket" -> {
+                String command = string(packet, "command");
+                Violation length = checkLength("command", command, limits.commandChars());
+                yield length != null ? length : commandRuleViolation(
+                        CommandRuleMatcher.matchCommand(command, commandRules));
+            }
+            case "ServerboundCommandSuggestionPacket" -> {
+                String suggestion = stringAny(packet, "getCommand", "command");
+                Violation length = checkLength("command-suggestion", suggestion,
+                        limits.suggestionChars());
+                yield length != null ? length : commandRuleViolation(
+                        CommandRuleMatcher.matchTab(suggestion, commandRules));
+            }
             case "ServerboundRenameItemPacket" ->
                     checkLength("rename-item", string(packet, "getName"), limits.renameChars());
             case "ServerboundSignUpdatePacket" -> validateSign(packet, limits.signLineChars());
@@ -129,6 +138,10 @@ public final class PacketInspector {
             return new Violation(check + "-length", "length " + length + " > " + max);
         }
         return null;
+    }
+
+    private static Violation commandRuleViolation(CommandRuleMatcher.Match match) {
+        return match == null ? null : new Violation(match.check(), match.detail());
     }
 
     private static Violation validateSign(Object packet, int maxLineChars) {
