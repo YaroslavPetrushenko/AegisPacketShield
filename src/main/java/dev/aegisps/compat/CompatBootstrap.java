@@ -171,6 +171,11 @@ public final class CompatBootstrap implements RuntimeHandle {
     }
 
     @Override
+    public void flushState() {
+        runtime.flushState();
+    }
+
+    @Override
     public void deactivate() {
         maintenanceTask.cancel();
         runtime.deactivate();

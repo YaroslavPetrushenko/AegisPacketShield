@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.21.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds read-only `/aps why <ip>` diagnostics |
-| 2.21.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; `/aps why` live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.22.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; synchronous persistence for manual/API mutations |
+| 2.22.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; immediate-persistence smoke passed on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.21.0 | Same supported cores as 2.22.0 | Superseded; manual/API mutations wait for maintenance/shutdown flush |
 | 2.20.0 | Same supported cores as 2.21.0 | Superseded; no `/aps why` diagnostics |
 | 2.19.0 | Same supported cores as 2.20.0 | Superseded; no recipe/cookie decoded-payload limits |
 | 2.18.0 | Same supported cores as 2.19.0 | Superseded; no strike-history clear command or API |
@@ -252,6 +253,20 @@ entries including IPv6 `/64`, and a real `rename-item-length` violation, the
 diagnostics matched all cases, tab completion/help/usage/invalid-IP output
 worked, and shutdowns were clean. No packet, frame, connection,
 adaptive-rate, strike-policy, proxy or benchmark logic changed from 2.20.0.
+
+Version 2.22.0 makes manual command and API mutations durable immediately.
+`/aps banip`, `/aps unbanip`, `/aps strikes clear`, `/aps reload`,
+`api.blockIp(...)`, `api.unblockIp(...)` and `api.clearStrikeHistory(...)`
+synchronously flush dirty `blocked-ips.yml` / `block-strikes.yml` before
+returning. Automatic updates remain coalesced and flush on maintenance and
+shutdown, preserving their existing performance path. **82 unit tests** pass;
+**26/26 live checks** passed on the final build, 13/13 on Paper 26.4.1 native
+and 13/13 on Purpur 26.4 auto PacketEvents 2.15.1. With four seeded strikes the
+probe read the YAML files immediately after API block/unblock, command
+ban/unban, API/command single strike clear and API all-strike clear; each
+mutation was visible on disk before shutdown, with clean shutdowns and no
+plugin errors. No packet, frame, connection, adaptive-rate-policy,
+strike-policy, proxy or benchmark semantics changed from 2.21.0.
 
 ## Reporting a vulnerability
 

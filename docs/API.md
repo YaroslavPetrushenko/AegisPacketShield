@@ -38,13 +38,13 @@ before use.
 | `blockedIps()` | Active `BlockedIp` entries, oldest first; expired entries are excluded. |
 | `blocklistStatus()` | Returns a `BlocklistStatus` summary: active automatic/manual block counts, configured `connection-guard.auto-block.max-entries` and automatic cap evictions since runtime load. Added in 2.17.0. |
 | `isBlocked(String ipOrGuardKey)` | Checks an IPv4 address, IPv6 address (grouped by the configured prefix), or an already-normalized guard key. |
-| `blockIp(String ipOrGuardKey, Duration duration, String reason)` | Adds or replaces a block. `null`/zero/negative duration means permanent. Returns `true` when the active runtime accepts it. |
-| `unblockIp(String ipOrGuardKey)` | Removes a block and returns `true` when an active entry existed. |
+| `blockIp(String ipOrGuardKey, Duration duration, String reason)` | Adds or replaces a block and flushes the blocklist immediately. `null`/zero/negative duration means permanent. Returns `true` when the active runtime accepts it. |
+| `unblockIp(String ipOrGuardKey)` | Removes a block, clears that key's strike history and flushes immediately. Returns `true` when an active entry existed. |
 | `antiBotStatus()` | Returns an `AntiBotStatus` snapshot: enabled flag, current adaptive rate scale in `(0, 1]`, tightenings and escalated blocks. Added in 2.5.0. |
 | `strikes(int limit)` | Up to `limit` active `StrikeInfo` entries ordered by strike count (highest first) then last-offense recency; non-positive returns an empty list. Added in 2.15.0. |
 | `strikeStatus()` | Returns a `StrikeStatus` summary: tracked entries, configured `anti-bot.max-strike-entries` and cap evictions since runtime start. Added in 2.15.0. |
-| `clearStrikeHistory()` | Clears all active escalating-block strike entries without changing IP blocks and returns the number removed. Added in 2.19.0. |
-| `clearStrikeHistory(String ipOrGuardKey)` | Clears strike history for one IPv4 address or IPv6 address (normalized by the configured prefix to its guard key) without changing its IP block; returns `true` when an entry was removed. Added in 2.19.0. |
+| `clearStrikeHistory()` | Clears all active escalating-block strike entries without changing IP blocks, flushes immediately and returns the number removed. Added in 2.19.0. |
+| `clearStrikeHistory(String ipOrGuardKey)` | Clears strike history for one IPv4 address or IPv6 address (normalized by the configured prefix to its guard key) without changing its IP block, flushes immediately and returns `true` when an entry was removed. Added in 2.19.0. |
 | `proxyStatus()` | Returns a `ProxyStatus` snapshot: behind-proxy flag, forwarded-address setting, trusted-rule count, resolved forwarded sessions and join denials. Added in 2.6.0. |
 | `openHistoryGui(Player player)` | Opens the operator GUI on the player's owning thread. Safe from any thread. |
 
@@ -52,17 +52,19 @@ before use.
 
 All API methods are safe to call from async threads and from Folia region
 threads. `openHistoryGui` schedules the actual inventory open on the player's
-owning thread. `blockIp`/`unblockIp` update the persistent blocklist
-immediately but **do not kick players who are already online**; use
+owning thread. `blockIp`/`unblockIp` update the persistent blocklist and flush
+dirty YAML state synchronously before returning, but **do not kick players who are already online**; use
 `/aps banip` when a ban must also disconnect matching sessions.
 The adaptive controller is read lock-free on every frame; `antiBotStatus()`
 reports its current pressure-derived scale without exposing mutable state.
 `strikes()` and `strikeStatus()` read the bounded in-memory strike policy under
 short per-entry locks and never perform file I/O; they are safe from async and
 Folia threads. `blocklistStatus()` is a single in-memory pass over the active
-blocklist and likewise performs no file I/O. `clearStrikeHistory(...)` mutates
-only the in-memory strike map and marks it for the normal maintenance/shutdown
-persistence; it never edits `blocked-ips.yml` and never kicks players.
+blocklist and likewise performs no file I/O. `clearStrikeHistory(...)` clears
+the in-memory strike map and synchronously flushes dirty blocklist/strike YAML
+state; it never changes active blocks and never kicks players. Read-only
+methods never perform file I/O; mutating methods may briefly block the caller
+on disk I/O and are safe to call from async/Folia threads.
 
 ### Data types
 
@@ -159,3 +161,7 @@ added in 2.5.0; `proxyStatus()` and `ProxyStatus` were added in 2.6.0;
 with default methods to keep existing implementers source-compatible. The API
 follows the plugin's semantic version: additions may appear in minor releases,
 and incompatible changes will only be made in a major release.
+
+Behavior note: starting in **2.22.0**, `blockIp`, `unblockIp` and
+`clearStrikeHistory` synchronously flush dirty YAML state before returning;
+automatic updates remain coalesced for maintenance/shutdown.

@@ -457,6 +457,11 @@ public final class CompatRuntime {
                 metrics.proxyJoinDenials.sum());
     }
 
+    public void flushState() {
+        blocks.saveIfDirty();
+        escalation.flush();
+    }
+
     public void evictIp(String ipKey, String kickMessage) {
         for (CompatSession session : sessions) {
             if (!ipKey.equals(session.ipKey()) || !session.beginClosing()) {

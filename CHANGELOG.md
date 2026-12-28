@@ -4,6 +4,48 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.22.0] - 2026-12-28
+
+### Added
+
+- **Immediate durability for manual and API mutations:**
+  - `/aps banip`, `/aps unbanip`, `/aps strikes clear` and `/aps reload` now
+    flush dirty `blocked-ips.yml` / `block-strikes.yml` synchronously before
+    returning.
+  - `AegisPacketShieldApi.blockIp`, `unblockIp`, and both
+    `clearStrikeHistory` overloads flush dirty state synchronously.
+  - Both native and PacketEvents runtimes expose the same `flushState()`
+    operation; automatic auto-block/strike updates remain coalesced and flush
+    on maintenance/shutdown.
+  - Failed reloads and no-op clears do not force unnecessary writes.
+- API reference now distinguishes synchronous mutating calls from read-only
+  in-memory snapshots and documents the 2.22.0 behavior note.
+
+### Notes
+
+- **No packet, frame, connection, adaptive-rate-policy, strike-policy, proxy
+  or benchmark logic changed from 2.21.0.** This release only makes existing
+  manual/API mutations durable immediately.
+- Existing final-build evidence for unchanged paths remains applicable:
+  255/255 original payload/rate checks, 48/48 pre-zlib, 30/30 restart
+  persistence, 18/18 `/aps strikes`, 8/8 strike API, 26/26 automatic-cap,
+  34/34 blocklist-status, 36/36 structure/jigsaw, 58/58 strike-clear, 26/26
+  recipe/cookie and 40/40 `/aps why` checks, plus the Paper 26.4.1 benchmark
+  (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **82 unit tests** pass on the final 2.22.0 build; persistence visibility is
+  covered by live smoke.
+- **26/26 live checks** on the final build: **13/13** on Paper 26.4.1 native
+  and **13/13** on Purpur 26.4 auto-PacketEvents 2.15.1. With four seeded
+  strikes, a probe read `blocked-ips.yml` and `block-strikes.yml` immediately
+  after each API/command mutation and confirmed the change before shutdown:
+  API block/unblock, command ban/unban, API and command single-strike clear,
+  and API all-strike clear. Empty command clear output and clean shutdowns
+  were also verified.
+
 ## [2.21.0] - 2026-12-28
 
 ### Added
@@ -1066,6 +1108,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.22.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.22.0
 [2.21.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.21.0
 [2.20.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.20.0
 [2.19.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.19.0

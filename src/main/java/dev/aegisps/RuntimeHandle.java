@@ -50,6 +50,9 @@ public interface RuntimeHandle {
 
     ProxyStatus proxyStatus();
 
+    /** Persists dirty blocklist and strike-history state immediately. */
+    void flushState();
+
     /** Stops accepting work and detaches hooks/listeners. Must be safe to call more than once. */
     void deactivate();
 

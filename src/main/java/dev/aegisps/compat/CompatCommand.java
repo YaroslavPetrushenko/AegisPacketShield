@@ -190,6 +190,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
         long started = System.nanoTime();
         try {
             runtime.reloadFromDisk();
+            runtime.flushState();
             long millis = Math.max(0L, (System.nanoTime() - started) / 1_000_000L);
             send(sender, "reload-success", "ms", Long.toString(millis));
         } catch (Exception e) {
@@ -251,6 +252,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
         long now = System.currentTimeMillis();
         long expiresAt = duration.isZero() ? 0L : now + duration.toMillis();
         runtime.blockIp(ipKey, expiresAt, reason);
+        runtime.flushState();
         String durationText = duration.isZero()
                 ? messages.plain("duration-permanent")
                 : TimeFormat.humanSeconds(Math.max(1L, duration.toSeconds()));
@@ -275,7 +277,9 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
             send(sender, "banip-invalid-ip", "input", args[1]);
             return;
         }
-        if (runtime.unblockIp(ipKey)) {
+        boolean unblocked = runtime.unblockIp(ipKey);
+        runtime.flushState();
+        if (unblocked) {
             send(sender, "unbanip-success", "ip", ipKey);
         } else {
             send(sender, "unbanip-not-found", "ip", ipKey);
@@ -372,6 +376,9 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 2) {
             int removed = runtime.clearStrikeHistory();
+            if (removed > 0) {
+                runtime.flushState();
+            }
             if (removed == 0) {
                 send(sender, "strikes-clear-empty");
             } else {
@@ -389,7 +396,9 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
             send(sender, "strikes-clear-invalid-ip");
             return;
         }
-        if (runtime.clearStrikeHistory(ipKey)) {
+        boolean cleared = runtime.clearStrikeHistory(ipKey);
+        if (cleared) {
+            runtime.flushState();
             send(sender, "strikes-cleared-ip", "ip", ipKey);
         } else {
             send(sender, "strikes-clear-missing-ip", "ip", ipKey);

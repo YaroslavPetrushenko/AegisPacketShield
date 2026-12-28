@@ -144,6 +144,10 @@ public final class GuardRuntime {
                 metrics.proxyJoinDenials.sum());
     }
 
+    public void flushState() {
+        guard.flush();
+    }
+
     public ConnectionGuard guard() {
         return guard;
     }

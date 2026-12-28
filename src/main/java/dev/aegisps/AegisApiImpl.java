@@ -136,6 +136,7 @@ final class AegisApiImpl implements AegisPacketShieldApi {
             resolvedReason = resolvedReason.substring(0, 256);
         }
         runtime.blockIp(key, expiresAtMillis, resolvedReason);
+        runtime.flushState();
         return true;
     }
 
@@ -143,7 +144,12 @@ final class AegisApiImpl implements AegisPacketShieldApi {
     public boolean unblockIp(String ipOrGuardKey) {
         RuntimeHandle runtime = runtime();
         String key = normalize(runtime, ipOrGuardKey);
-        return key != null && runtime.unblockIp(key);
+        if (key == null) {
+            return false;
+        }
+        boolean removed = runtime.unblockIp(key);
+        runtime.flushState();
+        return removed;
     }
 
     @Override
@@ -187,7 +193,14 @@ final class AegisApiImpl implements AegisPacketShieldApi {
     @Override
     public int clearStrikeHistory() {
         RuntimeHandle runtime = runtime();
-        return runtime == null || !runtime.isActive() ? 0 : runtime.clearStrikeHistory();
+        if (runtime == null || !runtime.isActive()) {
+            return 0;
+        }
+        int removed = runtime.clearStrikeHistory();
+        if (removed > 0) {
+            runtime.flushState();
+        }
+        return removed;
     }
 
     @Override
@@ -197,7 +210,14 @@ final class AegisApiImpl implements AegisPacketShieldApi {
             return false;
         }
         String key = normalize(runtime, ipOrGuardKey);
-        return key != null && runtime.clearStrikeHistory(key);
+        if (key == null) {
+            return false;
+        }
+        boolean removed = runtime.clearStrikeHistory(key);
+        if (removed) {
+            runtime.flushState();
+        }
+        return removed;
     }
 
     @Override
