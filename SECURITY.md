@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.13.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; bounds persistent strike state by `anti-bot.max-strike-entries` |
-| 2.13.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; bounded strike state applies to the shared compatibility policy |
+| 2.14.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds `/aps strikes`, status counters and snapshot/eviction observability |
+| 2.14.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; strike observability live-smoke-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.13.0 | Same supported cores as 2.14.0 | Superseded; no `/aps strikes` command or strike status counters |
 | 2.12.0 | Same supported cores as 2.13.0 | Superseded; no `max-strike-entries` bound |
 | 2.11.0 | Same supported cores as 2.12.0 | Superseded; no Paper 26.4.1 benchmark profile |
 | 2.10.1 | Same supported cores as 2.11.0 | Superseded; no persistent escalating strike history or pre-zlib live validation |
@@ -128,6 +129,15 @@ same policy; legacy anti-bot configs without the key load with the default. The
 69 unit tests include cap enforcement, oldest-entry eviction, persisted-retained
 entry checks and invalid-cap validation. No packet, frame, proxy or benchmark
 logic changed from 2.12.0.
+
+Version 2.14.0 exposes the persisted strike state to operators through
+`/aps strikes [page]` (active guard keys, strike counts, last-offense age,
+tracked/max/evicted totals) and a strike-history counter line in `/aps status`.
+Expired entries are hidden and invalid page numbers are rejected. No protection
+policy, packet, frame, proxy or benchmark logic changed from 2.13.0. **70 unit
+tests** pass; the command was live-smoke-tested 9/9 on Paper 26.4.1 native and
+9/9 on Purpur 26.4 with PacketEvents 2.15.1 using pre-seeded active and expired
+strike entries.
 
 ## Reporting a vulnerability
 

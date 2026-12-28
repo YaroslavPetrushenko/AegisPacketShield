@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.LongSupplier;
 
 /**
@@ -25,6 +26,7 @@ public final class EscalatingBlockPolicy {
     private final ConcurrentHashMap<String, StrikeState> strikes = new ConcurrentHashMap<>();
     private final EscalatingBlockStore store;
     private final AtomicBoolean dirty = new AtomicBoolean();
+    private final LongAdder evictions = new LongAdder();
     private volatile AntiBotConfig config;
 
     public EscalatingBlockPolicy(AntiBotConfig config, LongSupplier millisecondClock) {
@@ -144,8 +146,35 @@ public final class EscalatingBlockPolicy {
         trimToLimit(config.maxStrikeEntries());
     }
 
-    int trackedKeys() {
+    public int trackedKeys() {
         return strikes.size();
+    }
+
+    /** Number of entries evicted by the configured cap since this policy was created. */
+    public long evictions() {
+        return evictions.sum();
+    }
+
+    /**
+     * Returns a deterministic snapshot of unexpired strike entries, ordered by
+     * strike count (highest first) and then last-offense time (newest first).
+     */
+    public List<StrikeEntry> snapshot(long nowMillis) {
+        long memoryMillis = config.blockMemorySeconds() * 1000L;
+        List<StrikeEntry> entries = new ArrayList<>();
+        for (Map.Entry<String, StrikeState> entry : strikes.entrySet()) {
+            StrikeState state = entry.getValue();
+            synchronized (state) {
+                if (state.lastOffenseMillis == Long.MIN_VALUE
+                        || nowMillis - state.lastOffenseMillis >= memoryMillis) {
+                    continue;
+                }
+                entries.add(new StrikeEntry(entry.getKey(), state.strikes, state.lastOffenseMillis));
+            }
+        }
+        entries.sort(Comparator.comparingInt(StrikeEntry::strikes).reversed()
+                .thenComparing(Comparator.comparingLong(StrikeEntry::lastOffenseMillis).reversed()));
+        return List.copyOf(entries);
     }
 
     private void trimToLimit(int limit) {
@@ -166,6 +195,7 @@ public final class EscalatingBlockPolicy {
                 if (strikes.remove(entry.getKey(), state)) {
                     remaining--;
                     dirty.set(true);
+                    evictions.increment();
                 }
             }
         }
@@ -196,5 +226,8 @@ public final class EscalatingBlockPolicy {
     private static final class StrikeState {
         private int strikes;
         private volatile long lastOffenseMillis = Long.MIN_VALUE;
+    }
+
+    public record StrikeEntry(String ipKey, int strikes, long lastOffenseMillis) {
     }
 }

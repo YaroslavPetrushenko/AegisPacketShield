@@ -409,6 +409,18 @@ public final class CompatRuntime {
                 metrics.adaptiveTightenings.sum(), metrics.escalatedBlocks.sum());
     }
 
+    public List<EscalatingBlockPolicy.StrikeEntry> strikeEntries() {
+        return escalation.snapshot(System.currentTimeMillis());
+    }
+
+    public int trackedStrikeEntries() {
+        return escalation.trackedKeys();
+    }
+
+    public long strikeEvictions() {
+        return escalation.evictions();
+    }
+
     public ProxyStatus proxyStatus() {
         Settings current = settings;
         return new ProxyStatus(

@@ -5,6 +5,7 @@ import dev.aegisps.alert.AlertService;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ProxyStatus;
+import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.antibot.EscalatingBlockStore;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
@@ -103,6 +104,18 @@ public final class GuardRuntime {
                 guard.adaptiveScale(),
                 metrics.adaptiveTightenings.sum(),
                 metrics.escalatedBlocks.sum());
+    }
+
+    public List<EscalatingBlockPolicy.StrikeEntry> strikeEntries() {
+        return guard.strikeEntries();
+    }
+
+    public int trackedStrikeEntries() {
+        return guard.trackedStrikeEntries();
+    }
+
+    public long strikeEvictions() {
+        return guard.strikeEvictions();
     }
 
     public ProxyStatus proxyStatus() {

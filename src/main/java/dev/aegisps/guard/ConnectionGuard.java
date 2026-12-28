@@ -14,6 +14,7 @@ import dev.aegisps.util.TimeFormat;
 import io.netty.channel.Channel;
 
 import java.util.ArrayDeque;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -398,6 +399,18 @@ public final class ConnectionGuard {
     public void flush() {
         blocks.saveIfDirty();
         escalation.flush();
+    }
+
+    public List<EscalatingBlockPolicy.StrikeEntry> strikeEntries() {
+        return escalation.snapshot(System.currentTimeMillis());
+    }
+
+    public int trackedStrikeEntries() {
+        return escalation.trackedKeys();
+    }
+
+    public long strikeEvictions() {
+        return escalation.evictions();
     }
 
     public int activeConnections() {

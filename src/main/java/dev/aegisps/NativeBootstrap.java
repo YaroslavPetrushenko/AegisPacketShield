@@ -165,6 +165,21 @@ public final class NativeBootstrap implements RuntimeHandle {
     }
 
     @Override
+    public List<dev.aegisps.antibot.EscalatingBlockPolicy.StrikeEntry> strikeEntries() {
+        return runtime.strikeEntries();
+    }
+
+    @Override
+    public int trackedStrikeEntries() {
+        return runtime.trackedStrikeEntries();
+    }
+
+    @Override
+    public long strikeEvictions() {
+        return runtime.strikeEvictions();
+    }
+
+    @Override
     public ProxyStatus proxyStatus() {
         return runtime.proxyStatus();
     }

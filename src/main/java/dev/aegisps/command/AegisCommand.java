@@ -1,6 +1,7 @@
 package dev.aegisps.command;
 
 import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.config.MessageService;
@@ -34,7 +35,7 @@ import java.util.Locale;
 public final class AegisCommand implements CommandExecutor, TabCompleter {
     private static final int LIST_PAGE_SIZE = 8;
     private static final List<String> SUBCOMMANDS = List.of(
-            "help", "status", "gui", "reload", "alerts", "banip", "unbanip", "listips", "debug", "panic");
+            "help", "status", "gui", "reload", "alerts", "banip", "unbanip", "listips", "strikes", "debug", "panic");
 
     private final AegisPacketShieldPlugin plugin;
     private final GuardRuntime runtime;
@@ -60,6 +61,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
             case "banip" -> banIp(sender, args);
             case "unbanip" -> unbanIp(sender, args);
             case "listips" -> listIps(sender, args);
+            case "strikes" -> strikes(sender, args);
             case "debug" -> debug(sender, args);
             case "panic" -> panic(sender, args);
             default -> send(sender, "unknown-subcommand");
@@ -93,6 +95,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
         sendPlainIf(sender, "aegisps.command.banip", "help-banip");
         sendPlainIf(sender, "aegisps.command.banip", "help-unbanip");
         sendPlainIf(sender, "aegisps.command.banip", "help-listips");
+        sendPlainIf(sender, "aegisps.command.status", "help-strikes");
         sendPlainIf(sender, "aegisps.command.debug", "help-debug");
         sendPlainIf(sender, "aegisps.command.panic", "help-panic");
         sendPlain(sender, "help-footer");
@@ -154,6 +157,10 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
                 "scale", Integer.toString(antiBot.rateScalePercent()),
                 "tightenings", Long.toString(antiBot.adaptiveTightenings()),
                 "escalated", Long.toString(antiBot.escalatedBlocks()));
+        sendPlain(sender, "status-strikes",
+                "tracked", Integer.toString(runtime.trackedStrikeEntries()),
+                "max", Integer.toString(settings.antiBot().maxStrikeEntries()),
+                "evictions", Long.toString(runtime.strikeEvictions()));
         ProxyStatus proxy = runtime.proxyStatus();
         sendPlain(sender, "status-proxy",
                 "behind", messages.raw(proxy.behindProxy() ? "enabled-word" : "disabled-word"),
@@ -304,6 +311,49 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
         sendPlain(sender, "listips-footer", "page", Integer.toString(page), "pages", Integer.toString(pages));
     }
 
+    private void strikes(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.status")) {
+            return;
+        }
+        List<EscalatingBlockPolicy.StrikeEntry> entries = runtime.strikeEntries();
+        if (entries.isEmpty()) {
+            send(sender, "strikes-empty");
+            return;
+        }
+        int page = 1;
+        if (args.length >= 2) {
+            try {
+                page = Integer.parseInt(args[1]);
+            } catch (NumberFormatException e) {
+                page = -1;
+            }
+        }
+        int pages = (entries.size() + LIST_PAGE_SIZE - 1) / LIST_PAGE_SIZE;
+        if (page < 1 || page > pages) {
+            send(sender, "strikes-invalid-page");
+            return;
+        }
+        Settings settings = runtime.settings();
+        send(sender, "strikes-header",
+                "page", Integer.toString(page),
+                "pages", Integer.toString(pages),
+                "tracked", Integer.toString(runtime.trackedStrikeEntries()),
+                "max", Integer.toString(settings.antiBot().maxStrikeEntries()),
+                "evictions", Long.toString(runtime.strikeEvictions()));
+        long now = System.currentTimeMillis();
+        int from = (page - 1) * LIST_PAGE_SIZE;
+        int to = Math.min(entries.size(), from + LIST_PAGE_SIZE);
+        for (int i = from; i < to; i++) {
+            EscalatingBlockPolicy.StrikeEntry entry = entries.get(i);
+            long ageSeconds = Math.max(1L, (now - entry.lastOffenseMillis() + 999L) / 1000L);
+            sendPlain(sender, "strikes-entry",
+                    "ip", entry.ipKey(),
+                    "strikes", Integer.toString(entry.strikes()),
+                    "age", TimeFormat.humanSeconds(ageSeconds));
+        }
+        sendPlain(sender, "strikes-footer", "page", Integer.toString(page), "pages", Integer.toString(pages));
+    }
+
     private void debug(CommandSender sender, String[] args) {
         if (!require(sender, "aegisps.command.debug")) {
             return;
@@ -434,7 +484,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
     private static String permissionFor(String sub) {
         return switch (sub) {
             case "help" -> null;
-            case "status", "gui" -> "aegisps.command.status";
+            case "status", "gui", "strikes" -> "aegisps.command.status";
             case "reload" -> "aegisps.command.reload";
             case "alerts" -> "aegisps.alerts";
             case "banip", "unbanip", "listips" -> "aegisps.command.banip";

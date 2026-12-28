@@ -174,6 +174,8 @@ class EscalatingBlockPolicyTest {
             assertEquals(100L, policy.durationSeconds("198.51.100." + i, 100L));
         }
         assertTrue(policy.trackedKeys() <= 100, "the configured cap must bound tracked guard keys");
+        assertTrue(policy.evictions() > 0, "cap eviction must be counted");
+        assertEquals("198.51.100.149", policy.snapshot(clock[0]).get(0).ipKey());
         policy.flush();
 
         EscalatingBlockPolicy restored = new EscalatingBlockPolicy(
@@ -183,5 +185,26 @@ class EscalatingBlockPolicyTest {
                 "the oldest evicted entry must start fresh");
         assertEquals(200L, restored.durationSeconds("198.51.100.149", 100L),
                 "the newest entry must retain its strike");
+    }
+
+    @Test
+    void snapshotSortsByStrikesThenRecencyAndDropsExpired() {
+        long[] clock = {1_000L};
+        EscalatingBlockPolicy policy = new EscalatingBlockPolicy(
+                config(true, true, 2.0, 1_000, 60), () -> clock[0]);
+        assertEquals(100L, policy.durationSeconds("198.51.100.10", 100L));
+        clock[0] = 2_000L;
+        assertEquals(100L, policy.durationSeconds("198.51.100.20", 100L));
+        clock[0] = 3_000L;
+        assertEquals(200L, policy.durationSeconds("198.51.100.20", 100L));
+
+        var snapshot = policy.snapshot(clock[0]);
+        assertEquals(2, snapshot.size());
+        assertEquals("198.51.100.20", snapshot.get(0).ipKey());
+        assertEquals(2, snapshot.get(0).strikes());
+        assertEquals("198.51.100.10", snapshot.get(1).ipKey());
+
+        clock[0] += 60_000L;
+        assertTrue(policy.snapshot(clock[0]).isEmpty(), "expired entries must be hidden from snapshots");
     }
 }
