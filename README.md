@@ -7,7 +7,7 @@
 
 ![AegisPacketShield banner](assets/banner.png)
 
-**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.1.x on Paper, Purpur, Folia, Spigot and Bukkit-based servers.**
+**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.x on Paper, Purpur, Folia, Spigot and Bukkit-based servers.**
 
 AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. Both runtimes enforce pre-zlib frame caps. **Paper and Folia** use the zero-dependency native Netty runtime; **Spigot, Purpur and Bukkit-based servers** use the PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once. Paper/Folia can also use compatibility mode with `runtime-mode: packetevents` or fall back to it when PacketEvents is installed.
 
@@ -21,7 +21,7 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 
 | | Native runtime | PacketEvents compatibility runtime |
 |---|---|---|
-| Server | Paper/Folia 1.21.x and 26.x (native tested on 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2) | Spigot, Purpur and Bukkit-based servers on 1.21.x/26.1.2; optional fallback for Paper/Folia |
+| Server | Paper/Folia 1.21.x and 26.x (native tested on 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and Paper 26.2–26.4.1 / Folia 26.2–26.3) | Spigot, Purpur and Bukkit-based servers on 1.21.x/26.1.2; optional fallback for Paper/Folia |
 | Extra plugin | None | [PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+ |
 | How selected | `runtime-mode: auto` on Paper/Folia, or `native` | `runtime-mode: auto` on other cores, native fallback, or `packetevents` |
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet, before login/authentication |
@@ -65,32 +65,48 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 
 Historical 2.0.0 compatibility smoke coverage: startup, lifecycle, in-game join, payload violation kick, handshake-flood auto-block, `/aps unbanip`, `/aps status`, `/aps reload` on Paper 1.21.1 native (**11/11**), Paper 1.21.1 PacketEvents (**12/12**), Paper 1.21.4/1.21.8/1.21.11 (**12/12** each), Paper 26.1.2 with Java 25 (**12/12**), Spigot 1.21.1/1.21.11 (**12/12** each) and Spigot 26.1.2 with Java 25 (**12/12**). The dedicated PacketEvents payload suite passed **10/10** on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
 
-Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEvents. Live smoke on this build passed **12/12** on native Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2, and on native Folia 1.21.11 and 26.1.2. Native packet probes passed **12/12** on Folia 1.21.11 and 26.1.2 (command rate, edit-book pages, custom payload and client-brand checks). Folia 1.21.11 with PacketEvents installed passed **11/11** with native selected; Spigot 1.21.11 auto-selected compatibility and passed **11/11**. Version 2.1.0 smoke and 2.2.0 decompression-bomb coverage remain valid; 32 unit tests pass. Paper 26.4 with Java 25 passed a startup/enable smoke test only; 26.2–26.4 are not covered by live join or payload suites and remain outside the automated matrix.
+Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEvents. Live smoke on this build passed **12/12** on native Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2, and on native Folia 1.21.11 and 26.1.2. Native packet probes passed **12/12** on Folia 1.21.11 and 26.1.2 (command rate, edit-book pages, custom payload and client-brand checks). Folia 1.21.11 with PacketEvents installed passed **11/11** with native selected; Spigot 1.21.11 auto-selected compatibility and passed **11/11**. Version 2.1.0 smoke and 2.2.0 decompression-bomb coverage remain valid; 32 unit tests pass. Paper 26.4 with Java 25 passed that earlier startup/enable smoke; 2.8.0 later extended live coverage to 26.2–26.4.1 below.
+
+### 26.2–26.4.1 validation (2.8.0)
+
+| Server core | 26.2 | 26.3 | 26.4 | 26.4.1 |
+|---|---|---|---|---|
+| Paper | ✅ join + rename exploit | ✅ join + rename exploit | ✅ join + rename exploit | ✅ join + rename exploit |
+| Folia | ✅ join + rename exploit | ✅ join + rename exploit | not available | not available |
+
+Java **25.0.5.1**, six live runs of **14/14** checks each (**84/84**):
+
+- Paper **26.2 build 135**, **26.3 build 278**, **26.4 build 71**, **26.4.1 build 93**;
+- Folia **26.2 build 7**, **26.3 build 31** (no Folia 26.4/26.4.1 build was published).
+
+Each run verified startup with native Netty initialization, API service state, `/aps status`, API block/unblock, status ping through connection guard/frame guard, a real protocol login, an accepted normal position packet, rejection and kick for an oversized `rename-item-length` payload (65 > 64) with API `payload=1`, clean stop and no plugin exceptions. The test client was `@wp2508/minecraft-protocol` 1.69.10 (offline mode, used only by the validation harness; not bundled). The broader multi-family payload probes were not repeated on 26.2+; that suite remains validated through 26.1.2. Spigot/Purpur/Bukkit 26.2+ was not tested.
+
+Server jar hashes, test-client details, the full check list and scope limits are recorded in [docs/26x-validation.md](docs/26x-validation.md).
 
 ## Installation
 
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
-1. Install Java 21 (or Java 25 for 26.1.2) and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.7.0.jar` into `plugins/`.
+1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
+2. Put `AegisPacketShield-2.8.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.7.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.7.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.8.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.8.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.7.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.8.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.7.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.7.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.8.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.8.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -247,6 +263,25 @@ Version 2.6.0 adds proxy-aware real client identity behind Velocity/BungeeCord f
 
 The proxy suite covered forwarded client IP visibility, per-IP session limits, `/aps banip` eviction of only the matching client, blocklist join denial, packet-exploit auto-blocking of the real IP, `proxyStatus()` and `/aps status`, trusted-peer rejection, clean proxy/backend shutdown and no plugin exceptions. A Folia-specific join-kick crash found during this validation was fixed by moving the gate to `PlayerLoginEvent` with a next-tick fallback.
 
+Version 2.8.0 extends live validation across **Paper 26.2, 26.3, 26.4 and 26.4.1** and **Folia 26.2 and 26.3** on Java **25.0.5.1**. Six fresh servers passed **14/14** checks each (**84/84**): native Netty startup, API service state, `/aps status`, API block/unblock, status ping through connection/frame guard, real protocol join, normal position packet, rejection/kick of an oversized `rename-item-length` payload with API `payload=1`, clean stop and no plugin exceptions. The test-only protocol client was `@wp2508/minecraft-protocol` 1.69.10 (offline mode). The broader multi-family payload probes remain validated through 26.1.2; Spigot/Purpur/Bukkit 26.2+ and Folia 26.4 (not published) were not tested.
+
+### Honest limitations
+
+- This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
+- **Native Paper/Folia** rejects connections before Minecraft creates a decoder, validates compressed and declared decompressed frame sizes before zlib, then checks decompressed frames before packet decoding. **PacketEvents mode** admits connections on the first inbound handshake packet, validates zlib frames before decompression on the supported compression paths, and checks packets after decompression, so rejected clients have already received a minimal Netty/Minecraft pipeline. It is not equivalent to a network firewall.
+- Packet payload checks in compatibility mode depend on PacketEvents wrappers and library support for that server version. A wrapper failure fails open with a rate-limited warning while packet-rate and packet-size limits stay active. Payload-check coverage on future server versions is best-effort until PacketEvents adds mappings.
+- A distributed low-and-slow attack below configured thresholds looks like normal traffic to counters. Tune thresholds and keep upstream protection.
+- Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is in memory and resets on restart or a manual unban.
+- Proxy-aware checks rely on the server's own forwarding implementation and begin at login; the plugin does not parse or verify Velocity/BungeeCord handshakes itself. Velocity modern forwarding is HMAC-verified by Paper, but BungeeCord legacy forwarding is unsigned, so firewall the backend and configure `proxy.trusted-proxies`. An empty trusted list accepts any TCP peer as a forwarding source. If forwarding is misconfigured or the client address equals the proxy peer, per-client IP checks stay disabled and `/aps status` reports zero resolved sessions.
+- Legacy BungeeCord/Velocity proxies may replace backend kick messages with a generic "connection to backend encountered a problem" screen; the deny still happens and is counted in `proxyStatus().joinDenials()`.
+- The comparative benchmark covers one Paper 1.21.11 build on one shared host with synthetic offline-mode clients. It is not a universal throughput ranking, does not measure Folia/Spigot performance, and does not include LPX unless a licensed official jar is supplied by the operator.
+- Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
+- `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
+- Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
+- The API's in-memory violation history holds the latest **256** content-free packet/frame/compression violations (newest first); it is not the full alerts database and is not persisted across restarts.
+- **Pre-zlib detection depends on the compression setup path.** Paper/Folia expose the compression event; Spigot/Bukkit are handled through PacketEvents' outbound `SET_COMPRESSION` event. If a custom fork changes either path, the post-decompression frame guard stays active but the pre-zlib guard may not install; verify custom forks.
+- Native mode is tested on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and 26.2–26.4.1, and on Folia 1.21.11, 26.1.2, 26.2 and 26.3. On 26.2–26.4.1, live checks cover startup/native runtime, API/status, blocklist, status ping, real join and the rename-item payload exploit; the full multi-family payload suite was run through 26.1.2. No Folia 26.4 build was available, and Spigot/Purpur/Bukkit 26.2+ was not tested. Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if it is installed; Spigot/Purpur/Bukkit-based cores always use the compatibility runtime. Packet guards on untested versions are best-effort until validated.
+
 ## Comparative benchmarks
 
 Version 2.7.0 adds a reproducible **Paper 1.21.11** benchmark harness; the protection runtime is unchanged from 2.6.0. See the [benchmark guide](benchmarks/README.md) for the methodology, probes, commands and limitations, and the committed [baseline report](benchmarks/results/2026-12-28-paper-1.21.11/report.md) with raw runs in `results.json`.
@@ -266,24 +301,6 @@ The **mass disconnect control** explains the one large tick (≈682 ms) in Aegis
 
 These measurements are host-specific synthetic load, not a universal ranking. They cover one Paper build on one shared host with `minecraft-protocol` offline clients; Folia, Spigot, other Paper versions and tuned configs are outside this performance matrix.
 
-### Honest limitations
-
-- This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
-- **Native Paper/Folia** rejects connections before Minecraft creates a decoder, validates compressed and declared decompressed frame sizes before zlib, then checks decompressed frames before packet decoding. **PacketEvents mode** admits connections on the first inbound handshake packet, validates zlib frames before decompression on the supported compression paths, and checks packets after decompression, so rejected clients have already received a minimal Netty/Minecraft pipeline. It is not equivalent to a network firewall.
-- Packet payload checks in compatibility mode depend on PacketEvents wrappers and library support for that server version. A wrapper failure fails open with a rate-limited warning while packet-rate and packet-size limits stay active. Payload-check coverage on future server versions is best-effort until PacketEvents adds mappings.
-- A distributed low-and-slow attack below configured thresholds looks like normal traffic to counters. Tune thresholds and keep upstream protection.
-- Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is in memory and resets on restart or a manual unban.
-- Proxy-aware checks rely on the server's own forwarding implementation and begin at login; the plugin does not parse or verify Velocity/BungeeCord handshakes itself. Velocity modern forwarding is HMAC-verified by Paper, but BungeeCord legacy forwarding is unsigned, so firewall the backend and configure `proxy.trusted-proxies`. An empty trusted list accepts any TCP peer as a forwarding source. If forwarding is misconfigured or the client address equals the proxy peer, per-client IP checks stay disabled and `/aps status` reports zero resolved sessions.
-- Legacy BungeeCord/Velocity proxies may replace backend kick messages with a generic "connection to backend encountered a problem" screen; the deny still happens and is counted in `proxyStatus().joinDenials()`.
-- The comparative benchmark covers one Paper 1.21.11 build on one shared host with synthetic offline-mode clients. It is not a universal throughput ranking, does not measure Folia/Spigot performance, and does not include LPX unless a licensed official jar is supplied by the operator.
-- Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
-- `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
-- Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
-- The API's in-memory violation history holds the latest **256** content-free packet/frame/compression violations (newest first); it is not the full alerts database and is not persisted across restarts.
-- **Pre-zlib detection depends on the compression setup path.** Paper/Folia expose the compression event; Spigot/Bukkit are handled through PacketEvents' outbound `SET_COMPRESSION` event. If a custom fork changes either path, the post-decompression frame guard stays active but the pre-zlib guard may not install; verify custom forks.
-- Native mode is tested on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2, and on Folia 1.21.11 and 26.1.2. Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if it is installed; Spigot/Purpur/Bukkit-based cores always use the compatibility runtime. Packet guards on untested versions are best-effort until validated.
-- Paper 26.4 (Java 25) was smoke-tested for startup and runtime initialization only. Live join and payload suites were not run on 26.2–26.4 because the protocol test client did not support those versions; treat them as untested until confirmed on your build.
-
 ## Privacy and logs
 
 `/aps debug` writes only time, username, IP guard key, packet class/type and content-free metadata (sizes) to `plugins/AegisPacketShield/logs/packet-debug-YYYY-MM-DD.log`; chat, command and book text is never recorded. Each activation is capped by `debug-log-max-packets` (5000) and the writer has a bounded queue so disk stalls cannot block Netty threads. Delete old log files when no longer needed.
@@ -298,7 +315,7 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.7.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.8.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
 Unit tests (**62**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 

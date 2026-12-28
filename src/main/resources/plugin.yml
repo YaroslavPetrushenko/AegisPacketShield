@@ -2,7 +2,7 @@ name: AegisPacketShield
 version: '${project.version}'
 main: dev.aegisps.AegisPacketShieldPlugin
 api-version: '1.21'
-description: 'Application-layer anti-DDoS and packet-exploit protection for Paper, Purpur, Folia, Spigot and Bukkit-based servers on Minecraft 1.21.x and 26.1.2.'
+description: 'Application-layer anti-DDoS and packet-exploit protection for Paper, Purpur, Folia, Spigot and Bukkit-based servers on Minecraft 1.21.x and 26.x.'
 authors: [AegisPacketShield]
 softdepend: [packetevents]
 folia-supported: true

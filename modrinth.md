@@ -1,6 +1,6 @@
 # AegisPacketShield
 
-**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.1.x on Paper, Purpur, Folia, Spigot and Bukkit-based servers.**
+**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.x on Paper, Purpur, Folia, Spigot and Bukkit-based servers.**
 
 ![AegisPacketShield banner](https://raw.githubusercontent.com/YaroslavPetrushenko/AegisPacketShield/main/assets/banner.png)
 
@@ -14,7 +14,7 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 
 | | Native runtime | PacketEvents runtime |
 |---|---|---|
-| Server | Paper/Folia 1.21.x and 26.x (native tested on 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2) | Spigot, Purpur and Bukkit-based cores on 1.21.x/26.1.2; fallback for Paper/Folia |
+| Server | Paper/Folia 1.21.x and 26.x (native tested on 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and Paper 26.2–26.4.1 / Folia 26.2–26.3) | Spigot, Purpur and Bukkit-based cores on 1.21.x/26.1.2; fallback for Paper/Folia |
 | Extra dependency | None | [PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+ |
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet |
 | Packet size/rate guard | Pre-zlib compressed/declared-size caps, then before packet decoding | Pre-zlib compressed/declared-size caps, then on inbound packets via PacketEvents |
@@ -44,21 +44,30 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 | Purpur | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents |
 | Bukkit-based forks | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents |
 
-**Automated smoke coverage:** historical 2.0.0 runs covered Paper 1.21.1 native (11/11), Paper 1.21.1 with PacketEvents (12/12), Paper 1.21.4/1.21.8/1.21.11 (12/12 each), Paper 26.1.2 with Java 25 (12/12), Spigot 1.21.1/1.21.11 (12/12 each) and Spigot 26.1.2 with Java 25 (12/12). Version 2.1.0 revalidated native Paper 1.21.1 (12/12), Spigot 1.21.11 (13/13), Folia 1.21.11 (13/13) and Folia 26.1.2 with Java 25 (13/13). Version 2.2.0 passed an 11/11 decompression-bomb suite on each of Folia 1.21.11, Folia 26.1.2 and Spigot 1.21.11 (10/10 on native Paper 1.21.1 in 2.1.0). Version 2.3.0 auto-selects native Netty on Paper/Folia without PacketEvents: 12/12 native smoke on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2 and Folia 1.21.11/26.1.2; 12/12 native packet probes on Folia 1.21.11 and 26.1.2; 11/11 on Folia 1.21.11 with PacketEvents installed (native selected); 11/11 on Spigot 1.21.11 auto-selecting compatibility. 26.2–26.4 remain outside the live test matrix; Paper 26.4 with Java 25 passed a startup/enable smoke test only.
+**Automated smoke coverage:** historical 2.0.0 runs covered Paper 1.21.1 native (11/11), Paper 1.21.1 with PacketEvents (12/12), Paper 1.21.4/1.21.8/1.21.11 (12/12 each), Paper 26.1.2 with Java 25 (12/12), Spigot 1.21.1/1.21.11 (12/12 each) and Spigot 26.1.2 with Java 25 (12/12). Version 2.1.0 revalidated native Paper 1.21.1 (12/12), Spigot 1.21.11 (13/13), Folia 1.21.11 (13/13) and Folia 26.1.2 with Java 25 (13/13). Version 2.2.0 passed an 11/11 decompression-bomb suite on each of Folia 1.21.11, Folia 26.1.2 and Spigot 1.21.11 (10/10 on native Paper 1.21.1 in 2.1.0). Version 2.3.0 auto-selects native Netty on Paper/Folia without PacketEvents: 12/12 native smoke on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2 and Folia 1.21.11/26.1.2; 12/12 native packet probes on Folia 1.21.11 and 26.1.2; 11/11 on Folia 1.21.11 with PacketEvents installed (native selected); 11/11 on Spigot 1.21.11 auto-selecting compatibility. That earlier run smoke-tested Paper 26.4 only; 2.8.0 later extended live coverage to 26.2–26.4.1 below.
+
+### 26.2–26.4.1 validation (2.8.0)
+
+| Core | 26.2 | 26.3 | 26.4 | 26.4.1 |
+|---|---|---|---|---|
+| Paper | join + rename exploit | join + rename exploit | join + rename exploit | join + rename exploit |
+| Folia | join + rename exploit | join + rename exploit | not available | not available |
+
+Java **25.0.5.1**: six fresh servers (Paper 26.2 build 135, 26.3 build 278, 26.4 build 71, 26.4.1 build 93; Folia 26.2 build 7, 26.3 build 31) passed **14/14** checks each (**84/84**). Checks: native Netty startup, API service state, `/aps status`, API block/unblock, status ping through connection/frame guard, real protocol join, normal position packet, rejection/kick for an oversized `rename-item-length` payload with API `payload=1`, clean stop and no plugin exceptions. The test-only offline client was `@wp2508/minecraft-protocol` 1.69.10. The multi-family payload suite remains validated through 26.1.2; Spigot/Purpur/Bukkit 26.2+ and Folia 26.4 (not published) were not tested.
 
 ## Installation
 
 ### Paper/Folia 1.21.x and 26.x (zero dependencies)
 
-1. Install Java 21 (or Java 25 for 26.1.2) and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.7.0.jar` into `plugins/`.
+1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
+2. Put `AegisPacketShield-2.8.0.jar` into `plugins/`.
 3. Restart. Check the console for `enabled in native-netty mode`.
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
 
-1. Install Java 21 (1.21.x) or Java 25 (26.1.2) and your server core.
+1. Install Java 21 (1.21.x) or Java 25 (26.1.2/26.2+) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/`.
-3. Put `AegisPacketShield-2.7.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.8.0.jar` into `plugins/` and restart.
 4. Confirm the console reports `enabled in packetevents-compat mode`.
 
 If PacketEvents is absent on a server that needs it, AegisPacketShield disables itself and prints the exact requirement.
@@ -152,6 +161,8 @@ Version 2.6.0 adds proxy-aware real client identity behind Velocity/BungeeCord f
 
 Version 2.7.0 adds the reproducible Paper benchmark suite (protection runtime unchanged from 2.6.0). Baseline run: **62 unit tests**, **24/24 benchmark runs** (3 rounds × vanilla/Aegis × 4 scenarios) on Paper 1.21.11, Java 21, i5-12400F, 32 GiB, Aegis defaults. Under legitimate load both kept 8/8 clients with 0 disconnects and tick avg 2.41 ms (Aegis) vs 2.60 ms (vanilla); under a 4-second packet flood Aegis disconnected all 8 abusive clients (load-generator packets written 1,490 vs 10,280) and kept p95 at 5.40 ms vs 4.90 ms. The single ~682 ms packet-flood tick max came from Paper's mass-disconnect cleanup: a no-violation disconnect control showed 687.9 ms (vanilla) and 646.6 ms (Aegis). A 2,000-connection raw handshake flood was cut by 1,337 connections before the grace point (vs 0 on vanilla) while TPS stayed ≈20; rejection cost more CPU (69.3% vs 60.4% of one core). **LPX AntiPacketExploit was not run**: it is a paid resource and no licensed jar was available; the benchmark accepts a licensed jar via `--lpx-jar`. Results are single-host synthetic measurements, not a universal ranking.
 
+Version 2.8.0 extends live validation across Paper 26.2, 26.3, 26.4, 26.4.1 and Folia 26.2, 26.3 (Java 25.0.5.1), with **84/84** checks including real protocol join and rejection of an oversized `rename-item-length` payload on every server; runtime logic is unchanged from 2.7.0/2.6.0.
+
 Read the [full validation and setup guide](https://github.com/YaroslavPetrushenko/AegisPacketShield#security-validation).
 
 ## Honest scope: what this plugin does not do
@@ -163,7 +174,7 @@ Read the [full validation and setup guide](https://github.com/YaroslavPetrushenk
 - **Proxy support relies on the server's forwarding implementation and starts at login.** The plugin does not parse Velocity/BungeeCord handshakes itself; behind-proxy pre-login admission, handshake limits and attack mode are skipped, so keep connection-flood protection on the proxy/host. Velocity modern forwarding is HMAC-verified by Paper, while BungeeCord legacy forwarding is unsigned: firewall the backend and set `proxy.trusted-proxies`. An empty list trusts any peer; if forwarding is misconfigured or the client address equals the proxy peer, per-client IP checks stay disabled and `/aps status` reports zero resolved sessions.
 - **A distributed low-and-slow attack below thresholds** looks like legitimate traffic to counters. Tune limits and keep upstream protection.
 - **Not an anti-cheat** and not a replacement for item/NBT exploit audits or server permission reviews.
-- **Native runtime is validated on Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2.** Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if installed; Spigot, Purpur and Bukkit-based cores use PacketEvents. Paper 26.4 (Java 25) passed a startup/enable smoke test only; 26.2–26.4 are outside the live test matrix.
+- **Native runtime is validated on Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and 26.2–26.4.1, and Folia 1.21.11/26.1.2/26.2/26.3.** On 26.2–26.4.1 live checks cover startup/native runtime, API/status, blocklist, status ping, real join and the rename-item payload exploit; the full multi-family payload suite ran through 26.1.2. No Folia 26.4 build was available, and Spigot/Purpur/Bukkit 26.2+ was not tested. Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if installed; Spigot, Purpur and Bukkit-based cores use PacketEvents.
 
 ## Links
 

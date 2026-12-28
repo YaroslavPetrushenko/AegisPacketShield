@@ -4,6 +4,49 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.8.0] - 2026-12-28
+
+### Changed
+
+- **Expanded supported/validated matrix for Minecraft 26.2–26.4.1.** Live compatibility
+  validation now covers:
+  - Paper **26.2** (build 135), **26.3** (build 278), **26.4** (build 71) and **26.4.1** (build 93);
+  - Folia **26.2** (build 7) and **26.3** (build 31); no Folia 26.4/26.4.1 build exists.
+- Documentation, plugin metadata and Modrinth version coverage now list 26.2, 26.3, 26.4 and
+  26.4.1; the compatibility matrix and honest limitations distinguish native join/exploit coverage
+  from the broader multi-family payload suite, which remains validated through 26.1.2.
+- Removed the obsolete "26.2–26.4 outside the live matrix / Paper 26.4 smoke-only" caveats and
+  clarified that 26.2+ validation used `@wp2508/minecraft-protocol` 1.69.10 as a test-only offline
+  client (not bundled).
+- Documentation converted `26.1.2`-specific product descriptions to `26.x` where the supported
+  platform is described, while keeping per-version validation details explicit.
+
+### Notes
+
+- **No protection runtime logic changed from 2.7.0/2.6.0.** The 2.8.0 jar differs in version
+  metadata and bundled config header; the 62 unit tests and earlier functional/proxy/benchmark
+  evidence remain applicable.
+- The 26.2+ live checks cover startup/native Netty runtime, API service state, `/aps status`,
+  API block/unblock, status ping through connection/frame guard, real protocol join, an accepted
+  normal position packet, rejection/kick for an oversized `rename-item-length` payload with API
+  `payload=1`, clean stop and no plugin exceptions.
+- Spigot/Purpur/Bukkit compatibility on 26.2+ was not tested. Folia 26.4 was not available.
+- The committed benchmark baseline remains the 2.7.0 Paper 1.21.11 report; no performance changes
+  are claimed in 2.8.0.
+
+### Validation
+
+- **62 unit tests** pass on the final 2.8.0 build.
+- Six fresh servers on **Java 25.0.5.1**, each **14/14** checks (**84/84** total):
+  - Paper 26.2 build 135: 14/14;
+  - Paper 26.3 build 278: 14/14;
+  - Paper 26.4 build 71: 14/14;
+  - Paper 26.4.1 build 93: 14/14;
+  - Folia 26.2 build 7: 14/14;
+  - Folia 26.3 build 31: 14/14.
+- Real joins and `rename-item-length` rejection were observed on all six servers, with API
+  `payload=1` after each exploit and no plugin exceptions.
+
 ## [2.7.0] - 2026-12-28
 
 ### Added
@@ -418,6 +461,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.8.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.8.0
 [2.7.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.7.0
 [2.6.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.6.0
 [2.5.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.5.0

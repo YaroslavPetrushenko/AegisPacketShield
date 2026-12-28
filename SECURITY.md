@@ -4,9 +4,10 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.7.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; v2.6 protection core plus the reproducible benchmark suite |
-| 2.7.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; v2.6 protection core plus the reproducible benchmark suite |
-| 2.6.0 | Same supported cores as 2.7.0 | Superseded; same protection logic, no benchmark suite |
+| 2.8.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; v2.6 protection core, reproducible benchmark suite and 26.2–26.4.1 live checks |
+| 2.8.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; 26.2+ compatibility runtime not tested |
+| 2.7.0 | Same supported cores as 2.8.0 | Superseded; no 26.2–26.4.1 live validation matrix |
+| 2.6.0 | Same supported cores as 2.7.0 | Superseded; same protection logic, no benchmark suite or 26.2+ validation |
 | 2.5.0 | Same supported cores as 2.6.0 | Superseded; no proxy-aware client identity |
 | 2.4.0 | Same supported cores as 2.5.0 | Superseded; no adaptive anti-bot or proxy identity |
 | 2.3.0 | Same supported cores as 2.4.0 | Superseded; no public API, history GUI or adaptive anti-bot |
@@ -59,6 +60,13 @@ protection runtime from 2.6.0. Benchmark results are host-specific synthetic mea
 security certification or universal performance ranking. The harness never downloads LPX
 AntiPacketExploit; a licensed official jar must be supplied explicitly, and the committed baseline
 report marks LPX as not run.
+
+Version 2.8.0 adds live compatibility validation for Paper 26.2/26.3/26.4/26.4.1 and Folia
+26.2/26.3 on Java 25.0.5.1 and does not change the protection runtime from 2.7.0/2.6.0. Each of the
+six servers passed startup/native runtime, API, `/aps status`, blocklist, status-ping, real join,
+normal position and oversized `rename-item-length` checks with clean shutdown. The full multi-family
+payload suite remains validated through 26.1.2. No Folia 26.4 build was published, and
+Spigot/Purpur/Bukkit 26.2+ was not tested.
 
 ## Reporting a vulnerability
 
