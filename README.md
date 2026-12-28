@@ -42,7 +42,8 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 - **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic mode.
 - **Frame/packet-size guard:** both runtimes enforce compressed and declared decompressed size caps before zlib, then enforce decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget. Native mode does the second stage before packet decoding; compatibility mode (Spigot/Purpur/Bukkit and fallback) does it through PacketEvents events.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
-- **Operations:** `/aps status`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; rate-limited staff alerts and a content-free debug log.
+- **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
+- **Developer API:** a public `AegisPacketShieldApi` service with live counters, recent violations, blocklist access and block/unblock control; available from both runtimes with async/Folia-safe methods.
 - **Fail-closed:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with a clear log message instead of leaving the server silently unprotected.
 - **No bundled runtime dependencies:** the same jar stays small; PacketEvents is used as a separate plugin when needed.
 
@@ -65,25 +66,25 @@ Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEven
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 (or Java 25 for 26.1.2) and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.3.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.4.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.3.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.3.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.4.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.4.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.3.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.4.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.3.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.3.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.4.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.4.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -98,6 +99,7 @@ Main command: `/aegisps` — aliases `/aps`, `/ag`.
 |---|---|---|
 | `/aps help` | Show available subcommands | — |
 | `/aps status` | TPS, online players, sessions, protection state and counters | `aegisps.command.status` |
+| `/aps gui` | Open the recent-violations and blocked-IPs GUI | `aegisps.command.status` |
 | `/aps reload` | Reload `config.yml` and `messages.yml`; old settings stay on error | `aegisps.command.reload` |
 | `/aps alerts` | Toggle security alerts for yourself (persisted) | `aegisps.alerts` |
 | `/aps banip <ip> [duration\|perm] [reason]` | Block an IP and kick matching sessions | `aegisps.command.banip` |
@@ -110,12 +112,28 @@ Durations: `30s`, `10m`, `2h`, `7d`, `2w`, combinations like `1h30m`, or `perm`/
 
 IPv6 is grouped by `connection-guard.ipv6-prefix-length` (`/64` default), so `/aps banip 2001:db8:1:2::10 perm` blocks the whole `2001:db8:1:2:0:0:0:0/64` group.
 
+## Developer API
+
+Since 2.4.0, add-ons can read metrics, recent violations and the blocklist, manage blocks, and open the operator GUI through a registered service:
+
+```java
+AegisPacketShieldApi api = Bukkit.getServicesManager().load(AegisPacketShieldApi.class);
+if (api != null && api.isActive()) {
+    AegisMetrics metrics = api.metrics();
+    List<ViolationRecord> recent = api.recentViolations(20);
+    api.blockIp("203.0.113.7", Duration.ofMinutes(10), "Under attack");
+    api.openHistoryGui(player);
+}
+```
+
+The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
+
 ## Permissions
 
 | Permission | Purpose | Default |
 |---|---|---|
 | `aegisps.admin` | Parent of all command and alert permissions | OP |
-| `aegisps.command.status` | `/aps status` | false |
+| `aegisps.command.status` | `/aps status`, `/aps gui` | false |
 | `aegisps.command.reload` | `/aps reload` | false |
 | `aegisps.command.banip` | `/aps banip`, `unbanip`, `listips` | false |
 | `aegisps.command.debug` | `/aps debug` | false |
@@ -143,7 +161,7 @@ Key settings (defaults):
 | `attack-mode.activation-threshold` / `frame-drop-threshold` | `25` / `500` | Overload counts that enable attack mode |
 | `attack-mode.window-seconds` / `duration-seconds` | `10` / `30` | Detection window and duration |
 | `frame-guard.max-frame-bytes` | `524288` | Maximum decompressed packet/frame size (hard cap 2 MiB) |
-| `frame-guard.max-compressed-frame-bytes` | `524288` | Compressed payload cap enforced before zlib in native mode; old configs default it to `max-frame-bytes` |
+| `frame-guard.max-compressed-frame-bytes` | `524288` | Compressed payload cap enforced before zlib (both runtimes); old configs default it to `max-frame-bytes` |
 | `frame-guard.frames-per-second` / `frame-burst` | `100.0` / `200` | Per-session frame/packet rate |
 | `frame-guard.bytes-per-second` / `byte-burst` | `524288.0` / `2097152` | Per-session receive rate |
 | `frame-guard.global-frames-per-second` / `global-frame-burst` | `100000.0` / `200000` | Server-wide budget |
@@ -179,6 +197,8 @@ Version 2.0.0 adds the PacketEvents compatibility runtime and was tested through
 
 Version 2.3.0 makes the native Netty runtime auto-selected on Paper/Folia 1.21.x and 26.x without PacketEvents. Live validation on the 2.3.0 build: **32 unit tests**; native smoke **12/12** on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2, and on Folia 1.21.11 and 26.1.2; native packet probes **12/12** on Folia 1.21.11 and 26.1.2 (command rate, edit-book pages, custom payload and brand length); Folia 1.21.11 with PacketEvents installed **11/11** with native selected; Spigot 1.21.11 auto-selected compatibility and passed **11/11**. Earlier validation: 2.1.0 added Folia support and native pre-zlib; 2.2.0 extended pre-zlib to the compatibility runtime, with **10/10** on native Paper 1.21.1 and **11/11** each on Folia 1.21.11, Folia 26.1.2 and Spigot 1.21.11.
 
+Version 2.4.0 adds the public `AegisPacketShieldApi` service, a bounded 256-entry content-free violation history and the `/aps gui` operator menu. Live validation on the 2.4.0 build: **34 unit tests**; the observability suite passed **11/11** on both Paper 1.21.11 and Folia 1.21.11 (service registration, live metrics, recent-violation history, block/isBlocked/blockedIps/unblock, GUI open, GUI click re-render, clean stop and no plugin exceptions).
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -188,6 +208,7 @@ Version 2.3.0 makes the native Netty runtime auto-selected on Paper/Folia 1.21.x
 - Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
 - `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
 - Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
+- The API's in-memory violation history holds the latest **256** content-free packet/frame/compression violations (newest first); it is not the full alerts database and is not persisted across restarts.
 - **Pre-zlib detection depends on the compression setup path.** Paper/Folia expose the compression event; Spigot/Bukkit are handled through PacketEvents' outbound `SET_COMPRESSION` event. If a custom fork changes either path, the post-decompression frame guard stays active but the pre-zlib guard may not install; verify custom forks.
 - Native mode is tested on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2, and on Folia 1.21.11 and 26.1.2. Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if it is installed; Spigot/Purpur/Bukkit-based cores always use the compatibility runtime. Packet guards on untested versions are best-effort until validated.
 - Paper 26.4 (Java 25) was smoke-tested for startup and runtime initialization only. Live join and payload suites were not run on 26.2–26.4 because the protocol test client did not support those versions; treat them as untested until confirmed on your build.
@@ -206,9 +227,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.3.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.4.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**32**) cover the token bucket (bursts, refill, fractional rates, multi-permit and concurrency), IPv4/IPv6 grouping, duration parsing/formatting, strict config validation, nested packet classification, native brand-length decoding (both ByteBuf and byte[] payload data), and pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries). Live checks are described under [Security validation](#security-validation).
+Unit tests (**34**) cover the token bucket (bursts, refill, fractional rates, multi-permit and concurrency), IPv4/IPv6 grouping, duration parsing/formatting, strict config validation, nested packet classification, native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), and the bounded violation-history ring buffer. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 
@@ -220,6 +241,7 @@ AegisPacketShield/
 ├─ SECURITY.md
 ├─ LICENSE
 ├─ assets/                         # icon, banner and gallery images
+├─ docs/API.md                     # public service API reference
 ├─ modrinth.md                     # Modrinth project body
 ├─ scripts/generate_assets.py      # reproducible Pillow asset generator
 ├─ .github/workflows/build.yml     # CI + jar artifact

@@ -3,12 +3,16 @@ package dev.aegisps.compat;
 import com.github.retrooper.packetevents.PacketEvents;
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.RuntimeHandle;
+import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
+import dev.aegisps.guard.GuardMetrics;
+import dev.aegisps.guard.IpBlockStore;
 import dev.aegisps.log.PacketDebugLogger;
 import dev.aegisps.util.ServerScheduling;
 import org.bukkit.command.PluginCommand;
 
 import java.io.File;
+import java.util.List;
 
 /** Starts the PacketEvents compatibility runtime and its command/listener. */
 public final class CompatBootstrap implements RuntimeHandle {
@@ -71,6 +75,51 @@ public final class CompatBootstrap implements RuntimeHandle {
     @Override
     public String modeName() {
         return "packetevents-compat";
+    }
+
+    @Override
+    public boolean isActive() {
+        return runtime.isActive();
+    }
+
+    @Override
+    public GuardMetrics metrics() {
+        return runtime.metrics();
+    }
+
+    @Override
+    public int sessionCount() {
+        return runtime.sessionCount();
+    }
+
+    @Override
+    public int ipv6PrefixLength() {
+        return runtime.settings().connectionGuard().ipv6PrefixLength();
+    }
+
+    @Override
+    public List<ViolationRecord> recentViolations(int limit) {
+        return runtime.recentViolations(limit);
+    }
+
+    @Override
+    public List<IpBlockStore.BlockEntry> blockedIps() {
+        return runtime.blockedIps();
+    }
+
+    @Override
+    public boolean isBlocked(String ipKey) {
+        return runtime.isBlocked(ipKey);
+    }
+
+    @Override
+    public boolean blockIp(String ipKey, long expiresAtMillis, String reason) {
+        return runtime.blockIp(ipKey, expiresAtMillis, reason);
+    }
+
+    @Override
+    public boolean unblockIp(String ipKey) {
+        return runtime.unblockIp(ipKey);
     }
 
     @Override

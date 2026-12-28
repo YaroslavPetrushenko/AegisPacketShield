@@ -1,10 +1,15 @@
 package dev.aegisps;
 
+import dev.aegisps.api.AegisPacketShieldApi;
 import dev.aegisps.config.Settings;
 import dev.aegisps.compat.CompatBootstrap;
+import dev.aegisps.gui.HistoryGui;
 import dev.aegisps.log.PacketDebugLogger;
+import dev.aegisps.util.ServerScheduling;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -22,6 +27,8 @@ import java.util.logging.Level;
 public final class AegisPacketShieldPlugin extends JavaPlugin {
     private RuntimeHandle handle;
     private PacketDebugLogger debugLogger;
+    private AegisPacketShieldApi api;
+    private HistoryGui historyGui;
 
     @Override
     public void onEnable() {
@@ -68,6 +75,11 @@ public final class AegisPacketShieldPlugin extends JavaPlugin {
                 started = CompatBootstrap.start(this, settings, debugLogger);
             }
             handle = started;
+            api = new AegisApiImpl(this);
+            getServer().getServicesManager().register(
+                    AegisPacketShieldApi.class, api, this, ServicePriority.Normal);
+            historyGui = new HistoryGui(this);
+            getServer().getPluginManager().registerEvents(historyGui, this);
             getLogger().info("AegisPacketShield " + getDescription().getVersion()
                     + " enabled in " + handle.modeName() + " mode.");
         } catch (Throwable failure) {
@@ -83,6 +95,16 @@ public final class AegisPacketShieldPlugin extends JavaPlugin {
     }
 
     private void cleanup() {
+        AegisPacketShieldApi currentApi = api;
+        api = null;
+        if (currentApi != null) {
+            try {
+                getServer().getServicesManager().unregister(AegisPacketShieldApi.class, currentApi);
+            } catch (Throwable failure) {
+                getLogger().log(Level.FINE, "AegisPacketShield: API service was already unregistered", failure);
+            }
+        }
+        historyGui = null;
         RuntimeHandle current = handle;
         handle = null;
         if (current != null) {
@@ -105,6 +127,23 @@ public final class AegisPacketShieldPlugin extends JavaPlugin {
             } catch (Throwable failure) {
                 getLogger().log(Level.WARNING, "AegisPacketShield: failed to close the debug logger", failure);
             }
+        }
+    }
+
+    /** Public service API (also registered with Bukkit's ServicesManager). */
+    public AegisPacketShieldApi api() {
+        return api;
+    }
+
+    RuntimeHandle currentRuntime() {
+        return handle;
+    }
+
+    /** Opens the operator history GUI on the player's owning thread. */
+    public void openHistoryGui(Player player) {
+        HistoryGui gui = historyGui;
+        if (gui != null && isEnabled()) {
+            ServerScheduling.runForPlayer(this, player, () -> gui.open(player));
         }
     }
 

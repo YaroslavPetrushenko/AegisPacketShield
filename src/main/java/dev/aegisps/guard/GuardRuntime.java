@@ -2,6 +2,7 @@ package dev.aegisps.guard;
 
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.alert.AlertService;
+import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
 import dev.aegisps.log.PacketDebugLogger;
@@ -14,6 +15,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.io.File;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -41,6 +43,7 @@ public final class GuardRuntime {
     private final PacketDebugLogger debugLogger;
     private final IpBlockStore blockStore;
     private final ConnectionGuard guard;
+    private final ViolationLog violations = new ViolationLog(ViolationLog.DEFAULT_CAPACITY);
     private final Set<ConnectionSession> sessions = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean bindingWarned = new AtomicBoolean();
     private final AtomicLong lastInspectionWarning = new AtomicLong(Long.MIN_VALUE);
@@ -109,6 +112,14 @@ public final class GuardRuntime {
         return blockStore.list(System.currentTimeMillis());
     }
 
+    public boolean isBlocked(String ipKey) {
+        return blockStore.isBlocked(ipKey, System.currentTimeMillis());
+    }
+
+    public List<ViolationRecord> recentViolations(int limit) {
+        return violations.recent(limit);
+    }
+
     /**
      * Called on the Netty event loop from GuardChannelInitializer. Registers
      * the session for cleanup as soon as the channel's close future fires.
@@ -138,6 +149,7 @@ public final class GuardRuntime {
             session.closeNow();
             return;
         }
+        violations.add(new ViolationRecord(Instant.now(), session.playerName(), session.ipKey(), check, detail));
         Settings settings = guard.settings();
         if (session.ipTracked() && settings.connectionGuard().autoBlock().enabled()
                 && settings.connectionGuard().autoBlock().blockOnPacketViolation()) {

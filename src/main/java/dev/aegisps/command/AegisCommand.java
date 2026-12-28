@@ -32,7 +32,7 @@ import java.util.Locale;
 public final class AegisCommand implements CommandExecutor, TabCompleter {
     private static final int LIST_PAGE_SIZE = 8;
     private static final List<String> SUBCOMMANDS = List.of(
-            "help", "status", "reload", "alerts", "banip", "unbanip", "listips", "debug", "panic");
+            "help", "status", "gui", "reload", "alerts", "banip", "unbanip", "listips", "debug", "panic");
 
     private final AegisPacketShieldPlugin plugin;
     private final GuardRuntime runtime;
@@ -52,6 +52,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "status" -> status(sender);
+            case "gui" -> gui(sender);
             case "reload" -> reload(sender);
             case "alerts" -> alerts(sender);
             case "banip" -> banIp(sender, args);
@@ -84,6 +85,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
     private void help(CommandSender sender) {
         send(sender, "help-header");
         sendPlainIf(sender, "aegisps.command.status", "help-status");
+        sendPlainIf(sender, "aegisps.command.status", "help-gui");
         sendPlainIf(sender, "aegisps.command.reload", "help-reload");
         sendPlainIf(sender, "aegisps.alerts", "help-alerts");
         sendPlainIf(sender, "aegisps.command.banip", "help-banip");
@@ -160,6 +162,17 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
             String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             send(sender, "reload-failed", "error", reason);
         }
+    }
+
+    private void gui(CommandSender sender) {
+        if (!require(sender, "aegisps.command.status")) {
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            send(sender, "player-only");
+            return;
+        }
+        plugin.openHistoryGui(player);
     }
 
     private void alerts(CommandSender sender) {
@@ -404,7 +417,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
     private static String permissionFor(String sub) {
         return switch (sub) {
             case "help" -> null;
-            case "status" -> "aegisps.command.status";
+            case "status", "gui" -> "aegisps.command.status";
             case "reload" -> "aegisps.command.reload";
             case "alerts" -> "aegisps.alerts";
             case "banip", "unbanip", "listips" -> "aegisps.command.banip";

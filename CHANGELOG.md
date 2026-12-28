@@ -4,6 +4,41 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-28
+
+### Added
+
+- **Public service API** in `dev.aegisps.api`: `AegisPacketShieldApi`, `AegisMetrics`,
+  `ViolationRecord` and `BlockedIp`. It is registered with Bukkit's `ServicesManager` (and exposed via
+  `AegisPacketShieldPlugin#api()`) and provides runtime mode, active state, counter snapshots,
+  newest-first recent violations, active IP blocks, block/unblock/isBlocked control and opening the
+  operator history GUI. Methods are safe from async and Folia threads.
+- **Bounded recent-violation history** (`ViolationLog`, latest 256 records, newest first) populated by
+  both runtimes for packet, frame and compression violations. Records contain content-free metadata
+  only (timestamp, player name, IP guard key, check name and detail).
+- **`/aps gui` operator menu** (permission `aegisps.command.status`) with paginated **Recent
+  violations** and **Blocked IPs** views, a view toggle, refresh, close and a read-only click/drag
+  handler. It opens through the player's owning Folia region scheduler on Folia.
+- `help-gui` in `messages.yml` and API reference documentation in `docs/API.md`.
+- Unit tests for violation-history ordering, capacity trimming, null handling and non-positive limits.
+
+### Validation
+
+- **34 unit tests** pass.
+- Observability suite on Paper 1.21.11 and Folia 1.21.11: **11/11** on each. It verified API service
+  registration, runtime mode, live metrics, a real `rename-item-length` violation in the history,
+  `blockIp`/`isBlocked`/`blockedIps`/`unblockIp`, GUI opening via `open_window`, and a `window_click`
+  on the view toggle producing a re-render. Both servers stopped cleanly with no plugin exceptions.
+- Prior native, Folia, Spigot and PacketEvents compatibility validation remains valid.
+
+### Notes
+
+- Violation history is in memory only, capped at the latest 256 packet/frame/compression violations and
+  is not a replacement for the persistent blocklist or the content-free packet-debug log.
+- `blockIp` from the API updates the persistent blocklist immediately but does not kick players
+  already online; `/aps banip` remains the command for a block plus immediate kick.
+- The GUI is read-only; block changes still use `/aps banip`, `/aps unbanip` or the API.
+
 ## [2.3.0] - 2026-12-28
 
 ### Added
@@ -201,6 +236,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.4.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.4.0
 [2.1.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.1.0
 [1.0.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.1
 [1.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.0

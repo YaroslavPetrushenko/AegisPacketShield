@@ -26,7 +26,8 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 - **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic.
 - **Packet/frame guard:** both runtimes reject oversized compressed/declared frames before zlib, then enforce max decompressed size, per-session frame and byte rate, server-wide budget, and an immediate overload signal. Native Paper/Folia runs the frame guard before packet decoding; the compatibility runtime runs it through PacketEvents.
 - **Packet guard:** 34 configurable packet-family limits plus payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
-- **Operations:** `/aps status`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; rate-limited staff alerts and a content-free debug log.
+- **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
+- **Developer API:** a public `AegisPacketShieldApi` service for live metrics, recent violations, blocklist access and block/unblock control, safe from async and Folia threads.
 - **Fail-closed startup:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with an explanatory log message.
 
 ## Compatibility matrix
@@ -46,14 +47,14 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 ### Paper/Folia 1.21.x and 26.x (zero dependencies)
 
 1. Install Java 21 (or Java 25 for 26.1.2) and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.3.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.4.0.jar` into `plugins/`.
 3. Restart. Check the console for `enabled in native-netty mode`.
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
 
 1. Install Java 21 (1.21.x) or Java 25 (26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/`.
-3. Put `AegisPacketShield-2.3.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.4.0.jar` into `plugins/` and restart.
 4. Confirm the console reports `enabled in packetevents-compat mode`.
 
 If PacketEvents is absent on a server that needs it, AegisPacketShield disables itself and prints the exact requirement.
@@ -67,6 +68,7 @@ Main command `/aegisps` — aliases `/aps`, `/ag`.
 | Command | Purpose | Permission |
 |---|---|---|
 | `/aps status` | TPS, sessions, protection state and counters | `aegisps.command.status` |
+| `/aps gui` | Open the recent-violations and blocked-IPs GUI | `aegisps.command.status` |
 | `/aps reload` | Reload config and messages | `aegisps.command.reload` |
 | `/aps alerts` | Toggle alerts for yourself | `aegisps.alerts` |
 | `/aps banip <ip> [duration\|perm] [reason]` | Block an IP and kick matching sessions | `aegisps.command.banip` |
@@ -75,6 +77,20 @@ Main command `/aegisps` — aliases `/aps`, `/ag`.
 | `/aps panic [on\|off] [seconds]` | Reject new non-whitelisted connections; `off` also clears attack mode | `aegisps.command.panic` |
 
 `aegisps.admin` grants all of the above by default (OP). `aegisps.bypass` (or `packet-guard.bypass-players`) exempts a trusted player from packet guard only; connection and frame limits still apply.
+
+## Developer API
+
+Add-ons can load the registered service with `Bukkit.getServicesManager().load(AegisPacketShieldApi.class)`:
+
+```java
+AegisPacketShieldApi api = Bukkit.getServicesManager().load(AegisPacketShieldApi.class);
+AegisMetrics metrics = api.metrics();
+List<ViolationRecord> recent = api.recentViolations(20);
+api.blockIp("203.0.113.7", Duration.ofMinutes(10), "Under attack");
+api.openHistoryGui(player);
+```
+
+All methods are thread-safe for async/Folia use. The violation history keeps the latest 256 content-free packet/frame/compression violations in memory. `blockIp` does not kick sessions already online; use `/aps banip` for that. Full reference: [docs/API.md](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/docs/API.md).
 
 ## Defaults that work out of the box
 
@@ -107,6 +123,8 @@ The native runtime was attacked as an external client on Paper 1.21.1 build 133:
 Version 2.0.0 adds the PacketEvents compatibility runtime and passed live smoke tests across Paper 1.21.1 (native and PacketEvents), Paper 1.21.4, 1.21.8, 1.21.11 and 26.1.2, plus Spigot 1.21.1, 1.21.11 and 26.1.2. Dedicated PacketEvents payload suites passed 10/10 on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
 
 Version 2.1.0 added Folia support and native pre-zlib validation; version 2.2.0 extended pre-zlib validation to the PacketEvents compatibility runtime (Paper/Folia compression events; PacketEvents `SET_COMPRESSION` on Spigot/Bukkit). Version 2.3.0 makes native Netty the auto-selected backend on Paper/Folia without PacketEvents. Live validation on 2.3.0: 32 unit tests; 12/12 native smoke on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and Folia 1.21.11/26.1.2; 12/12 native packet probes on Folia 1.21.11 and 26.1.2; 11/11 on Folia 1.21.11 with PacketEvents installed (native selected); 11/11 on Spigot 1.21.11 auto-selecting compatibility. A newly supported byte[] brand payload path keeps the client-brand limit active on 1.21.11 and 26.1.2.
+
+Version 2.4.0 adds the public `AegisPacketShieldApi` service, the bounded recent-violation history and the `/aps gui` operator menu. Live validation on the 2.4.0 build: 34 unit tests; the observability suite passed 11/11 on both Paper 1.21.11 and Folia 1.21.11 (service lookup, live metrics, violation history, block/isBlocked/blockedIps/unblock, GUI open and click re-render, clean stop and no plugin exceptions).
 
 Read the [full validation and setup guide](https://github.com/YaroslavPetrushenko/AegisPacketShield#security-validation).
 

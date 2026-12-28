@@ -1,8 +1,32 @@
 package dev.aegisps;
 
+import dev.aegisps.api.ViolationRecord;
+import dev.aegisps.guard.GuardMetrics;
+import dev.aegisps.guard.IpBlockStore;
+
+import java.util.List;
+
 /** Lifecycle abstraction for the native Paper runtime and the PacketEvents compatibility runtime. */
 public interface RuntimeHandle {
     String modeName();
+
+    boolean isActive();
+
+    GuardMetrics metrics();
+
+    int sessionCount();
+
+    int ipv6PrefixLength();
+
+    List<ViolationRecord> recentViolations(int limit);
+
+    List<IpBlockStore.BlockEntry> blockedIps();
+
+    boolean isBlocked(String ipKey);
+
+    boolean blockIp(String ipKey, long expiresAtMillis, String reason);
+
+    boolean unblockIp(String ipKey);
 
     /** Stops accepting work and detaches hooks/listeners. Must be safe to call more than once. */
     void deactivate();

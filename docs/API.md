@@ -1,0 +1,102 @@
+# AegisPacketShield API
+
+Since **2.4.0**, AegisPacketShield exposes a small public service API for
+operator tooling, dashboards and add-ons. It is available in both runtimes
+(native Netty on Paper/Folia and PacketEvents compatibility on Spigot,
+Purpur and Bukkit-based cores).
+
+The API is read/write for the IP blocklist and read-only for counters and
+recent violations. It never exposes raw packet payloads or chat contents.
+
+## Obtaining the API
+
+Recommended: load the service from Bukkit's `ServicesManager`.
+
+```java
+AegisPacketShieldApi api = Bukkit.getServicesManager()
+        .load(AegisPacketShieldApi.class);
+if (api == null || !api.isActive()) {
+    // AegisPacketShield is not enabled or failed to start.
+}
+```
+
+You can also use `AegisPacketShieldPlugin#api()` when you already depend on
+the plugin. The service is registered during `onEnable` and unregistered
+during `onDisable`.
+
+Add `softdepend: [AegisPacketShield]` to your plugin and check for `null`
+before use.
+
+## Methods
+
+| Method | Description |
+|---|---|
+| `runtimeMode()` | `native-netty`, `packetevents-compat`, or `inactive`. |
+| `isActive()` | Whether the protection runtime is currently active. |
+| `metrics()` | Immutable `AegisMetrics` snapshot of the `/aps status` counters. |
+| `recentViolations(int limit)` | Up to `limit` newest-first `ViolationRecord` entries; non-positive returns an empty list. |
+| `blockedIps()` | Active `BlockedIp` entries, oldest first; expired entries are excluded. |
+| `isBlocked(String ipOrGuardKey)` | Checks an IPv4 address, IPv6 address (grouped by the configured prefix), or an already-normalized guard key. |
+| `blockIp(String ipOrGuardKey, Duration duration, String reason)` | Adds or replaces a block. `null`/zero/negative duration means permanent. Returns `true` when the active runtime accepts it. |
+| `unblockIp(String ipOrGuardKey)` | Removes a block and returns `true` when an active entry existed. |
+| `openHistoryGui(Player player)` | Opens the operator GUI on the player's owning thread. Safe from any thread. |
+
+### Threading
+
+All API methods are safe to call from async threads and from Folia region
+threads. `openHistoryGui` schedules the actual inventory open on the player's
+owning thread. `blockIp`/`unblockIp` update the persistent blocklist
+immediately but **do not kick players who are already online**; use
+`/aps banip` when a ban must also disconnect matching sessions.
+
+### Data types
+
+- `AegisMetrics` — immutable snapshot of accepted/rejected connections, frame
+  and packet counters, payload/rate violations, auto-blocks and attack-mode
+  starts.
+- `ViolationRecord` — `timestamp`, `player`, `ipGuardKey`, `check`, `detail`.
+  Details are content-free (lengths, counts and check names only).
+- `BlockedIp` — `ipGuardKey`, `reason`, `createdAt`, `expiresAt` (null for a
+  permanent block).
+- The in-memory violation history is bounded to the latest **256** records;
+  it is not persisted across restarts and does not replace `blocked-ips.yml`.
+
+## Example
+
+```java
+AegisPacketShieldApi api = Bukkit.getServicesManager()
+        .load(AegisPacketShieldApi.class);
+if (api != null && api.isActive()) {
+    AegisMetrics metrics = api.metrics();
+    long rejected = metrics.connectionsRejected();
+    int recent = api.recentViolations(10).size();
+
+    api.blockIp("203.0.113.7", Duration.ofMinutes(15), "Under packet flood");
+    boolean blocked = api.isBlocked("203.0.113.7");
+    // Later:
+    api.unblockIp("203.0.113.7");
+}
+```
+
+`blockIp` accepts normal IP literals. IPv6 addresses are grouped using
+`connection-guard.ipv6-prefix-length` (default `/64`), the same key used by
+the plugin's own commands and blocklist file.
+
+## Operator GUI
+
+`/aps gui` (permission `aegisps.command.status`) opens the same read-only GUI
+that `openHistoryGui` uses:
+
+- **Recent violations** — newest first, with player, IP guard key, check,
+  detail and timestamp.
+- **Blocked IPs** — reason, creation time and expiry.
+
+Use the compass button to switch views, the arrows to page through records,
+the emerald to refresh and the barrier to close. All clicks and drags in the
+menu are cancelled; player inventories are never modified.
+
+## Versioning
+
+The API was introduced in 2.4.0. It follows the plugin's semantic version:
+additions may appear in minor releases, and incompatible changes will only
+be made in a major release.

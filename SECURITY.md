@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.3.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; zero PacketEvents dependency |
-| 2.3.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested |
+| 2.4.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; zero PacketEvents dependency; public API and history GUI |
+| 2.4.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; public API and history GUI |
+| 2.3.0 | Same supported cores as 2.4.0 | Superseded; no public API or history GUI |
 | 2.2.0 | Paper/Folia/Purpur/Spigot/Bukkit-based 1.21.x and 26.1.2 with PacketEvents 2.15.1+ | Superseded; pre-zlib guard compatibility layer |
 | 2.1.0 | Same compatibility matrix as 2.2.0 | Superseded; pre-zlib guard was native-only |
 | 2.0.0 | Paper/Purpur/Spigot/Bukkit 1.21.x and 26.1.2 with PacketEvents 2.15.1+ | Superseded; prior release remains under MIT |
@@ -22,6 +23,12 @@ relies on PacketEvents 2.15.1+ for protocol mapping; a wrapper failure passes th
 rate-limited warning while rate limits and packet-size limits remain active. On Folia, alerts and player
 kicks are dispatched through region/entity schedulers. Missing PacketEvents on a compatibility-only
 server fails closed; the native runtime needs no external plugin.
+
+Version 2.4.0 registers an in-process public API service and adds a read-only history GUI. The API
+returns content-free violation metadata, counters and the IP blocklist; it never exposes chat,
+command, book or sign contents. Any plugin loaded on the server can obtain the API through Bukkit's
+`ServicesManager`, so only install plugins you trust. The GUI requires `aegisps.command.status`;
+clicks and drags in it are cancelled and it never edits player inventories.
 
 ## Reporting a vulnerability
 
@@ -45,8 +52,9 @@ coordinated release before public disclosure.
 - Ways to make the plugin fail open during startup, `/aps reload`, `attack mode`, `panic mode` or
   IP blocking.
 - Unbounded memory, disk or CPU growth caused by a remote client through the plugin's own logic.
-- Permission bypasses in `/aegisps` / `/aps` commands or alert delivery.
-- Injection or leakage through alerts, kick screens, debug logs or persisted files.
+- Permission bypasses in `/aegisps` / `/aps` commands, the history GUI or alert delivery.
+- Injection or content leakage through alerts, kick screens, debug logs, persisted files, the public
+  API or the history GUI.
 
 ## Out of scope
 

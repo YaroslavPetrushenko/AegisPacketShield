@@ -43,6 +43,7 @@ panic-usage: "<gray>Usage: <white>/aps panic <on|off> [seconds]</white></gray>"
 
 help-header: "<gray>AegisPacketShield commands:</gray>"
 help-status: "<dark_gray>•</dark_gray> <white>/aps status</white> <dark_gray>—</dark_gray> <gray>protection state and counters</gray>"
+help-gui: "<dark_gray>•</dark_gray> <white>/aps gui</white> <dark_gray>—</dark_gray> <gray>open recent-violation and IP-blocklist GUI</gray>"
 help-reload: "<dark_gray>•</dark_gray> <white>/aps reload</white> <dark_gray>—</dark_gray> <gray>reload config.yml and messages.yml</gray>"
 help-alerts: "<dark_gray>•</dark_gray> <white>/aps alerts</white> <dark_gray>—</dark_gray> <gray>toggle security alerts</gray>"
 help-banip: "<dark_gray>•</dark_gray> <white>/aps banip <ip> [duration|perm] [reason]</white> <dark_gray>—</dark_gray> <gray>block an IP address</gray>"

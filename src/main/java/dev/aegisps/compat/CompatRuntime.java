@@ -9,10 +9,12 @@ import com.github.retrooper.packetevents.protocol.ConnectionState;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.User;
 import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
 import dev.aegisps.guard.GuardMetrics;
 import dev.aegisps.guard.IpBlockStore;
 import dev.aegisps.guard.TokenBucket;
+import dev.aegisps.guard.ViolationLog;
 import dev.aegisps.log.PacketDebugLogger;
 import dev.aegisps.util.IpUtils;
 import dev.aegisps.util.ServerScheduling;
@@ -29,6 +31,7 @@ import java.io.Reader;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
@@ -59,6 +62,7 @@ public final class CompatRuntime {
     private final CompatAlertService alerts;
     private final IpBlockStore blocks;
     private final ConcurrentHashMap<String, IpState> ipStates = new ConcurrentHashMap<>();
+    private final ViolationLog violations = new ViolationLog(ViolationLog.DEFAULT_CAPACITY);
     private final AtomicLong activeConnections = new AtomicLong();
     private final AtomicLong lastCleanupNanos = new AtomicLong(Long.MIN_VALUE);
     private final Set<CompatSession> sessions = ConcurrentHashMap.newKeySet();
@@ -201,6 +205,14 @@ public final class CompatRuntime {
 
     public List<IpBlockStore.BlockEntry> blockedIps() {
         return blocks.list(System.currentTimeMillis());
+    }
+
+    public boolean isBlocked(String ipKey) {
+        return blocks.isBlocked(ipKey, System.currentTimeMillis());
+    }
+
+    public List<ViolationRecord> recentViolations(int limit) {
+        return violations.recent(limit);
     }
 
     public void evictIp(String ipKey, String kickMessage) {
@@ -403,6 +415,7 @@ public final class CompatRuntime {
             session.closeNow();
             return;
         }
+        violations.add(new ViolationRecord(Instant.now(), session.playerName(), session.ipKey(), check, detail));
         Settings current = settings;
         if (session.tracked() && current.connectionGuard().autoBlock().enabled()
                 && current.connectionGuard().autoBlock().blockOnPacketViolation()) {
