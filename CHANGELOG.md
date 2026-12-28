@@ -4,6 +4,60 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.25.0] - 2026-12-28
+
+### Fixed
+
+- **Lag-burst false kicks in the rate Violation Level (VL):** 2.24.0 added one
+  VL per dropped packet, so a legitimate client flushing many queued packets in
+  one tick could jump straight to `kick-at` and receive the false kick VL was
+  intended to prevent.
+- VL is now episode-based: at most **one VL per `episode-seconds`** (default
+  1 second), regardless of how many packets a burst drops. One VL still decays
+  per `decay-seconds`; the drop is the protection and `kick-at` is session
+  hygiene.
+- The episode gate applies in both native frame/packet handlers and the
+  PacketEvents runtime through the shared `RateViolationLevel`; reset clears the
+  gate along with the level, and rate-violation counters still count every
+  dropped packet.
+
+### Added
+
+- **`packet-guard.violation-level.episode-seconds`** (default `1`, allowed
+  `1..3600`). Configs missing only this key use 1 second; invalid values fail
+  closed with a settings error.
+- Unit coverage for one-level-per-burst, cap at `kick-at`, sustained episodes
+  with decay, reset after quiet time, config default/legacy fallback and range
+  rejection.
+
+### Changed
+
+- **Intentional rate-kick timing change from 2.24.0:** a burst now adds at most
+  one VL, so reaching the kick threshold requires episodes spread over time.
+  Payload, oversized-frame and malformed pre-zlib violations remain immediate
+  kicks and bypass VL.
+- Validation on the final 2.25.0 build: **87 unit tests** and **24/24 live
+  checks** — 12/12 on Paper 26.4.1 native and 12/12 on Purpur 26.4 with
+  PacketEvents 2.15.1. With a near-zero `rename-item` rate and burst 2, a
+  10-packet burst dropped 8 packets, awarded only 1 VL and kept the client
+  alive; three later episodes reached VL 4 and stayed alive; decay plus another
+  episode stayed below the threshold; one more episode reached VL 5 and kicked
+  with `packet-rate:rename-item`. A payload violation still kicked immediately
+  with `rename-item-length`; `/aps status` reported 21 rate violations,
+  1 payload violation, zero auto-blocks, and both runs shut down cleanly.
+- No LPX jar was used or inspected; this remains parity with publicly described
+  behavior, not an empirical head-to-head benchmark.
+
+### Documentation
+
+- Added [LPX_COMPARISON.md](LPX_COMPARISON.md): a public-evidence comparison
+  against the archived official LPX v3.7.7 page and its linked public config
+  (12 check families, 50 check blocks). It separates Aegis strengths from open
+  gaps, records what cannot be concluded without a licensed LPX jar, and defines
+  a prioritized closure plan covering item/NBT and Netty decode protection,
+  per-check VL/punish policy, printer and Geyser profiles, durable alerts and
+  webhooks, forensic logging, command/tab rules and legacy-version support.
+
 ## [2.24.0] - 2026-12-28
 
 ### Added
@@ -1197,6 +1251,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.25.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.25.0
 [2.24.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.24.0
 [2.23.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.23.0
 [2.22.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.22.0

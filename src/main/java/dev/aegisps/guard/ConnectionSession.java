@@ -163,6 +163,7 @@ public final class ConnectionSession {
 
     int recordRateViolation(Settings.RateViolationConfig config, long nowNanos) {
         return rateViolationLevel.add(1, config.kickAt(),
+                config.episodeSeconds() * 1_000_000_000L,
                 config.decaySeconds() * 1_000_000_000L, nowNanos);
     }
 

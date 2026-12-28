@@ -222,13 +222,17 @@ public record Settings(
         RateViolationConfig rateViolation;
         if (root.contains("packet-guard.violation-level")) {
             Reader violation = root.section("packet-guard.violation-level");
+            int episodeSeconds = violation.contains("episode-seconds")
+                    ? violation.integerRange("episode-seconds", 1, 3600)
+                    : 1;
             rateViolation = new RateViolationConfig(
                     violation.bool("enabled"),
                     violation.integerRange("kick-at", 1, 100),
+                    episodeSeconds,
                     violation.integerRange("decay-seconds", 1, 3600)
             );
         } else {
-            rateViolation = new RateViolationConfig(true, 5, 30);
+            rateViolation = new RateViolationConfig(true, 5, 1, 30);
         }
         PacketGuardConfig packets = new PacketGuardConfig(
                 root.bool("packet-guard.enabled"),
@@ -386,6 +390,7 @@ public record Settings(
     public record RateViolationConfig(
             boolean enabled,
             int kickAt,
+            int episodeSeconds,
             int decaySeconds
     ) {
     }

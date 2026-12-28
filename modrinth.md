@@ -29,7 +29,7 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 - **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake and per-session frame/byte/packet budgets in 5% steps down to a configurable floor, then recovers after calm. Repeat auto-blocks for the same IP escalate by a configured multiplier up to `max-block-seconds`; strike history persists in `block-strikes.yml` across restarts, is bounded by `max-strike-entries`, and a manual unban forgets it.
 - **Proxy-aware client IPs:** behind Velocity modern/legacy forwarding or BungeeCord forwarding, logged-in players use the server-forwarded real IP for the blocklist, per-IP session limit, packet auto-blocks, eviction and logs. Optional `proxy.trusted-proxies` IP/CIDR rules restrict which TCP peers may supply forwarded addresses.
 - **Packet/frame guard:** both runtimes reject oversized compressed/declared frames before zlib, then enforce max decompressed size, per-session frame and byte rate, server-wide budget, and an immediate overload signal. Native Paper/Folia runs the frame guard before packet decoding; the compatibility runtime runs it through PacketEvents.
-- **Rate Violation Level (VL):** excess rate-limited packets/frames are dropped instead of disconnecting on the first burst. Each excess packet adds 1 VL, 1 VL decays per `decay-seconds`, and the session is kicked at `kick-at` (default 5 VL / 30 s). Payload, oversize and pre-zlib violations still kick immediately; `violation-level.enabled: false` restores immediate rate kicks.
+- **Rate Violation Level (VL):** excess rate-limited packets/frames are dropped instead of disconnecting. VL advances by at most 1 per `episode-seconds` (default 1 s), so a lag burst of many dropped packets is one episode, not five false kicks. One VL decays per `decay-seconds`, and the session is kicked at `kick-at` (default 5 VL / 30 s) as a session-hygiene threshold; dropping the excess packets is the actual protection. Payload, oversize and pre-zlib violations still kick immediately; `violation-level.enabled: false` restores immediate rate kicks.
 - **Packet guard:** 34 configurable packet-family limits plus payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks, structure/jigsaw, recipe/cookie fields and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps violations`, `/aps why`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, paginated violation history, per-IP diagnostics, rate-limited staff alerts and a content-free debug log.
 - **Developer API:** a public `AegisPacketShieldApi` service for live metrics, recent violations, blocklist access and composition summaries, active strike-history summaries and block/unblock control, safe from async and Folia threads.
@@ -73,14 +73,14 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 ### Paper/Folia 1.21.x and 26.x (zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.24.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.25.0.jar` into `plugins/`.
 3. Restart. Check the console for `enabled in native-netty mode`.
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (1.21.x) or Java 25 (26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/`.
-3. Put `AegisPacketShield-2.24.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.25.0.jar` into `plugins/` and restart.
 4. Confirm the console reports `enabled in packetevents-compat mode`.
 
 If PacketEvents is absent on a server that needs it, AegisPacketShield disables itself and prints the exact requirement.
@@ -212,6 +212,10 @@ Version 2.22.0 makes manual/API mutations durable immediately: `/aps banip`, `/a
 Version 2.23.0 adds `/aps violations [page]`: console/HTTP-less access to the bounded 256-entry content-free violation history, 8 per page and newest first, showing age, player, guard key, check and content-free detail. **82 unit tests** and **48/48 live checks** (24/24 each on Paper 26.4.1 native and Purpur 26.4 auto-PacketEvents) verified ten real `rename-item-length` violations across page 1 and page 2, initial empty state, invalid-page handling, help text and clean shutdown. No packet/frame/connection/adaptive-rate-policy/strike-policy/proxy/benchmark semantics changed from 2.22.0.
 
 Version 2.24.0 adds a per-session Violation Level (VL) for rate limits, matching LPX's publicly described goal of accurate spam-packet counting without false flags. Excess rate packets/frames are dropped and add 1 VL; VL decays by 1 every `decay-seconds`; the session is kicked only at `kick-at` (default 5 VL / 30 s). Payload/oversize/pre-zlib violations remain immediate kicks; `enabled: false` restores immediate rate kicks. **85 unit tests** and **18/18 live checks** (9/9 each on Paper 26.4.1 native and Purpur 26.4 auto-PacketEvents) verified below-threshold survival, decay, kick on the fifth VL, immediate payload kick, status counters, zero auto-blocks and clean shutdown. This intentionally changes rate-kick timing from 2.23.0.
+
+Version 2.25.0 fixes the 2.24.0 VL count so a lag burst cannot add several VL at once. VL now advances by at most 1 per `episode-seconds` (default 1 s), however many dropped packets a single burst contains; decay remains one point per `decay-seconds`, and the drop is the protection while `kick-at` is session hygiene. **87 unit tests** and **24/24 live checks** (12/12 each on Paper 26.4.1 native and Purpur 26.4 auto-PacketEvents 2.15.1) verified that a 10-packet burst with 8 dropped packets stays at VL 1 and alive, later episodes raise VL to 4 and stay alive, a decay followed by another episode stays below the kick threshold, and one more episode reaches VL 5 and kicks with `packet-rate:rename-item`; payload violations still kick immediately, `/aps status` reports 21 rate and 1 payload violation with zero auto-blocks, and shutdowns are clean. This intentionally changes rate-kick timing and configuration from 2.24.0.
+
+A detailed public-evidence comparison with LPX — including where Aegis leads, the gaps that remain (item/NBT depth, per-check policy, printer/Geyser modes, forensic logging and legacy versions) and a prioritized closure plan — is in [LPX_COMPARISON.md](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/LPX_COMPARISON.md).
 
 Read the [full validation and setup guide](https://github.com/YaroslavPetrushenko/AegisPacketShield#security-validation).
 

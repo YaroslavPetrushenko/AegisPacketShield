@@ -1,4 +1,4 @@
-# AegisPacketShield 2.24.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.25.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -133,12 +133,15 @@ packet-guard:
     rate: 150.0
     burst: 300
   # Rate violations build a per-session Violation Level (VL). Excess packets
-  # are dropped; the session is kicked once VL reaches kick-at. One point
-  # decays every decay-seconds without further violations.
+  # are dropped; the session is kicked once VL reaches kick-at. At most one VL
+  # is awarded per episode-seconds regardless of how many packets a burst drops,
+  # and one point decays every decay-seconds without further violations.
+  # The drop is the protection; kick-at is a session-hygiene threshold.
   # Set enabled: false for the previous immediate-kick behavior.
   violation-level:
     enabled: true
     kick-at: 5
+    episode-seconds: 1
     decay-seconds: 30
   # Format: check_name: { rate: packets/sec, burst: bucket capacity }
   # burst is the maximum immediate spike; it must be at least 1.

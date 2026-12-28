@@ -59,6 +59,7 @@ class SettingsTest {
         assertEquals(5120, settings.packetGuard().payloadLimits().cookiePayloadBytes());
         assertTrue(settings.packetGuard().rateViolation().enabled());
         assertEquals(5, settings.packetGuard().rateViolation().kickAt());
+        assertEquals(1, settings.packetGuard().rateViolation().episodeSeconds());
         assertEquals(30, settings.packetGuard().rateViolation().decaySeconds());
         assertEquals(5.0, settings.alertCooldownSeconds());
         assertTrue(settings.antiBot().enabled());
@@ -125,7 +126,17 @@ class SettingsTest {
         Settings settings = Settings.load(yaml(legacy));
         assertTrue(settings.packetGuard().rateViolation().enabled());
         assertEquals(5, settings.packetGuard().rateViolation().kickAt());
+        assertEquals(1, settings.packetGuard().rateViolation().episodeSeconds());
         assertEquals(30, settings.packetGuard().rateViolation().decaySeconds());
+    }
+
+    @Test
+    void legacyViolationLevelWithoutEpisodeIntervalUsesOneSecond() throws Exception {
+        String legacy = bundledConfig().replaceAll("(?m)^    episode-seconds: 1\\r?\\n", "");
+        assertFalse(legacy.contains("    episode-seconds: 1"), "fixture must omit the new key");
+        Settings settings = Settings.load(yaml(legacy));
+        assertEquals(1, settings.packetGuard().rateViolation().episodeSeconds());
+        assertEquals(5, settings.packetGuard().rateViolation().kickAt());
     }
 
     @Test
@@ -157,6 +168,10 @@ class SettingsTest {
         Settings.SettingsException violationLevel = assertThrows(Settings.SettingsException.class,
                 () -> Settings.load(yaml(config.replace("    kick-at: 5", "    kick-at: 0"))));
         assertTrue(violationLevel.getMessage().contains("packet-guard.violation-level.kick-at"));
+
+        Settings.SettingsException episode = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    episode-seconds: 1", "    episode-seconds: 0"))));
+        assertTrue(episode.getMessage().contains("packet-guard.violation-level.episode-seconds"));
     }
 
     @Test

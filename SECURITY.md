@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.24.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds per-session rate Violation Level with drop/decay/kick-threshold enforcement |
-| 2.24.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; Violation Level live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.25.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; episode-based rate Violation Level (max 1 VL per `episode-seconds`) with drop/decay/kick-threshold enforcement |
+| 2.25.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; episode-based Violation Level live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.24.0 | Same supported cores as 2.25.0 | Superseded; packet-count VL let a lag burst add several VL and cause a false kick |
 | 2.23.0 | Same supported cores as 2.24.0 | Superseded; rate violations kick on first excess packet/frame |
 | 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
 | 2.21.0 | Same supported cores as 2.22.0 | Superseded; manual/API mutations wait for maintenance/shutdown flush |
@@ -300,6 +301,23 @@ kicked immediately with `rename-item-length`. `/aps status` reported 6 rate
 violations, 1 payload violation, zero auto-blocks, and shutdowns were clean.
 This intentionally changes rate-kick timing from 2.23.0; payload/oversize/
 pre-zlib checks remain immediate.
+
+Version 2.25.0 fixes the route to the false kick that VL was meant to prevent:
+charging one VL per dropped packet meant a single lag burst of five dropped
+packets reached `kick-at`. VL is now episode-based, at most one point per
+`episode-seconds` (default 1 s) regardless of burst size; decay remains one
+point per `decay-seconds`. Dropping excess packets is the protection and the
+kick threshold is session hygiene. **87 unit tests** pass; **24/24 live checks**
+passed on the final build, 12/12 on Paper 26.4.1 native and 12/12 on Purpur
+26.4 auto PacketEvents 2.15.1. With a near-zero `rename-item` rate and burst 2,
+a 10-packet burst dropped 8 packets but awarded only 1 VL and stayed alive;
+later episodes reached VL 4 and stayed alive; decay plus another episode stayed
+below the kick threshold; the next episode reached VL 5 and kicked with
+`packet-rate:rename-item`. A payload violation still kicked immediately with
+`rename-item-length`; `/aps status` showed 21 rate violations, 1 payload
+violation and zero auto-blocks, with clean shutdowns. This intentionally changes
+rate-kick timing and adds `packet-guard.violation-level.episode-seconds` from
+2.24.0; payload/oversize/pre-zlib checks are unchanged.
 
 ## Reporting a vulnerability
 
