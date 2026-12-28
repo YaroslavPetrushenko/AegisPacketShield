@@ -1,4 +1,4 @@
-# AegisPacketShield 2.4.0 - connection and packet protection for Minecraft 1.21.x and 26.1.2.
+# AegisPacketShield 2.5.0 - connection and packet protection for Minecraft 1.21.x and 26.1.2.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -53,6 +53,30 @@ attack-mode:
   window-seconds: 10
   duration-seconds: 30
   reject-new-connections: true
+
+anti-bot:
+  # Adaptive layer on top of connection-guard. Per-IP admission tightening
+  # requires connection-guard enabled and behind-proxy false; per-session
+  # frame/byte/packet tightening follows global frame pressure in every mode.
+  # Whitelisted IPs remain exempt from connection limits.
+  enabled: true
+  # During global-bucket pressure, tighten every IP's handshake budget and every
+  # session's frame, byte and packet budgets, then recover after calm.
+  adaptive-rate-limit: true
+  # Hard floor as a fraction of configured limits (0.10 means 10%, 1.0 disables
+  # the practical effect). The scale moves in 5% steps.
+  min-rate-scale: 0.25
+  # Pressure needed to reach min-rate-scale. A rejected handshake adds 1 point;
+  # a frame dropped by the global frame bucket adds 0.25 point.
+  saturation-points: 4.0
+  # Seconds without new pressure for the scale to recover from the floor to 100%.
+  recovery-seconds: 30
+  # Auto-block durations for the same IP grow by escalation-multiplier for each
+  # repeat offense inside block-memory-seconds, capped at max-block-seconds.
+  escalating-blocks: true
+  escalation-multiplier: 2.0
+  max-block-seconds: 86400
+  block-memory-seconds: 86400
 
 frame-guard:
   # Limits on decompressed frames before packet decoding (cheap pre-NBT filtering).

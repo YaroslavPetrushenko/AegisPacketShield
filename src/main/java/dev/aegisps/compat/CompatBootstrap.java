@@ -3,6 +3,7 @@ package dev.aegisps.compat;
 import com.github.retrooper.packetevents.PacketEvents;
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.RuntimeHandle;
+import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
 import dev.aegisps.guard.GuardMetrics;
@@ -120,6 +121,11 @@ public final class CompatBootstrap implements RuntimeHandle {
     @Override
     public boolean unblockIp(String ipKey) {
         return runtime.unblockIp(ipKey);
+    }
+
+    @Override
+    public AntiBotStatus antiBotStatus() {
+        return runtime.antiBotStatus();
     }
 
     @Override

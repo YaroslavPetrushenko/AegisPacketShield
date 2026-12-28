@@ -1,6 +1,7 @@
 package dev.aegisps.compat;
 
 import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.config.Settings;
 import dev.aegisps.guard.GuardMetrics;
 import dev.aegisps.guard.IpBlockStore;
@@ -132,6 +133,12 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
                 "blocked_ips", Long.toString(runtime.blocks().count(System.currentTimeMillis())),
                 "tracked_ips", Long.toString(runtime.trackedIpStates()),
                 "auto_blocks", Long.toString(metrics.autoBlocks.sum()));
+        AntiBotStatus antiBot = runtime.antiBotStatus();
+        sendPlain(sender, "status-antibot",
+                "state", messages.component(antiBot.enabled() ? "enabled-word" : "disabled-word"),
+                "scale", Integer.toString(antiBot.rateScalePercent()),
+                "tightenings", Long.toString(antiBot.adaptiveTightenings()),
+                "escalated", Long.toString(antiBot.escalatedBlocks()));
         sendPlain(sender, "status-end", "generation", Long.toString(runtime.generation()));
     }
 

@@ -55,10 +55,12 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
         GuardMetrics metrics = runtime.metrics();
         metrics.packetsTotal.increment();
         ConnectionSession.Budgets budgets = session.budgets(settings, runtime.guard().generation());
+        double adaptiveScale = runtime.guard().adaptiveScale();
+        budgets.applyAdaptiveScale(settings, adaptiveScale);
         if (!budgets.packets.tryAcquire()) {
             metrics.packetRateViolations.increment();
             fail(msg, "packet-rate-total", "total packet limit exceeded ("
-                    + trim(settings.packetGuard().total().rate()) + "/s)");
+                    + trim(settings.packetGuard().total().rate() * adaptiveScale) + "/s)");
             return;
         }
 
@@ -69,7 +71,8 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
                 metrics.packetRateViolations.increment();
                 Settings.BucketSpec spec = settings.packetGuard().rateLimits().get(limitKey);
                 fail(msg, "packet-rate:" + limitKey, limitKey + " limit exceeded ("
-                        + trim(spec.rate()) + "/s, burst " + trim(spec.burst()) + ")");
+                        + trim(spec.rate() * adaptiveScale) + "/s, burst "
+                        + trim(Math.max(1.0, spec.burst() * adaptiveScale)) + ")");
                 return;
             }
         }

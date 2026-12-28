@@ -39,6 +39,7 @@ before use.
 | `isBlocked(String ipOrGuardKey)` | Checks an IPv4 address, IPv6 address (grouped by the configured prefix), or an already-normalized guard key. |
 | `blockIp(String ipOrGuardKey, Duration duration, String reason)` | Adds or replaces a block. `null`/zero/negative duration means permanent. Returns `true` when the active runtime accepts it. |
 | `unblockIp(String ipOrGuardKey)` | Removes a block and returns `true` when an active entry existed. |
+| `antiBotStatus()` | Returns an `AntiBotStatus` snapshot: enabled flag, current adaptive rate scale in `(0, 1]`, tightenings and escalated blocks. Added in 2.5.0. |
 | `openHistoryGui(Player player)` | Opens the operator GUI on the player's owning thread. Safe from any thread. |
 
 ### Threading
@@ -48,6 +49,8 @@ threads. `openHistoryGui` schedules the actual inventory open on the player's
 owning thread. `blockIp`/`unblockIp` update the persistent blocklist
 immediately but **do not kick players who are already online**; use
 `/aps banip` when a ban must also disconnect matching sessions.
+The adaptive controller is read lock-free on every frame; `antiBotStatus()`
+reports its current pressure-derived scale without exposing mutable state.
 
 ### Data types
 
@@ -58,6 +61,12 @@ immediately but **do not kick players who are already online**; use
   Details are content-free (lengths, counts and check names only).
 - `BlockedIp` — `ipGuardKey`, `reason`, `createdAt`, `expiresAt` (null for a
   permanent block).
+- `AntiBotStatus` — `enabled`, `rateScale` (1.0 is 100% of configured budgets),
+  `adaptiveTightenings` (relaxed-to-tightened transitions) and `escalatedBlocks`
+  (auto-blocks whose duration was lengthened). `rateScalePercent()` returns a
+  rounded whole percentage and `tightened()` is true below 1.0. The scale moves
+  in 5% steps and recovers to 1.0 after the configured calm period. Manual
+  `unblockIp` clears that IP's repeat-offense strike history.
 - The in-memory violation history is bounded to the latest **256** records;
   it is not persisted across restarts and does not replace `blocked-ips.yml`.
 
@@ -68,6 +77,10 @@ AegisPacketShieldApi api = Bukkit.getServicesManager()
         .load(AegisPacketShieldApi.class);
 if (api != null && api.isActive()) {
     AegisMetrics metrics = api.metrics();
+    AntiBotStatus antiBot = api.antiBotStatus();
+    if (antiBot.tightened()) {
+        // per-IP handshake and per-session frame/packet budgets are currently reduced
+    }
     long rejected = metrics.connectionsRejected();
     int recent = api.recentViolations(10).size();
 
@@ -97,6 +110,7 @@ menu are cancelled; player inventories are never modified.
 
 ## Versioning
 
-The API was introduced in 2.4.0. It follows the plugin's semantic version:
-additions may appear in minor releases, and incompatible changes will only
-be made in a major release.
+The API was introduced in 2.4.0. `antiBotStatus()` and `AntiBotStatus` were
+added in 2.5.0. The API follows the plugin's semantic version: additions may
+appear in minor releases, and incompatible changes will only be made in a
+major release.

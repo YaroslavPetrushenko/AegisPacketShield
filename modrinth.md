@@ -17,13 +17,14 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet |
 | Packet size/rate guard | Pre-zlib compressed/declared-size caps, then before packet decoding | Pre-zlib compressed/declared-size caps, then on inbound packets via PacketEvents |
 | 34 packet-family limits + payload checks | Paper/Folia internals | Version-independent PacketEvents wrappers |
-| IP blocklist, whitelist, auto-block, attack mode, panic | Yes | Yes |
+| IP blocklist, whitelist, auto-block, adaptive anti-bot, attack mode, panic | Yes | Yes |
 
 Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`. `auto` picks native on Paper/Folia 1.21.x/26.x and PacketEvents on other cores. If native setup fails and PacketEvents is installed, it falls back automatically; otherwise the plugin disables itself with a clear error.
 
 ## Features
 
 - **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic.
+- **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake and per-session frame/byte/packet budgets in 5% steps down to a configurable floor, then recovers after calm. Repeat auto-blocks for the same IP escalate by a configured multiplier up to `max-block-seconds`; a manual unban forgets the strike history.
 - **Packet/frame guard:** both runtimes reject oversized compressed/declared frames before zlib, then enforce max decompressed size, per-session frame and byte rate, server-wide budget, and an immediate overload signal. Native Paper/Folia runs the frame guard before packet decoding; the compatibility runtime runs it through PacketEvents.
 - **Packet guard:** 34 configurable packet-family limits plus payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
@@ -47,14 +48,14 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 ### Paper/Folia 1.21.x and 26.x (zero dependencies)
 
 1. Install Java 21 (or Java 25 for 26.1.2) and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.4.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.5.0.jar` into `plugins/`.
 3. Restart. Check the console for `enabled in native-netty mode`.
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
 
 1. Install Java 21 (1.21.x) or Java 25 (26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/`.
-3. Put `AegisPacketShield-2.4.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.5.0.jar` into `plugins/` and restart.
 4. Confirm the console reports `enabled in packetevents-compat mode`.
 
 If PacketEvents is absent on a server that needs it, AegisPacketShield disables itself and prints the exact requirement.
@@ -85,12 +86,13 @@ Add-ons can load the registered service with `Bukkit.getServicesManager().load(A
 ```java
 AegisPacketShieldApi api = Bukkit.getServicesManager().load(AegisPacketShieldApi.class);
 AegisMetrics metrics = api.metrics();
+AntiBotStatus antiBot = api.antiBotStatus();
 List<ViolationRecord> recent = api.recentViolations(20);
 api.blockIp("203.0.113.7", Duration.ofMinutes(10), "Under attack");
 api.openHistoryGui(player);
 ```
 
-All methods are thread-safe for async/Folia use. The violation history keeps the latest 256 content-free packet/frame/compression violations in memory. `blockIp` does not kick sessions already online; use `/aps banip` for that. Full reference: [docs/API.md](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/docs/API.md).
+All methods are thread-safe for async/Folia use. `antiBotStatus()` reports the current adaptive rate scale, tightenings and escalated blocks. The violation history keeps the latest 256 content-free packet/frame/compression violations in memory. `blockIp` does not kick sessions already online; use `/aps banip` for that. Full reference: [docs/API.md](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/docs/API.md).
 
 ## Defaults that work out of the box
 
@@ -100,6 +102,7 @@ All methods are thread-safe for async/Folia use. The violation history keeps the
 - max decompressed frame `512 KiB`, max compressed payload `512 KiB` checked before zlib; frames `100/s`, burst `200`; bytes `512 KiB/s`, burst `2 MiB`;
 - total packets `150/s`, burst `300`;
 - IP auto-block after `8` violations in `60s`, lasting `300s` (`block-on-packet-violation` is off by default);
+- adaptive anti-bot tightens per-IP/per-session budgets in 5% steps down to `25%` under global pressure and recovers over `30s`; repeat auto-blocks grow by `2x` per offense, from the `300s` base up to `24h`, with strike history forgotten after `24h` or a manual unban;
 - IP blocklist/whitelist and messages are stored in `plugins/AegisPacketShield/`.
 
 Full comments and tuning guidance are in the [README](https://github.com/YaroslavPetrushenko/AegisPacketShield#configuration) and [config.yml](https://github.com/YaroslavPetrushenko/AegisPacketShield/blob/main/src/main/resources/config.yml).
@@ -110,7 +113,7 @@ Aggressive limits can annoy modded clients, Bedrock/Geyser players or builders. 
 
 ### Behind Velocity or BungeeCord
 
-Set `connection-guard.behind-proxy: true`. The plugin sees the proxy's address, so IP-based admission, IP bans and panic are skipped; packet/frame guards keep working. Keep volumetric DDoS protection and connection limits on the proxy/host.
+Set `connection-guard.behind-proxy: true`. The plugin sees the proxy's address, so IP-based admission, IP bans and panic are skipped; packet/frame guards keep working, and adaptive per-session frame/byte/packet tightening still follows global frame pressure. Keep volumetric DDoS protection and connection limits on the proxy/host.
 
 ## Red-team tested
 
@@ -126,6 +129,8 @@ Version 2.1.0 added Folia support and native pre-zlib validation; version 2.2.0 
 
 Version 2.4.0 adds the public `AegisPacketShieldApi` service, the bounded recent-violation history and the `/aps gui` operator menu. Live validation on the 2.4.0 build: 34 unit tests; the observability suite passed 11/11 on both Paper 1.21.11 and Folia 1.21.11 (service lookup, live metrics, violation history, block/isBlocked/blockedIps/unblock, GUI open and click re-render, clean stop and no plugin exceptions).
 
+Version 2.5.0 adds adaptive anti-bot rate scaling and escalating auto-blocks. Live validation on the final 2.5.0 build: **49 unit tests** and **75/75** anti-bot checks across six runs — Paper 1.21.11 and Folia 1.21.11 native, plus Paper 1.21.11 forced onto the PacketEvents 2.15.1 runtime. Every runtime passed 11/11 adaptive checks (tightening, recovery, alert/status/API visibility) and 14/14 escalation checks (2s→6s→10s blocks, capped escalation counter, manual unban reset, clean stop and no plugin exceptions).
+
 Read the [full validation and setup guide](https://github.com/YaroslavPetrushenko/AegisPacketShield#security-validation).
 
 ## Honest scope: what this plugin does not do
@@ -133,6 +138,7 @@ Read the [full validation and setup guide](https://github.com/YaroslavPetrushenk
 - **It is not an L3/L4 DDoS mitigation appliance.** It cannot stop UDP floods, SYN floods or link saturation. Use host firewall/scrubbing or a protected proxy for volumetric attacks.
 - **PacketEvents mode is application-layer and post-decode.** Connections are admitted on the first handshake packet, and packets have already passed through Netty/Minecraft decoding; rejected clients received a minimal pipeline. Both runtimes check compressed/declared sizes before zlib; native Paper/Folia additionally rejects connections before a decoder exists and runs its frame guard before packet decoding. On compatibility runtimes pre-zlib detection depends on the Paper compression event or PacketEvents' outbound `SET_COMPRESSION` event; if a custom fork changes either path, the post-decompression guard remains active.
 - **Payload checks on future versions are best-effort** until PacketEvents supports those protocol changes; a wrapper failure passes the packet through with a warning while rate and size limits remain active.
+- **Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector.** A burst of legitimate reconnects can temporarily tighten limits for everyone, while a distributed low-and-slow botnet below global thresholds can still look like normal traffic. Tune `anti-bot` thresholds on staging; escalation memory is in-memory and resets on restart or manual unban.
 - **A distributed low-and-slow attack below thresholds** looks like legitimate traffic to counters. Tune limits and keep upstream protection.
 - **Not an anti-cheat** and not a replacement for item/NBT exploit audits or server permission reviews.
 - **Native runtime is validated on Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2.** Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if installed; Spigot, Purpur and Bukkit-based cores use PacketEvents. Paper 26.4 (Java 25) passed a startup/enable smoke test only; 26.2–26.4 are outside the live test matrix.

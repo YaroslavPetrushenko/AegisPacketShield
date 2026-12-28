@@ -24,6 +24,7 @@ public record Settings(
         AttackMode attackMode,
         FrameGuardConfig frameGuard,
         PacketGuardConfig packetGuard,
+        AntiBotConfig antiBot,
         double alertCooldownSeconds
 ) {
     public enum RuntimeMode {
@@ -48,6 +49,7 @@ public record Settings(
         attackMode = java.util.Objects.requireNonNull(attackMode, "attackMode");
         frameGuard = java.util.Objects.requireNonNull(frameGuard, "frameGuard");
         packetGuard = java.util.Objects.requireNonNull(packetGuard, "packetGuard");
+        antiBot = java.util.Objects.requireNonNull(antiBot, "antiBot");
     }
 
     public static Settings load(FileConfiguration config) {
@@ -95,6 +97,33 @@ public record Settings(
                 root.integerRange("attack-mode.duration-seconds", 1, 86_400),
                 root.bool("attack-mode.reject-new-connections")
         );
+
+        AntiBotConfig antiBot;
+        if (root.has("anti-bot")) {
+            Reader bot = root.section("anti-bot");
+            antiBot = new AntiBotConfig(
+                    bot.bool("enabled"),
+                    bot.bool("adaptive-rate-limit"),
+                    bot.decimalRange("min-rate-scale", 0.10, 1.0),
+                    bot.positiveDouble("saturation-points", 1_000.0, 0.25),
+                    bot.integerRange("recovery-seconds", 1, 3_600),
+                    bot.bool("escalating-blocks"),
+                    bot.decimalRange("escalation-multiplier", 1.0, 100.0),
+                    bot.integerRange("max-block-seconds", 1, 31_536_000),
+                    bot.integerRange("block-memory-seconds", 1, 31_536_000)
+            );
+            if (antiBot.enabled() && antiBot.escalatingBlocks()
+                    && antiBot.maxBlockSeconds() < autoBlock.durationSeconds()) {
+                throw new SettingsException("Configuration error: anti-bot.max-block-seconds: must be >= "
+                        + "connection-guard.auto-block.duration-seconds ("
+                        + autoBlock.durationSeconds() + ") when escalating-blocks is enabled");
+            }
+        } else {
+            // Configs created before 2.5.0 have no anti-bot section. Keep them loading
+            // with the bundled defaults and never cap below the configured base duration.
+            antiBot = new AntiBotConfig(true, true, 0.25, 4.0, 30, true, 2.0,
+                    Math.max(86_400, autoBlock.durationSeconds()), 86_400);
+        }
 
         int maxFrameBytes = root.integerRange("frame-guard.max-frame-bytes", 64, 2_097_152);
         int maxCompressedFrameBytes = root.contains("frame-guard.max-compressed-frame-bytes")
@@ -159,7 +188,7 @@ public record Settings(
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
-        return new Settings(runtimeMode, connection, attack, frames, packets, alertCooldown);
+        return new Settings(runtimeMode, connection, attack, frames, packets, antiBot, alertCooldown);
     }
 
     private static Set<String> normalizeWhitelist(List<String> raw, int ipv6Prefix, String path) {
@@ -226,6 +255,24 @@ public record Settings(
             int windowSeconds,
             int durationSeconds,
             boolean rejectNewConnections
+    ) {
+    }
+
+    /**
+     * Adaptive anti-bot layer. The adaptive rate scale is shared by both runtimes
+     * and tightens per-IP handshake and per-session frame/byte/packet budgets under
+     * pressure; escalating blocks lengthen auto-blocks for repeat offenders.
+     */
+    public record AntiBotConfig(
+            boolean enabled,
+            boolean adaptiveRateLimit,
+            double minRateScale,
+            double saturationPoints,
+            int recoverySeconds,
+            boolean escalatingBlocks,
+            double escalationMultiplier,
+            int maxBlockSeconds,
+            int blockMemorySeconds
     ) {
     }
 

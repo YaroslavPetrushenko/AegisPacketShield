@@ -48,6 +48,15 @@ class SettingsTest {
         }
         assertEquals(256, settings.packetGuard().payloadLimits().chatChars());
         assertEquals(5.0, settings.alertCooldownSeconds());
+        assertTrue(settings.antiBot().enabled());
+        assertTrue(settings.antiBot().adaptiveRateLimit());
+        assertEquals(0.25, settings.antiBot().minRateScale());
+        assertEquals(4.0, settings.antiBot().saturationPoints());
+        assertEquals(30, settings.antiBot().recoverySeconds());
+        assertTrue(settings.antiBot().escalatingBlocks());
+        assertEquals(2.0, settings.antiBot().escalationMultiplier());
+        assertEquals(86400, settings.antiBot().maxBlockSeconds());
+        assertEquals(86400, settings.antiBot().blockMemorySeconds());
     }
 
     @Test
@@ -84,6 +93,41 @@ class SettingsTest {
         String oldConfig = bundledConfig().replace("  max-compressed-frame-bytes: 524288\n", "");
         Settings settings = Settings.load(yaml(oldConfig));
         assertEquals(settings.frameGuard().maxFrameBytes(), settings.frameGuard().maxCompressedFrameBytes());
+    }
+
+    @Test
+    void missingAntiBotSectionUsesDefaultsAndNeverCapsBelowBaseDuration() throws Exception {
+        String oldConfig = bundledConfig()
+                .replace("  duration-seconds: 300\n    # Also block", "  duration-seconds: 120000\n    # Also block")
+                .replaceAll("(?ms)^anti-bot:\\s*\\n.*?(?=^frame-guard:)", "");
+        assertFalse(oldConfig.contains("anti-bot:"));
+        Settings settings = Settings.load(yaml(oldConfig));
+        assertTrue(settings.antiBot().enabled());
+        assertTrue(settings.antiBot().adaptiveRateLimit());
+        assertEquals(0.25, settings.antiBot().minRateScale());
+        assertEquals(120000, settings.antiBot().maxBlockSeconds());
+        assertEquals(120000, settings.connectionGuard().autoBlock().durationSeconds());
+        assertTrue(settings.antiBot().maxBlockSeconds() >= settings.connectionGuard().autoBlock().durationSeconds());
+    }
+
+    @Test
+    void rejectsInvalidAntiBotValuesWithPath() throws Exception {
+        String config = bundledConfig();
+        Settings.SettingsException floor = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("min-rate-scale: 0.25", "min-rate-scale: 0.01"))));
+        assertTrue(floor.getMessage().contains("anti-bot.min-rate-scale"));
+
+        Settings.SettingsException cap = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("max-block-seconds: 86400", "max-block-seconds: 60"))));
+        assertTrue(cap.getMessage().contains("anti-bot.max-block-seconds"));
+
+        Settings.SettingsException multiplier = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("escalation-multiplier: 2.0", "escalation-multiplier: 0.5"))));
+        assertTrue(multiplier.getMessage().contains("anti-bot.escalation-multiplier"));
+
+        Settings.SettingsException saturation = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("saturation-points: 4.0", "saturation-points: 0.1"))));
+        assertTrue(saturation.getMessage().contains("anti-bot.saturation-points"));
     }
 
     @Test

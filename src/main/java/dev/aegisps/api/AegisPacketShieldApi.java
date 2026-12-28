@@ -48,6 +48,9 @@ public interface AegisPacketShieldApi {
     /** Removes a block. Returns true when an active block existed. */
     boolean unblockIp(String ipOrGuardKey);
 
+    /** Current adaptive anti-bot scale and its lifetime counters. */
+    AntiBotStatus antiBotStatus();
+
     /**
      * Opens the read-only recent-violations / blocked-IPs GUI for a player.
      * Safe to call from any thread; scheduling is handled internally.

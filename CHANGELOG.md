@@ -4,6 +4,61 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-28
+
+### Added
+
+- **Adaptive anti-bot rate scaling**, shared by the native Netty and PacketEvents runtimes. Handshake
+  rejections by the global bucket add `1` pressure point and frames dropped by the global frame bucket
+  add `0.25`. Pressure decays linearly over `anti-bot.recovery-seconds`; the resulting scale moves in 5%
+  steps between `min-rate-scale` and `1.0`.
+- The adaptive scale reconfigures every IP's handshake bucket and every session's frame, byte,
+  total-packet and 34 per-family packet buckets without resetting consumed-token history. New
+  `TokenBucket#reconfigure` support swaps limits atomically; hot-path scale reads are lock-free.
+- **Escalating auto-blocks**: repeat auto-blocks for the same IP guard key inside
+  `anti-bot.block-memory-seconds` multiply the configured base duration by `escalation-multiplier`,
+  capped by `max-block-seconds`. Manual `/aps unbanip` and `api.unblockIp` forget the strike history.
+- New `anti-bot` config section with safe defaults for configs created before 2.5.0 (a missing section
+  loads the defaults; a partial section is validated strictly). `/aps status` now shows anti-bot state,
+  current rate scale, tightening count and escalated-block count; staff receive a rate-limited
+  `alert-adaptive` notice when tightening begins.
+- Public API additions: `AegisPacketShieldApi#antiBotStatus()` and the immutable `AntiBotStatus`
+  record (`enabled`, `rateScale`, `adaptiveTightenings`, `escalatedBlocks`).
+- Unit tests for adaptive pressure/recovery/quantization, escalating-block policy and memory windows,
+  token-bucket reconfiguration without free bursts, config defaults/validation and adaptive per-session
+  frame/byte/packet budget scaling.
+
+### Changed
+
+- Frame-rate, byte-rate and packet-rate violation details now report the effective adaptive rate
+  (rate scaled by the current multiplier, burst floored at 1) rather than only the static configured
+  values.
+- README, `modrinth.md`, `SECURITY.md`, `docs/API.md`, config comments and banner assets updated for
+  2.5.0.
+
+### Validation
+
+- **49 unit tests** pass on the final build.
+- **75/75 live anti-bot checks** across six runs:
+  - Paper 1.21.11 native Netty: adaptive **11/11**, escalation **14/14**;
+  - Folia 1.21.11 native Netty: adaptive **11/11**, escalation **14/14**;
+  - Paper 1.21.11 forced to PacketEvents compatibility with PacketEvents 2.15.1: adaptive **11/11**,
+    escalation **14/14**.
+- Adaptive runs verified API `antiBotStatus()`, the adaptive alert, `/aps status`, tightening under a
+  global handshake burst (scale dropped to 30–35% in these tests) and recovery to 100% after calm
+  (~7 seconds with a 6-second test recovery setting).
+- Escalation runs verified real auto-block alerts at `2s`, then `6s`, then the `10s` cap, the escalated
+  counter reaching `2`, API unban removing the active block and the next auto-block returning to the
+  `2s` base duration.
+- Every live run stopped cleanly with no plugin exceptions. Existing 2.4.0 API/GUI and earlier
+  pre-zlib/payload validation remain in place.
+
+### Notes
+
+- Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural detector. A reconnect storm can
+  temporarily tighten legitimate players; a botnet below global thresholds can still resemble normal
+  traffic. Escalation history is in memory and resets on restart or manual unban.
+
 ## [2.4.0] - 2026-12-28
 
 ### Added
@@ -236,6 +291,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.5.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.5.0
 [2.4.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.4.0
 [2.1.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.1.0
 [1.0.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.1

@@ -4,9 +4,10 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.4.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; zero PacketEvents dependency; public API and history GUI |
-| 2.4.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; public API and history GUI |
-| 2.3.0 | Same supported cores as 2.4.0 | Superseded; no public API or history GUI |
+| 2.5.0 native | Paper and Folia 1.21.x and 26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2 and Folia 1.21.11/26.1.2; Java 21, or Java 25 for 26.1.2) | Supported; zero PacketEvents dependency; adaptive anti-bot, public API and history GUI |
+| 2.5.0 compatibility | Spigot, Purpur and Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.1.2) | Supported; pre-zlib guard live-tested; adaptive anti-bot, public API and history GUI |
+| 2.4.0 | Same supported cores as 2.5.0 | Superseded; no adaptive anti-bot |
+| 2.3.0 | Same supported cores as 2.4.0 | Superseded; no public API, history GUI or adaptive anti-bot |
 | 2.2.0 | Paper/Folia/Purpur/Spigot/Bukkit-based 1.21.x and 26.1.2 with PacketEvents 2.15.1+ | Superseded; pre-zlib guard compatibility layer |
 | 2.1.0 | Same compatibility matrix as 2.2.0 | Superseded; pre-zlib guard was native-only |
 | 2.0.0 | Paper/Purpur/Spigot/Bukkit 1.21.x and 26.1.2 with PacketEvents 2.15.1+ | Superseded; prior release remains under MIT |
@@ -30,6 +31,13 @@ command, book or sign contents. Any plugin loaded on the server can obtain the A
 `ServicesManager`, so only install plugins you trust. The GUI requires `aegisps.command.status`;
 clicks and drags in it are cancelled and it never edits player inventories.
 
+Version 2.5.0 adds an adaptive anti-bot layer and escalating auto-blocks. The adaptive scale is
+computed from global-bucket rejection pressure and can tighten legitimate players during a burst of
+reconnects; it is not a bot-detection CAPTCHA and does not change maximum frame or payload sizes.
+Escalated auto-block durations multiply repeat offenses for one IP guard key up to the configured
+cap; manual unban clears that key's strikes. Review the anti-bot section before deploying on shared
+NAT or very large legitimate reconnect waves.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
@@ -49,6 +57,8 @@ coordinated release before public disclosure.
 
 - Bypasses or crashes of `connection-guard`, `frame-guard` or `packet-guard` on the tested native
   Paper/Folia builds or the PacketEvents compatibility runtime.
+- Bypasses, crashes, free-token grants or unbounded growth in the adaptive anti-bot controller,
+  token-bucket reconfiguration or escalating-block policy.
 - Ways to make the plugin fail open during startup, `/aps reload`, `attack mode`, `panic mode` or
   IP blocking.
 - Unbounded memory, disk or CPU growth caused by a remote client through the plugin's own logic.
@@ -75,6 +85,9 @@ coordinated release before public disclosure.
   limits and attack mode.
 - Leave `auto-block.block-on-packet-violation` off on networks with shared NAT unless you accept
   that innocent players behind the same address may be blocked.
+- Tune `anti-bot.min-rate-scale`, `saturation-points` and `recovery-seconds` on staging: a reconnect
+  storm can tighten limits for legitimate players. Review `escalation-multiplier` and
+  `max-block-seconds` if many players share one IP.
 - Review `config.yml` after every update, run `/aps reload` and check `/aps status`.
 - Do not expose RCON or the server console; use a strong RCON password and firewall rules if RCON
   is enabled.

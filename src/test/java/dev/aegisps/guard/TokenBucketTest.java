@@ -79,6 +79,36 @@ class TokenBucketTest {
     }
 
     @Test
+    void reconfiguringTightensImmediatelyAndKeepsConsumedHistoryWhenLoosened() {
+        long[] clock = {0L};
+        TokenBucket bucket = new TokenBucket(100.0, 100.0, () -> clock[0]);
+        for (int i = 0; i < 100; i++) {
+            assertTrue(bucket.tryAcquire());
+        }
+        assertFalse(bucket.tryAcquire());
+
+        bucket.reconfigure(1.0, 2.0);
+        assertTrue(bucket.tryAcquire());
+        assertFalse(bucket.tryAcquire(), "tightened bucket must not refill or grant a free burst");
+
+        clock[0] = 1_000 * MS;
+        bucket.reconfigure(100.0, 100.0);
+        assertFalse(bucket.tryAcquire(), "loosening keeps the consumed-token history");
+        clock[0] = 2_000 * MS;
+        for (int i = 0; i < 50; i++) {
+            assertTrue(bucket.tryAcquire(), "refill at the restored rate should work after time passes");
+        }
+    }
+
+    @Test
+    void rejectsInvalidReconfigureValues() {
+        TokenBucket bucket = new TokenBucket(1.0, 1.0, System::nanoTime);
+        assertThrows(IllegalArgumentException.class, () -> bucket.reconfigure(0.0, 1.0));
+        assertThrows(IllegalArgumentException.class, () -> bucket.reconfigure(Double.NaN, 1.0));
+        assertThrows(IllegalArgumentException.class, () -> bucket.reconfigure(1.0, 0.5));
+    }
+
+    @Test
     void concurrentCallersNeverExceedBurst() throws InterruptedException {
         long[] clock = {0L};
         TokenBucket bucket = new TokenBucket(1.0, 100.0, () -> clock[0]);

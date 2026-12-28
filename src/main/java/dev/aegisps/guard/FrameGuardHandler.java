@@ -62,7 +62,9 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
         metrics.framesTotal.increment();
         metrics.frameBytesTotal.add(Math.max(0, bytes));
 
-        ConnectionSession.FrameVerdict verdict = session.tryFrame(bytes, settings, runtime.guard().generation());
+        double adaptiveScale = runtime.guard().adaptiveScale();
+        ConnectionSession.FrameVerdict verdict = session.tryFrame(
+                bytes, settings, runtime.guard().generation(), adaptiveScale);
         switch (verdict) {
             case ALLOW -> ctx.fireChannelRead(msg);
             case TOO_LARGE -> {
@@ -76,13 +78,13 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
                 ReferenceCountUtil.release(msg);
                 metrics.frameViolations.increment();
                 fail("frame-rate", "frame rate exceeded ("
-                        + trim(settings.frameGuard().framesPerSecond()) + "/s)");
+                        + trim(settings.frameGuard().framesPerSecond() * adaptiveScale) + "/s)");
             }
             case BYTE_RATE -> {
                 ReferenceCountUtil.release(msg);
                 metrics.frameViolations.increment();
                 fail("frame-bytes", "receive speed exceeded ("
-                        + trim(settings.frameGuard().bytesPerSecond()) + " B/s)");
+                        + trim(settings.frameGuard().bytesPerSecond() * adaptiveScale) + " B/s)");
             }
             case GLOBAL_RATE -> {
                 // Drop only this frame; per-session budgets still punish a flooder.

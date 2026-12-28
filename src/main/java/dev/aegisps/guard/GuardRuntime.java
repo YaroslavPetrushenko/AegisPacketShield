@@ -3,6 +3,7 @@ package dev.aegisps.guard;
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.alert.AlertService;
 import dev.aegisps.api.ViolationRecord;
+import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
 import dev.aegisps.log.PacketDebugLogger;
@@ -83,6 +84,15 @@ public final class GuardRuntime {
         return metrics;
     }
 
+    public AntiBotStatus antiBotStatus() {
+        Settings current = guard.settings();
+        return new AntiBotStatus(
+                current.antiBot().enabled(),
+                guard.adaptiveScale(),
+                metrics.adaptiveTightenings.sum(),
+                metrics.escalatedBlocks.sum());
+    }
+
     public ConnectionGuard guard() {
         return guard;
     }
@@ -105,7 +115,7 @@ public final class GuardRuntime {
     }
 
     public boolean unblockIp(String ipKey) {
-        return blockStore.unblock(ipKey);
+        return guard.unblockIp(ipKey);
     }
 
     public List<IpBlockStore.BlockEntry> blockedIps() {

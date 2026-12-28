@@ -139,8 +139,9 @@ public final class ConnectionSession {
     /**
      * Checks per-frame limits. The global bucket lives in ConnectionGuard.
      */
-    FrameVerdict tryFrame(int bytes, Settings settings, long generation) {
+    FrameVerdict tryFrame(int bytes, Settings settings, long generation, double rateScale) {
         Budgets current = budgets(settings, generation);
+        current.applyAdaptiveScale(settings, rateScale);
         FrameGuardConfig frameGuard = settings.frameGuard();
         if (bytes > frameGuard.maxFrameBytes()) {
             return FrameVerdict.TOO_LARGE;
@@ -196,6 +197,7 @@ public final class ConnectionSession {
         final TokenBucket bytes;
         final TokenBucket packets;
         final Map<String, TokenBucket> limits;
+        private double appliedRateScale = 1.0;
 
         Budgets(long generation, Settings settings) {
             this.generation = generation;
@@ -210,6 +212,29 @@ public final class ConnectionSession {
                 built.put(entry.getKey(), new TokenBucket(spec.rate(), spec.burst(), System::nanoTime));
             }
             this.limits = Map.copyOf(built);
+        }
+
+        /** Reconfigures every per-session bucket when the adaptive scale steps. */
+        synchronized void applyAdaptiveScale(Settings settings, double rateScale) {
+            if (rateScale == appliedRateScale) {
+                return;
+            }
+            FrameGuardConfig frame = settings.frameGuard();
+            frames.reconfigure(frame.framesPerSecond() * rateScale,
+                    Math.max(1.0, frame.frameBurst() * rateScale));
+            bytes.reconfigure(frame.bytesPerSecond() * rateScale,
+                    Math.max(1.0, frame.byteBurst() * rateScale));
+            Settings.BucketSpec total = settings.packetGuard().total();
+            packets.reconfigure(total.rate() * rateScale,
+                    Math.max(1.0, total.burst() * rateScale));
+            for (Map.Entry<String, TokenBucket> entry : limits.entrySet()) {
+                Settings.BucketSpec spec = settings.packetGuard().rateLimits().get(entry.getKey());
+                if (spec != null) {
+                    entry.getValue().reconfigure(spec.rate() * rateScale,
+                            Math.max(1.0, spec.burst() * rateScale));
+                }
+            }
+            appliedRateScale = rateScale;
         }
     }
 }

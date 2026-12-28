@@ -1,6 +1,7 @@
 package dev.aegisps.command;
 
 import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
 import dev.aegisps.config.Settings.ConnectionGuardConfig;
@@ -146,6 +147,12 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
                 "blocked_ips", Integer.toString(guard.blockedIpCount()),
                 "tracked_ips", Integer.toString(guard.trackedIpStates()),
                 "auto_blocks", Long.toString(metrics.autoBlocks.sum()));
+        AntiBotStatus antiBot = runtime.antiBotStatus();
+        sendPlain(sender, "status-antibot",
+                "state", messages.raw(antiBot.enabled() ? "enabled-word" : "disabled-word"),
+                "scale", Integer.toString(antiBot.rateScalePercent()),
+                "tightenings", Long.toString(antiBot.adaptiveTightenings()),
+                "escalated", Long.toString(antiBot.escalatedBlocks()));
         sendPlain(sender, "status-end", "generation", Long.toString(guard.generation()));
     }
 

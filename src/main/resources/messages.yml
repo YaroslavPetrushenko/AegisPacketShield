@@ -56,6 +56,7 @@ help-footer: "<dark_gray>See README.md for setup, tuning and limitations.</dark_
 alert-packet: "<prefix><red><bold>Blocked:</bold></red> <white><player></white> <gray>(<ip>)</gray> <dark_gray>—</dark_gray> <yellow><check></yellow> <gray><detail></gray>"
 alert-ipban: "<prefix><yellow><bold>Auto-blocked IP:</bold></yellow> <white><ip></white> <dark_gray>—</dark_gray> <gray><reason></gray> <dark_gray>(for <white><duration></white>)</dark_gray>"
 alert-attack: "<prefix><red><bold>Overload detected:</bold></red> <gray><reason></gray>. <white>Attack mode enabled for <duration>s.</white>"
+alert-adaptive: "<prefix><yellow><bold>Adaptive anti-bot:</bold></yellow> <gray>Under load, per-IP and per-session budgets tighten to a floor of <white><scale>%</white> and recover after <white><recovery>s</white> of calm.</gray>"
 alert-suppressed: "<dark_gray>(suppressed: <count>)</dark_gray>"
 
 status-header: "<prefix><gray>Protection status</gray>"
@@ -65,6 +66,7 @@ status-connections: "  <gray>Connections:</gray> <white><accepted></white> accep
 status-frames: "  <gray>Frames:</gray> <white><frames></white> processed, <white><frame_violations></white> limit violations, <white><global_drops></white> dropped by the global limit"
 status-packets: "  <gray>Packets:</gray> <white><packets></white> inspected, <white><packet_rate></white> rate violations, <white><payload></white> payload violations"
 status-blocks: "  <gray>IP blocks:</gray> <white><blocked_ips></white> listed, <white><tracked_ips></white> tracked, <white><auto_blocks></white> auto-blocks"
+status-antibot: "  <gray>Anti-bot:</gray> <state> <dark_gray>|</dark_gray> <gray>Rate scale:</gray> <white><scale>%</white> <dark_gray>|</dark_gray> <gray>Tightenings:</gray> <white><tightenings></white> <dark_gray>|</dark_gray> <gray>Escalated blocks:</gray> <white><escalated></white>"
 status-end: "<dark_gray>Config generation: <generation>.</dark_gray>"
 
 enabled-word: "<green>enabled</green>"

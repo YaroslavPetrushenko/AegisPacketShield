@@ -1,7 +1,10 @@
 package dev.aegisps.guard;
 
 import dev.aegisps.alert.AlertService;
+import dev.aegisps.antibot.AdaptiveRateController;
+import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.config.Settings;
+import dev.aegisps.config.Settings.AntiBotConfig;
 import dev.aegisps.config.Settings.AttackMode;
 import dev.aegisps.config.Settings.ConnectionGuardConfig;
 import dev.aegisps.config.Settings.FrameGuardConfig;
@@ -29,6 +32,8 @@ public final class ConnectionGuard {
     private final GuardMetrics metrics;
     private final AlertService alerts;
     private final LongSupplier nanoClock;
+    private final AdaptiveRateController adaptive;
+    private final EscalatingBlockPolicy escalation;
 
     private final ConcurrentHashMap<String, IpState> ipStates = new ConcurrentHashMap<>();
     private final AtomicLong activeConnections = new AtomicLong();
@@ -56,6 +61,8 @@ public final class ConnectionGuard {
         this.metrics = Objects.requireNonNull(metrics, "metrics");
         this.alerts = Objects.requireNonNull(alerts, "alerts");
         this.nanoClock = Objects.requireNonNull(nanoClock, "nanoClock");
+        this.adaptive = new AdaptiveRateController(settings.antiBot(), nanoClock);
+        this.escalation = new EscalatingBlockPolicy(settings.antiBot(), System::currentTimeMillis);
         reload(settings);
     }
 
@@ -73,6 +80,8 @@ public final class ConnectionGuard {
                 connection.globalHandshakeRate(), connection.globalHandshakeBurst(), nanoClock);
         this.globalFrameBucket = new TokenBucket(
                 frames.globalFramesPerSecond(), frames.globalFrameBurst(), nanoClock);
+        adaptive.reconfigure(newSettings.antiBot());
+        escalation.reconfigure(newSettings.antiBot());
         synchronized (attackLock) {
             handshakeOverloads.clear();
             frameOverloads.clear();
@@ -90,6 +99,11 @@ public final class ConnectionGuard {
 
     public GuardMetrics metrics() {
         return metrics;
+    }
+
+    /** Current adaptive multiplier for per-IP and per-session budgets. */
+    public double adaptiveScale() {
+        return adaptive.scale();
     }
 
     /**
@@ -137,7 +151,7 @@ public final class ConnectionGuard {
             reject(metrics.rejectedCapacity);
             return null;
         }
-        SlotResult slotResult = state.tryAcquire(config, generation, now);
+        SlotResult slotResult = state.tryAcquire(config, generation, now, adaptive.scale());
         if (slotResult != SlotResult.ACQUIRED) {
             reject(metrics.rejectedRateLimit);
             boolean thresholdReached = state.recordViolation(config, now);
@@ -226,6 +240,14 @@ public final class ConnectionGuard {
     }
 
     private void recordOverload(boolean handshake, long now) {
+        if (adaptive.recordOverload(handshake)) {
+            metrics.adaptiveTightenings.increment();
+            Settings currentSettings = settings;
+            AntiBotConfig bot = currentSettings.antiBot();
+            alerts.alert("adaptive", currentSettings.alertCooldownSeconds(), "alert-adaptive",
+                    "scale", Integer.toString((int) Math.round(bot.minRateScale() * 100.0)),
+                    "recovery", Integer.toString(bot.recoverySeconds()));
+        }
         if (!settings.attackMode().enabled()) {
             return;
         }
@@ -313,6 +335,7 @@ public final class ConnectionGuard {
             handshakeOverloads.clear();
             frameOverloads.clear();
         }
+        adaptive.reset();
     }
 
     private static long remainingSeconds(long now, long until) {
@@ -326,16 +349,30 @@ public final class ConnectionGuard {
      */
     public boolean autoBlockIp(String ipKey, String reason, long durationSeconds) {
         long nowMillis = System.currentTimeMillis();
-        long expiresAt = durationSeconds > 0L ? nowMillis + durationSeconds * 1000L : 0L;
+        if (blocks.isBlocked(ipKey, nowMillis)) {
+            return false;
+        }
+        long effectiveSeconds = escalation.durationSeconds(ipKey, durationSeconds);
+        long expiresAt = effectiveSeconds > 0L ? nowMillis + effectiveSeconds * 1000L : 0L;
         boolean newlyBlocked = blocks.block(ipKey, expiresAt, reason, nowMillis);
         if (newlyBlocked) {
             metrics.autoBlocks.increment();
+            if (effectiveSeconds > durationSeconds) {
+                metrics.escalatedBlocks.increment();
+            }
             alerts.alert("ip-ban", settings.alertCooldownSeconds(), "alert-ipban",
                     "ip", ipKey,
                     "reason", reason,
-                    "duration", durationSeconds > 0L ? TimeFormat.humanSeconds(durationSeconds) : "permanent");
+                    "duration", effectiveSeconds > 0L ? TimeFormat.humanSeconds(effectiveSeconds) : "permanent");
         }
         return newlyBlocked;
+    }
+
+    /** Removes a block and forgets repeat-offense history for manual/API unbans. */
+    public boolean unblockIp(String ipKey) {
+        boolean removed = blocks.unblock(ipKey);
+        escalation.forget(ipKey);
+        return removed;
     }
 
     /** Periodic memory and disk maintenance; safe to call asynchronously. */
@@ -344,6 +381,7 @@ public final class ConnectionGuard {
         ConnectionGuardConfig config = settings.connectionGuard();
         long retentionNanos = Math.max(300L, config.autoBlock().windowSeconds() * 4L) * 1_000_000_000L;
         ipStates.entrySet().removeIf(entry -> entry.getValue().isIdle(now, retentionNanos));
+        escalation.maintenance(System.currentTimeMillis());
         blocks.prune(System.currentTimeMillis());
         blocks.saveIfDirty();
     }
@@ -376,6 +414,7 @@ public final class ConnectionGuard {
         private long lastSeenNanos = Long.MIN_VALUE;
         private TokenBucket handshakeBucket;
         private long bucketGeneration = Long.MIN_VALUE;
+        private double appliedRateScale = Double.NaN;
         private int violations;
         private long violationWindowStartNanos = Long.MIN_VALUE;
 
@@ -383,9 +422,10 @@ public final class ConnectionGuard {
             this.nanoClock = nanoClock;
         }
 
-        synchronized SlotResult tryAcquire(ConnectionGuardConfig config, long generation, long now) {
+        synchronized SlotResult tryAcquire(ConnectionGuardConfig config, long generation, long now,
+                                           double rateScale) {
             lastSeenNanos = now;
-            ensureBucket(config, generation);
+            ensureBucket(config, generation, rateScale);
             if (config.maxConnectionsPerIp() > 0 && active >= config.maxConnectionsPerIp()) {
                 return SlotResult.MAX_CONNECTIONS;
             }
@@ -421,11 +461,18 @@ public final class ConnectionGuard {
             return active == 0 && (lastSeenNanos == Long.MIN_VALUE || now - lastSeenNanos > retentionNanos);
         }
 
-        private void ensureBucket(ConnectionGuardConfig config, long generation) {
+        private void ensureBucket(ConnectionGuardConfig config, long generation, double rateScale) {
             if (handshakeBucket == null || bucketGeneration != generation) {
                 handshakeBucket = new TokenBucket(
-                        config.handshakeRatePerIp(), config.handshakeBurstPerIp(), nanoClock);
+                        config.handshakeRatePerIp() * rateScale,
+                        Math.max(1.0, config.handshakeBurstPerIp() * rateScale), nanoClock);
                 bucketGeneration = generation;
+                appliedRateScale = rateScale;
+            } else if (rateScale != appliedRateScale) {
+                handshakeBucket.reconfigure(
+                        config.handshakeRatePerIp() * rateScale,
+                        Math.max(1.0, config.handshakeBurstPerIp() * rateScale));
+                appliedRateScale = rateScale;
             }
         }
     }

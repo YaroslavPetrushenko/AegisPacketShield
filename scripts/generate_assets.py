@@ -338,10 +338,10 @@ def generate_banner() -> None:
     draw.text((76 * scale, 296 * scale), "before Minecraft ever sees them.", font=tagline, fill=(208, 224, 242, 255))
 
     body = font(SANS, 20, scale)
-    draw.text((76 * scale, 358 * scale), "Pre-decoder frame limits  ·  34 packet rate limits  ·  persistent IP blocks",
+    draw.text((76 * scale, 358 * scale), "Adaptive anti-bot  ·  pre-zlib frame guard  ·  34 packet limits",
               font=body, fill=(158, 182, 209, 255))
 
-    chips = ["Zero dependencies", "Fail-closed startup", "IPv6 /64 aware", "Source-available"]
+    chips = ["Zero dependencies", "Adaptive rate limits", "Public operator API", "Source-available"]
     chip_font = font(SANS_SEMI, 16.5, scale)
     chip_x = 76.0
     chip_y = 420.0
@@ -355,7 +355,7 @@ def generate_banner() -> None:
         draw.text(((chip_x + 32) * scale, (chip_y + 8) * scale), label, font=chip_font, fill=(219, 232, 247, 255))
         chip_x += chip_width + 12
 
-    draw.text((76 * scale, 548 * scale), "AegisPacketShield 2.4.0", font=font(SANS_SEMI, 18, scale),
+    draw.text((76 * scale, 548 * scale), "AegisPacketShield 2.5.0", font=font(SANS_SEMI, 18, scale),
               fill=(160, 183, 209, 255))
     draw.text((76 * scale, 578 * scale), "github.com/YaroslavPetrushenko/AegisPacketShield", font=font(MONO, 15.5, scale),
               fill=(103, 199, 208, 255))

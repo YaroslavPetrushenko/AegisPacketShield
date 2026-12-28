@@ -9,6 +9,9 @@ import com.github.retrooper.packetevents.protocol.ConnectionState;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.User;
 import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.antibot.AdaptiveRateController;
+import dev.aegisps.antibot.EscalatingBlockPolicy;
+import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
 import dev.aegisps.guard.GuardMetrics;
@@ -61,6 +64,8 @@ public final class CompatRuntime {
     private final GuardMetrics metrics = new GuardMetrics();
     private final CompatAlertService alerts;
     private final IpBlockStore blocks;
+    private final AdaptiveRateController adaptive;
+    private final EscalatingBlockPolicy escalation;
     private final ConcurrentHashMap<String, IpState> ipStates = new ConcurrentHashMap<>();
     private final ViolationLog violations = new ViolationLog(ViolationLog.DEFAULT_CAPACITY);
     private final AtomicLong activeConnections = new AtomicLong();
@@ -93,6 +98,8 @@ public final class CompatRuntime {
         this.alerts = new CompatAlertService(plugin, () -> this.messages);
         this.blocks = new IpBlockStore(new File(plugin.getDataFolder(), "blocked-ips.yml"), logger);
         this.blocks.load();
+        this.adaptive = new AdaptiveRateController(settings.antiBot(), clock);
+        this.escalation = new EscalatingBlockPolicy(settings.antiBot(), System::currentTimeMillis);
         applySettings(settings);
         this.listener = new PacketListenerAbstract(PacketListenerPriority.HIGHEST) {
             @Override
@@ -200,6 +207,7 @@ public final class CompatRuntime {
     }
 
     public boolean unblockIp(String ipKey) {
+        escalation.forget(ipKey);
         return blocks.unblock(ipKey);
     }
 
@@ -213,6 +221,12 @@ public final class CompatRuntime {
 
     public List<ViolationRecord> recentViolations(int limit) {
         return violations.recent(limit);
+    }
+
+    public AntiBotStatus antiBotStatus() {
+        Settings current = settings;
+        return new AntiBotStatus(current.antiBot().enabled(), adaptive.scale(),
+                metrics.adaptiveTightenings.sum(), metrics.escalatedBlocks.sum());
     }
 
     public void evictIp(String ipKey, String kickMessage) {
@@ -267,6 +281,8 @@ public final class CompatRuntime {
                 connection.globalHandshakeRate(), connection.globalHandshakeBurst(), clock);
         this.globalFrameBucket = new TokenBucket(
                 frames.globalFramesPerSecond(), frames.globalFrameBurst(), clock);
+        adaptive.reconfigure(newSettings.antiBot());
+        escalation.reconfigure(newSettings.antiBot());
         synchronized (attackLock) {
             handshakeOverloads.clear();
             frameOverloads.clear();
@@ -322,7 +338,8 @@ public final class CompatRuntime {
             if (current.frameGuard().enabled()) {
                 metrics.framesTotal.increment();
                 metrics.frameBytesTotal.add(Math.max(0, size));
-                CompatSession.FrameVerdict verdict = session.tryFrame(size, current, generation);
+                double adaptiveScale = adaptive.scale();
+                CompatSession.FrameVerdict verdict = session.tryFrame(size, current, generation, adaptiveScale);
                 switch (verdict) {
                     case TOO_LARGE -> {
                         metrics.frameViolations.increment();
@@ -335,7 +352,8 @@ public final class CompatRuntime {
                     case FRAME_RATE -> {
                         metrics.frameViolations.increment();
                         failPacket(session, event, "frame-rate",
-                                "frame rate exceeded (" + trim(current.frameGuard().framesPerSecond()) + "/s)",
+                                "frame rate exceeded ("
+                                        + trim(current.frameGuard().framesPerSecond() * adaptiveScale) + "/s)",
                                 false);
                         return;
                     }
@@ -343,7 +361,7 @@ public final class CompatRuntime {
                         metrics.frameViolations.increment();
                         failPacket(session, event, "frame-bytes",
                                 "receive speed exceeded ("
-                                        + trim(current.frameGuard().bytesPerSecond()) + " B/s)", false);
+                                        + trim(current.frameGuard().bytesPerSecond() * adaptiveScale) + " B/s)", false);
                         return;
                     }
                     case ALLOW -> {
@@ -368,10 +386,13 @@ public final class CompatRuntime {
             }
             metrics.packetsTotal.increment();
             CompatSession.Budgets budgets = session.budgets(current, generation);
+            double adaptiveScale = adaptive.scale();
+            budgets.applyAdaptiveScale(current, adaptiveScale);
             if (!budgets.packets.tryAcquire()) {
                 metrics.packetRateViolations.increment();
                 failPacket(session, event, "packet-rate-total",
-                        "total packet limit exceeded (" + trim(current.packetGuard().total().rate()) + "/s)", true);
+                        "total packet limit exceeded ("
+                                + trim(current.packetGuard().total().rate() * adaptiveScale) + "/s)", true);
                 return;
             }
             String limitKey = CompatPacketRules.rateLimitKey(event.getPacketName());
@@ -381,8 +402,8 @@ public final class CompatRuntime {
                     metrics.packetRateViolations.increment();
                     Settings.BucketSpec spec = current.packetGuard().rateLimits().get(limitKey);
                     failPacket(session, event, "packet-rate:" + limitKey,
-                            limitKey + " limit exceeded (" + trim(spec.rate()) + "/s, burst "
-                                    + trim(spec.burst()) + ")", true);
+                            limitKey + " limit exceeded (" + trim(spec.rate() * adaptiveScale) + "/s, burst "
+                                    + trim(Math.max(1.0, spec.burst() * adaptiveScale)) + ")", true);
                     return;
                 }
             }
@@ -508,7 +529,7 @@ public final class CompatRuntime {
             reject(metrics.rejectedCapacity);
             return null;
         }
-        SlotResult slot = state.tryAcquire(config, generation, now);
+        SlotResult slot = state.tryAcquire(config, generation, now, adaptive.scale());
         if (slot != SlotResult.ACQUIRED) {
             reject(metrics.rejectedRateLimit);
             if (state.recordViolation(config, now) && config.autoBlock().enabled()) {
@@ -575,17 +596,32 @@ public final class CompatRuntime {
 
     private void autoBlockIp(String ipKey, String reason, long durationSeconds) {
         long nowMillis = System.currentTimeMillis();
-        long expiresAt = durationSeconds > 0L ? nowMillis + durationSeconds * 1000L : 0L;
+        if (blocks.isBlocked(ipKey, nowMillis)) {
+            return;
+        }
+        long effectiveSeconds = escalation.durationSeconds(ipKey, durationSeconds);
+        long expiresAt = effectiveSeconds > 0L ? nowMillis + effectiveSeconds * 1000L : 0L;
         boolean newlyBlocked = blocks.block(ipKey, expiresAt, reason, nowMillis);
         if (newlyBlocked) {
             metrics.autoBlocks.increment();
+            if (effectiveSeconds > durationSeconds) {
+                metrics.escalatedBlocks.increment();
+            }
             alerts.alert("ip-ban", settings.alertCooldownSeconds(), "alert-ipban",
                     "ip", ipKey, "reason", reason,
-                    "duration", durationSeconds > 0L ? TimeFormat.humanSeconds(durationSeconds) : "permanent");
+                    "duration", effectiveSeconds > 0L ? TimeFormat.humanSeconds(effectiveSeconds) : "permanent");
         }
     }
 
     private void recordOverload(boolean handshake, long now) {
+        if (adaptive.recordOverload(handshake)) {
+            metrics.adaptiveTightenings.increment();
+            Settings currentSettings = settings;
+            Settings.AntiBotConfig bot = currentSettings.antiBot();
+            alerts.alert("adaptive", currentSettings.alertCooldownSeconds(), "alert-adaptive",
+                    "scale", Integer.toString((int) Math.round(bot.minRateScale() * 100.0)),
+                    "recovery", Integer.toString(bot.recoverySeconds()));
+        }
         if (!settings.attackMode().enabled()) {
             return;
         }
@@ -663,6 +699,7 @@ public final class CompatRuntime {
             handshakeOverloads.clear();
             frameOverloads.clear();
         }
+        adaptive.reset();
     }
 
     public void maintenance() {
@@ -670,6 +707,7 @@ public final class CompatRuntime {
         Settings.ConnectionGuardConfig config = settings.connectionGuard();
         long retention = Math.max(300L, config.autoBlock().windowSeconds() * 4L) * 1_000_000_000L;
         ipStates.entrySet().removeIf(entry -> entry.getValue().isIdle(now, retention));
+        escalation.maintenance(System.currentTimeMillis());
         blocks.prune(System.currentTimeMillis());
         blocks.saveIfDirty();
     }
@@ -814,6 +852,7 @@ public final class CompatRuntime {
         private long lastSeenNanos = Long.MIN_VALUE;
         private TokenBucket handshakeBucket;
         private long bucketGeneration = Long.MIN_VALUE;
+        private double appliedRateScale = Double.NaN;
         private int violations;
         private long violationWindowStartNanos = Long.MIN_VALUE;
 
@@ -821,12 +860,20 @@ public final class CompatRuntime {
             this.clock = clock;
         }
 
-        synchronized SlotResult tryAcquire(Settings.ConnectionGuardConfig config, long generation, long now) {
+        synchronized SlotResult tryAcquire(Settings.ConnectionGuardConfig config, long generation, long now,
+                                           double rateScale) {
             lastSeenNanos = now;
             if (handshakeBucket == null || bucketGeneration != generation) {
                 handshakeBucket = new TokenBucket(
-                        config.handshakeRatePerIp(), config.handshakeBurstPerIp(), clock);
+                        config.handshakeRatePerIp() * rateScale,
+                        Math.max(1.0, config.handshakeBurstPerIp() * rateScale), clock);
                 bucketGeneration = generation;
+                appliedRateScale = rateScale;
+            } else if (rateScale != appliedRateScale) {
+                handshakeBucket.reconfigure(
+                        config.handshakeRatePerIp() * rateScale,
+                        Math.max(1.0, config.handshakeBurstPerIp() * rateScale));
+                appliedRateScale = rateScale;
             }
             if (config.maxConnectionsPerIp() > 0 && active >= config.maxConnectionsPerIp()) {
                 return SlotResult.MAX_CONNECTIONS;

@@ -11,6 +11,8 @@
 
 AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. Both runtimes enforce pre-zlib frame caps. **Paper and Folia** use the zero-dependency native Netty runtime; **Spigot, Purpur and Bukkit-based servers** use the PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once. Paper/Folia can also use compatibility mode with `runtime-mode: packetevents` or fall back to it when PacketEvents is installed.
 
+An **adaptive anti-bot** layer reacts to global-bucket pressure by tightening per-IP handshake and per-session frame/byte/packet budgets, then recovers after calm; repeat auto-blocks for the same IP escalate up to a configurable cap.
+
 It is an independent, modern alternative to classic packet guards such as LPX AntiPacketExploit; it is not a fork or copy of LPX.
 
 ## Two runtimes, one plugin
@@ -23,7 +25,7 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet, before login/authentication |
 | Packet size/rate limits | Pre-zlib compressed/declared-size guard, then frame guard before packet decoding | Pre-zlib compressed/declared-size guard, then per-packet size/rate guard via PacketEvents events |
 | Packet rate + payload checks | 34 packet families + field validation via Paper/Folia internals | Same 34 families + field validation via version-independent PacketEvents wrappers |
-| IP blocklist, whitelist, auto-block, attack mode, panic | Yes | Yes |
+| IP blocklist, whitelist, auto-block, adaptive anti-bot, attack mode, panic | Yes | Yes |
 | Fail-closed startup | Yes | Yes |
 
 `runtime-mode` in `config.yml`:
@@ -40,6 +42,7 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 ## Features
 
 - **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic mode.
+- **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake budgets and every session's frame, byte, total-packet and packet-family budgets in 5% steps down to `min-rate-scale`, then recovers linearly after `recovery-seconds` of calm. Repeat auto-blocks for the same IP guard key escalate by `escalation-multiplier` up to `max-block-seconds`; manual unban forgets the strike history.
 - **Frame/packet-size guard:** both runtimes enforce compressed and declared decompressed size caps before zlib, then enforce decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget. Native mode does the second stage before packet decoding; compatibility mode (Spigot/Purpur/Bukkit and fallback) does it through PacketEvents events.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
 - **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
@@ -66,25 +69,25 @@ Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEven
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 (or Java 25 for 26.1.2) and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.4.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.5.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.4.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.4.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.5.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.5.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.1.2 with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.4.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.5.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.4.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.4.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.5.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.5.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -120,13 +123,14 @@ Since 2.4.0, add-ons can read metrics, recent violations and the blocklist, mana
 AegisPacketShieldApi api = Bukkit.getServicesManager().load(AegisPacketShieldApi.class);
 if (api != null && api.isActive()) {
     AegisMetrics metrics = api.metrics();
+    AntiBotStatus antiBot = api.antiBotStatus();
     List<ViolationRecord> recent = api.recentViolations(20);
     api.blockIp("203.0.113.7", Duration.ofMinutes(10), "Under attack");
     api.openHistoryGui(player);
 }
 ```
 
-The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
+The service is thread-safe for async and Folia threads, keeps the latest **256** content-free violations in memory, and shares the persistent blocklist with the plugin commands. `blockIp` applies the block immediately but does not kick sessions that are already online; use `/aps banip` when a ban must disconnect matching players. `antiBotStatus()` (since 2.5.0) exposes the current adaptive rate scale and counters. See [docs/API.md](docs/API.md) for every method, data type and threading detail.
 
 ## Permissions
 
@@ -160,6 +164,11 @@ Key settings (defaults):
 | `connection-guard.auto-block.*` | see file | Auto-block after 8 violations in 60s for 300s |
 | `attack-mode.activation-threshold` / `frame-drop-threshold` | `25` / `500` | Overload counts that enable attack mode |
 | `attack-mode.window-seconds` / `duration-seconds` | `10` / `30` | Detection window and duration |
+| `anti-bot.enabled` / `adaptive-rate-limit` | `true` / `true` | Enable the adaptive layer and pressure-based rate scaling |
+| `anti-bot.min-rate-scale` | `0.25` | Lowest fraction of per-IP/per-session budgets under pressure |
+| `anti-bot.saturation-points` / `recovery-seconds` | `4.0` / `30` | Pressure needed to reach the floor, then seconds of calm to recover |
+| `anti-bot.escalating-blocks` / `escalation-multiplier` | `true` / `2.0` | Enable repeat-offense escalation and its growth factor |
+| `anti-bot.max-block-seconds` / `block-memory-seconds` | `86400` / `86400` | Escalated block cap and strike memory window |
 | `frame-guard.max-frame-bytes` | `524288` | Maximum decompressed packet/frame size (hard cap 2 MiB) |
 | `frame-guard.max-compressed-frame-bytes` | `524288` | Compressed payload cap enforced before zlib (both runtimes); old configs default it to `max-frame-bytes` |
 | `frame-guard.frames-per-second` / `frame-burst` | `100.0` / `200` | Per-session frame/packet rate |
@@ -172,6 +181,12 @@ Key settings (defaults):
 
 `rate` is packets per second; `burst` is the immediate token capacity (at least 1). Example: `chat: { rate: 3.0, burst: 5 }` allows five chat packets immediately, then averages three per second.
 
+### Adaptive anti-bot
+
+The `anti-bot` section adapts existing limits instead of replacing them. Each handshake rejected by the global connection bucket adds `1` pressure point; each frame dropped by the global frame bucket adds `0.25`. Pressure decays linearly over `recovery-seconds`, and the current scale moves in 5% steps between `min-rate-scale` and `1.0`. The scale is applied to each IP's handshake bucket and to every session's frame, byte, total-packet and packet-family buckets without resetting consumed-token history. Maximum frame/payload sizes never change, and connection-whitelisted addresses still bypass admission. The `/aps status` output shows the current rate scale, number of times limits tightened, and escalated-block count; the same snapshot is available as `api.antiBotStatus()`.
+
+Escalating auto-blocks start from `connection-guard.auto-block.duration-seconds`. A second auto-block for the same IP guard key inside `block-memory-seconds` multiplies the duration by `escalation-multiplier`, and further repeats continue up to `max-block-seconds`. `/aps unbanip` and `api.unblockIp(...)` forget that IP's strike history; otherwise strikes expire after the memory window and are kept only in memory, so they reset on restart. When escalation is enabled, `max-block-seconds` must be at least the configured base duration. Configs created before 2.5.0 without an `anti-bot` section load with the defaults shown above; a partially present section is validated strictly.
+
 Both runtimes install a guard before zlib decompression. Native Paper/Folia reacts to Paper's compression event; when Paper/Folia use the compatibility runtime (forced or fallback), it reacts to the same event, while Spigot/Bukkit uses PacketEvents' outbound `SET_COMPRESSION` event. The guard rejects malformed compression headers, compressed payloads above `frame-guard.max-compressed-frame-bytes`, and frames declaring a decompressed size above `frame-guard.max-frame-bytes` before the output buffer is allocated. After decompression, the frame guard and PacketEvents checks still enforce size and rate budgets.
 
 ### Behind a proxy
@@ -183,7 +198,7 @@ connection-guard:
   behind-proxy: true
 ```
 
-Then per-IP limits, global connection admission, IP bans and panic are skipped (so the proxy is not blocked as one IP); frame/packet guards keep working. Put DDoS protection and connection limits on the proxy/host. `behind-proxy` behavior is the same in both runtimes.
+Then per-IP limits, global connection admission, IP bans and panic are skipped (so the proxy is not blocked as one IP); frame/packet guards keep working. Adaptive per-IP admission tightening is therefore not applied, but per-session frame/byte/packet adaptation still follows global frame pressure. Put DDoS protection and connection limits on the proxy/host. `behind-proxy` behavior is the same in both runtimes.
 
 ## Security validation
 
@@ -199,12 +214,15 @@ Version 2.3.0 makes the native Netty runtime auto-selected on Paper/Folia 1.21.x
 
 Version 2.4.0 adds the public `AegisPacketShieldApi` service, a bounded 256-entry content-free violation history and the `/aps gui` operator menu. Live validation on the 2.4.0 build: **34 unit tests**; the observability suite passed **11/11** on both Paper 1.21.11 and Folia 1.21.11 (service registration, live metrics, recent-violation history, block/isBlocked/blockedIps/unblock, GUI open, GUI click re-render, clean stop and no plugin exceptions).
 
+Version 2.5.0 adds adaptive anti-bot rate scaling and escalating auto-blocks. Live validation on the final 2.5.0 build: **49 unit tests**; **75/75** anti-bot checks across six live runs on Paper 1.21.11 and Folia 1.21.11 with native Netty, plus Paper 1.21.11 forced onto the PacketEvents compatibility runtime with PacketEvents 2.15.1. Each of the three runtime configurations passed **11/11** adaptive checks and **14/14** escalation checks (adaptive tightening and recovery, alert/status/API visibility, 2s→6s→10s block durations, capped escalation counter, manual unban reset, clean stop and no plugin exceptions). Earlier API, GUI, pre-zlib, payload and smoke coverage remains in place.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
 - **Native Paper/Folia** rejects connections before Minecraft creates a decoder, validates compressed and declared decompressed frame sizes before zlib, then checks decompressed frames before packet decoding. **PacketEvents mode** admits connections on the first inbound handshake packet, validates zlib frames before decompression on the supported compression paths, and checks packets after decompression, so rejected clients have already received a minimal Netty/Minecraft pipeline. It is not equivalent to a network firewall.
 - Packet payload checks in compatibility mode depend on PacketEvents wrappers and library support for that server version. A wrapper failure fails open with a rate-limited warning while packet-rate and packet-size limits stay active. Payload-check coverage on future server versions is best-effort until PacketEvents adds mappings.
 - A distributed low-and-slow attack below configured thresholds looks like normal traffic to counters. Tune thresholds and keep upstream protection.
+- Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is in memory and resets on restart or a manual unban.
 - Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
 - `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
 - Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
@@ -227,9 +245,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.4.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.5.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**34**) cover the token bucket (bursts, refill, fractional rates, multi-permit and concurrency), IPv4/IPv6 grouping, duration parsing/formatting, strict config validation, nested packet classification, native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), and the bounded violation-history ring buffer. Live checks are described under [Security validation](#security-validation).
+Unit tests (**49**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, duration parsing/formatting, strict config validation including anti-bot migration/validation, nested packet classification, native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 
@@ -250,6 +268,8 @@ AegisPacketShield/
    │  ├─ AegisPacketShieldPlugin.java   # common entry point
    │  ├─ NativeBootstrap.java           # Paper/Folia native runtime
    │  ├─ compat/                         # PacketEvents compatibility runtime
+   │  ├─ antibot/                        # adaptive rate controller and escalating-block policy
+   │  ├─ api/, gui/                      # public service API and operator history GUI
    │  ├─ alert/, command/, config/, guard/, listener/, log/, network/, util/
    │  └─ resources/{plugin.yml,config.yml,messages.yml}
    └─ test/java/dev/aegisps/...

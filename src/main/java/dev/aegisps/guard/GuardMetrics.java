@@ -23,4 +23,6 @@ public final class GuardMetrics {
     public final LongAdder payloadViolations = new LongAdder();
 
     public final LongAdder attackStarts = new LongAdder();
+    public final LongAdder adaptiveTightenings = new LongAdder();
+    public final LongAdder escalatedBlocks = new LongAdder();
 }

@@ -1,6 +1,7 @@
 package dev.aegisps;
 
 import dev.aegisps.command.AegisCommand;
+import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
@@ -155,6 +156,11 @@ public final class NativeBootstrap implements RuntimeHandle {
     @Override
     public boolean unblockIp(String ipKey) {
         return runtime.unblockIp(ipKey);
+    }
+
+    @Override
+    public AntiBotStatus antiBotStatus() {
+        return runtime.antiBotStatus();
     }
 
     @Override
