@@ -30,7 +30,7 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 - **Proxy-aware client IPs:** behind Velocity modern/legacy forwarding or BungeeCord forwarding, logged-in players use the server-forwarded real IP for the blocklist, per-IP session limit, packet auto-blocks, eviction and logs. Optional `proxy.trusted-proxies` IP/CIDR rules restrict which TCP peers may supply forwarded addresses.
 - **Packet/frame guard:** both runtimes reject oversized compressed/declared frames before zlib, then enforce max decompressed size, per-session frame and byte rate, server-wide budget, and an immediate overload signal. Native Paper/Folia runs the frame guard before packet decoding; the compatibility runtime runs it through PacketEvents.
 - **Packet guard:** 34 configurable packet-family limits plus payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks, structure/jigsaw, recipe/cookie fields and more.
-- **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, rate-limited staff alerts and a content-free debug log.
+- **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps why`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, per-IP diagnostics, rate-limited staff alerts and a content-free debug log.
 - **Developer API:** a public `AegisPacketShieldApi` service for live metrics, recent violations, blocklist access and composition summaries, active strike-history summaries and block/unblock control, safe from async and Folia threads.
 - **Fail-closed startup:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with an explanatory log message.
 
@@ -72,14 +72,14 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 ### Paper/Folia 1.21.x and 26.x (zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.20.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.21.0.jar` into `plugins/`.
 3. Restart. Check the console for `enabled in native-netty mode`.
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (1.21.x) or Java 25 (26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/`.
-3. Put `AegisPacketShield-2.20.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.21.0.jar` into `plugins/` and restart.
 4. Confirm the console reports `enabled in packetevents-compat mode`.
 
 If PacketEvents is absent on a server that needs it, AegisPacketShield disables itself and prints the exact requirement.
@@ -100,6 +100,7 @@ Main command `/aegisps` — aliases `/aps`, `/ag`.
 | `/aps unbanip <ip>` / `/aps listips [page]` | Manage/inspect the IP blocklist | `aegisps.command.banip` |
 | `/aps strikes [page]` | List active escalating-block strikes (8 per page, highest strike count first) | `aegisps.command.status` |
 | `/aps strikes clear [ip]` | Clear all or one IP's strike history without changing active IP blocks | `aegisps.command.banip` |
+| `/aps why <ip>` | Diagnose whitelist/block/strike/recent-violation state for an IP or existing guard key | `aegisps.command.status` |
 | `/aps debug <player> [seconds]` | Content-free packet log for one player | `aegisps.command.debug` |
 | `/aps panic [on\|off] [seconds]` | Reject new non-whitelisted connections; `off` also clears attack mode | `aegisps.command.panic` |
 
@@ -201,6 +202,8 @@ Version 2.18.0 adds decoded-payload limits for structure and jigsaw blocks: `str
 Version 2.19.0 adds strike-history clearing without lifting IP blocks. `/aps strikes clear [ip]` clears all entries or one IPv4/IPv6 guard key (permission `aegisps.command.banip`); API default methods `clearStrikeHistory()` (returns count) and `clearStrikeHistory(ipOrGuardKey)` (returns boolean) use the same policy. Active `blocked-ips.yml` entries stay untouched, and cleared history persists on the next maintenance/shutdown flush. **80 unit tests** and **58/58 live checks** (29/29 each on Paper 26.4.1 native and Purpur 26.4 auto-PacketEvents) covered IPv4/IPv6 clearing, single/all command and API paths, tab completion, help/status output, invalid/missing/extra arguments, persisted cleared strikes, preserved manual block and clean shutdown. No packet/frame/connection/adaptive-rate-policy/proxy/benchmark semantics changed from 2.18.0.
 
 Version 2.20.0 adds decoded-payload limits for recipe IDs and cookie responses: `recipe-id-chars` (128), `cookie-key-chars` (128) and `cookie-payload-bytes` (5120), defaulted when absent from older configs. Recipe strings are checked on 1.21.x; 26.x numeric `RecipeDisplayId` values are accepted unchanged. Cookie key/payload are checked in both runtimes. **82 unit tests** and **26/26 live checks** (8/8 each on Paper 26.4.1 native and Purpur 26.4 auto-PacketEvents; 10/10 on Paper 1.21.1 native) verified over-limit kicks (`cookie-key-length`, `cookie-payload-length`, `place-recipe-length`, `recipe-book-length`), numeric 26.x recipe acceptance, boundary recipe acceptance at 128, lower-cap cookie payload rejection, zero auto-blocks and clean shutdown. No frame/connection/adaptive-rate/strike-policy/proxy/benchmark semantics changed from 2.19.0.
+
+Version 2.21.0 adds `/aps why <ip>` diagnostics: normalized guard key, whitelist state, block source/reason/remaining duration, strike count/last-offense age, and recent in-memory violation count/latest check/age. It accepts IPv4/IPv6 literals or existing guard keys, tab-completes blocked and strike keys, and requires `aegisps.command.status`. **82 unit tests** and **40/40 live checks** (20/20 each on Paper 26.4.1 native and Purpur 26.4 auto-PacketEvents) verified manual/automatic/whitelisted blocks, strikes, IPv6 normalization, a real `rename-item-length` violation, tab completion, help/usage/invalid-IP output and clean shutdown. No packet/frame/connection/adaptive-rate/strike-policy/proxy/benchmark semantics changed from 2.20.0.
 
 Read the [full validation and setup guide](https://github.com/YaroslavPetrushenko/AegisPacketShield#security-validation).
 

@@ -4,6 +4,46 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.21.0] - 2026-12-28
+
+### Added
+
+- **Per-IP diagnostics with `/aps why <ip>`:**
+  - Shows the normalized guard key and whether the key is whitelisted.
+  - Shows the active block source (manual or automatic), reason and remaining
+    duration (or `permanent`).
+  - Shows escalating-block strike count and last-offense age, or `none`.
+  - Shows recent in-memory violation count, latest check and age, or `none`.
+  - Accepts IPv4/IPv6 literals (IPv6 grouped by the configured prefix) or an
+    existing guard key from `/aps listips` / `/aps strikes`.
+  - Requires `aegisps.command.status`; help and tab-completion (blocked and
+    strike keys) include the command, with separate usage/invalid-IP replies.
+  - Implemented in both native and PacketEvents command handlers using the
+    existing runtime snapshots; no public API change.
+
+### Notes
+
+- **Read-only diagnostics; no packet, frame, connection, adaptive-rate,
+  strike-policy, proxy or benchmark logic changed from 2.20.0.**
+- Existing final-build evidence for unchanged paths remains applicable:
+  255/255 original payload/rate checks, 48/48 pre-zlib, 30/30 restart
+  persistence, 18/18 `/aps strikes`, 8/8 strike API, 26/26 automatic-cap,
+  34/34 blocklist-status, 36/36 structure/jigsaw, 58/58 strike-clear and 26/26
+  recipe/cookie checks, plus the Paper 26.4.1 benchmark (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **82 unit tests** pass on the final 2.21.0 build (command diagnostics are
+  additionally covered by live smoke).
+- **40/40 live checks** on the final build: **20/20** on Paper 26.4.1 native
+  and **20/20** on Purpur 26.4 auto-PacketEvents 2.15.1. With seeded manual
+  permanent, automatic temporary and whitelisted-blocked entries, three strike
+  entries (including IPv6 `/64`), and a real `rename-item-length` violation,
+  diagnostics verified every state, IPv6 normalization, tab completion,
+  help/usage/invalid-IP output, API recent-violation tracking and clean
+  shutdowns without plugin errors.
+
 ## [2.20.0] - 2026-12-28
 
 ### Added
@@ -1026,6 +1066,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.21.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.21.0
 [2.20.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.20.0
 [2.19.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.19.0
 [2.18.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.18.0

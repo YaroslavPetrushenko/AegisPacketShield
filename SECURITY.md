@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.20.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds recipe/cookie decoded-payload limits on both runtimes |
-| 2.20.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; recipe/cookie payload limits live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.21.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds read-only `/aps why <ip>` diagnostics |
+| 2.21.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; `/aps why` live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.20.0 | Same supported cores as 2.21.0 | Superseded; no `/aps why` diagnostics |
 | 2.19.0 | Same supported cores as 2.20.0 | Superseded; no recipe/cookie decoded-payload limits |
 | 2.18.0 | Same supported cores as 2.19.0 | Superseded; no strike-history clear command or API |
 | 2.17.0 | Same supported cores as 2.18.0 | Superseded; no structure/jigsaw payload field limits |
@@ -237,6 +238,20 @@ disconnected by vanilla as `unexpected_query_response`, so cookie boundary
 128/5120 acceptance is unit-tested while live checks verify over-limit
 interception. No frame, connection, adaptive-rate, strike-policy, proxy or
 benchmark logic changed from 2.19.0.
+
+Version 2.21.0 adds read-only `/aps why <ip>` diagnostics. The command
+normalizes an IPv4/IPv6 literal or accepts an existing guard key, then shows
+the guard key, whitelist state, active block source/reason/remaining duration,
+strike count and last-offense age, and recent in-memory violation
+count/latest check/age. It requires `aegisps.command.status`; help and
+tab-completion (blocked and strike keys) include it, and invalid input/usage
+are handled. **82 unit tests** pass; **40/40 live checks** passed on the final
+build, 20/20 on Paper 26.4.1 native and 20/20 on Purpur 26.4 auto PacketEvents
+2.15.1. With seeded manual, automatic and whitelisted blocks, three strike
+entries including IPv6 `/64`, and a real `rename-item-length` violation, the
+diagnostics matched all cases, tab completion/help/usage/invalid-IP output
+worked, and shutdowns were clean. No packet, frame, connection,
+adaptive-rate, strike-policy, proxy or benchmark logic changed from 2.20.0.
 
 ## Reporting a vulnerability
 

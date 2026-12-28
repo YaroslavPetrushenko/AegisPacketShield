@@ -5,6 +5,7 @@ import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
 import dev.aegisps.api.ProxyStatus;
+import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
 import dev.aegisps.guard.GuardMetrics;
 import dev.aegisps.guard.IpBlockStore;
@@ -31,7 +32,8 @@ import java.util.Locale;
 public final class CompatCommand implements CommandExecutor, TabCompleter {
     private static final int LIST_PAGE_SIZE = 8;
     private static final List<String> SUBCOMMANDS = List.of(
-            "help", "status", "gui", "reload", "alerts", "banip", "unbanip", "listips", "strikes", "debug", "panic");
+            "help", "status", "gui", "reload", "alerts", "banip", "unbanip", "listips", "strikes",
+            "why", "debug", "panic");
 
     private final AegisPacketShieldPlugin plugin;
     private final CompatRuntime runtime;
@@ -57,6 +59,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
             case "unbanip" -> unbanIp(sender, args);
             case "listips" -> listIps(sender, args);
             case "strikes" -> strikes(sender, args);
+            case "why" -> why(sender, args);
             case "debug" -> debug(sender, args);
             case "panic" -> panic(sender, args);
             default -> send(sender, "unknown-subcommand");
@@ -91,6 +94,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
         sendPlainIf(sender, "aegisps.command.banip", "help-listips");
         sendPlainIf(sender, "aegisps.command.status", "help-strikes");
         sendPlainIf(sender, "aegisps.command.banip", "help-strikes-clear");
+        sendPlainIf(sender, "aegisps.command.status", "help-why");
         sendPlainIf(sender, "aegisps.command.debug", "help-debug");
         sendPlainIf(sender, "aegisps.command.panic", "help-panic");
         sendPlain(sender, "help-footer");
@@ -392,6 +396,71 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void why(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.status")) {
+            return;
+        }
+        if (args.length != 2) {
+            send(sender, "why-usage");
+            return;
+        }
+        String raw = args[1].trim();
+        int prefix = runtime.settings().connectionGuard().ipv6PrefixLength();
+        String key = IpUtils.parseLiteralKey(raw, prefix);
+        if (key == null
+                && (runtime.isBlocked(raw)
+                || runtime.strikeEntries().stream().anyMatch(entry -> entry.ipKey().equals(raw)))) {
+            key = raw;
+        }
+        if (key == null) {
+            send(sender, "why-invalid-ip");
+            return;
+        }
+        Settings.ConnectionGuardConfig connection = runtime.settings().connectionGuard();
+        LegacyMessages messages = runtime.messages();
+        long now = System.currentTimeMillis();
+        String resolvedKey = key;
+        BlockEntry block = runtime.blockedIps().stream()
+                .filter(entry -> entry.ip().equals(resolvedKey)).findFirst().orElse(null);
+        EscalatingBlockPolicy.StrikeEntry strike = runtime.strikeEntries().stream()
+                .filter(entry -> entry.ipKey().equals(resolvedKey)).findFirst().orElse(null);
+        List<ViolationRecord> violations = runtime.recentViolations(256).stream()
+                .filter(record -> record.ipGuardKey().equals(resolvedKey)).toList();
+
+        send(sender, "why-header", "ip", raw, "key", key);
+        boolean whitelisted = connection.whitelist().contains("*") || connection.whitelist().contains(key);
+        sendPlain(sender, "why-whitelist",
+                "value", messages.raw(whitelisted ? "enabled-word" : "disabled-word"));
+        if (block == null) {
+            sendPlain(sender, "why-block-none");
+        } else {
+            String duration = block.permanent()
+                    ? messages.raw("duration-permanent")
+                    : TimeFormat.humanSeconds(Math.max(1L, (block.expiresAtMillis() - now + 999L) / 1000L));
+            sendPlain(sender, block.automatic() ? "why-block-auto" : "why-block-manual",
+                    "reason", block.reason(), "duration", duration);
+        }
+        if (strike == null) {
+            sendPlain(sender, "why-strikes-none");
+        } else {
+            sendPlain(sender, "why-strikes",
+                    "count", Integer.toString(strike.strikes()),
+                    "age", TimeFormat.humanSeconds(Math.max(1L,
+                            (now - strike.lastOffenseMillis() + 999L) / 1000L)));
+        }
+        if (violations.isEmpty()) {
+            sendPlain(sender, "why-violations-none");
+        } else {
+            ViolationRecord latest = violations.get(0);
+            long ageSeconds = Math.max(1L,
+                    (now - latest.timestamp().toEpochMilli() + 999L) / 1000L);
+            sendPlain(sender, "why-violations",
+                    "count", Integer.toString(violations.size()),
+                    "check", latest.check(),
+                    "age", TimeFormat.humanSeconds(ageSeconds));
+        }
+    }
+
     private void debug(CommandSender sender, String[] args) {
         if (!require(sender, "aegisps.command.debug")) {
             return;
@@ -519,6 +588,16 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("strikes") && sender.hasPermission("aegisps.command.banip")) {
                 return filter(List.of("clear"), prefix);
             }
+            if (sub.equals("why") && sender.hasPermission("aegisps.command.status")) {
+                List<String> keys = new ArrayList<>();
+                runtime.blockedIps().forEach(entry -> keys.add(entry.ip()));
+                runtime.strikeEntries().forEach(entry -> {
+                    if (!keys.contains(entry.ipKey())) {
+                        keys.add(entry.ipKey());
+                    }
+                });
+                return filter(keys, prefix);
+            }
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("strikes")
                 && args[1].equalsIgnoreCase("clear")
@@ -533,7 +612,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
     private static String permissionFor(String sub) {
         return switch (sub) {
             case "help" -> null;
-            case "status", "gui", "strikes" -> "aegisps.command.status";
+            case "status", "gui", "strikes", "why" -> "aegisps.command.status";
             case "reload" -> "aegisps.command.reload";
             case "alerts" -> "aegisps.alerts";
             case "banip", "unbanip", "listips" -> "aegisps.command.banip";
