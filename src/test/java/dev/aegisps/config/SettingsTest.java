@@ -61,7 +61,11 @@ class SettingsTest {
         assertEquals(5, settings.packetGuard().rateViolation().kickAt());
         assertEquals(1, settings.packetGuard().rateViolation().episodeSeconds());
         assertEquals(30, settings.packetGuard().rateViolation().decaySeconds());
-        assertEquals(5.0, settings.alertCooldownSeconds());
+        assertEquals(5.0, settings.alerts().cooldownSeconds());
+        assertEquals("", settings.alerts().webhookUrl());
+        assertTrue(settings.alerts().historyEnabled());
+        assertEquals(14, settings.alerts().historyRetentionDays());
+        assertEquals(5000, settings.alerts().historyMaxEntries());
         assertTrue(settings.antiBot().enabled());
         assertTrue(settings.antiBot().adaptiveRateLimit());
         assertEquals(0.25, settings.antiBot().minRateScale());
@@ -87,7 +91,7 @@ class SettingsTest {
     @Test
     void legacyAutoBlockSectionWithoutEntryCapUsesDefault() throws Exception {
         String legacy = bundledConfig().replaceAll("(?m)^    max-entries: 50000\\r?\\n", "");
-        assertFalse(legacy.contains("max-entries"), "fixture must omit the new key");
+        assertFalse(legacy.contains("    max-entries: 50000"), "fixture must omit the auto-block key");
         Settings settings = Settings.load(yaml(legacy));
         assertEquals(50_000, settings.connectionGuard().autoBlock().maxEntries());
     }
@@ -137,6 +141,63 @@ class SettingsTest {
         Settings settings = Settings.load(yaml(legacy));
         assertEquals(1, settings.packetGuard().rateViolation().episodeSeconds());
         assertEquals(5, settings.packetGuard().rateViolation().kickAt());
+    }
+
+    @Test
+    void parsesAlertWebhookAndHistorySettings() throws Exception {
+        String config = bundledConfig()
+                .replace("  webhook-url: \"\"",
+                        "  webhook-url: \"http://127.0.0.1:18080/hook/secret\"")
+                .replace("    enabled: true\n    retention-days: 14\n    max-entries: 5000",
+                        "    enabled: false\n    retention-days: 30\n    max-entries: 12000");
+        Settings settings = Settings.load(yaml(config));
+        assertEquals("http://127.0.0.1:18080/hook/secret", settings.alerts().webhookUrl());
+        assertFalse(settings.alerts().historyEnabled());
+        assertEquals(30, settings.alerts().historyRetentionDays());
+        assertEquals(12_000, settings.alerts().historyMaxEntries());
+    }
+
+    @Test
+    void missingAlertHistoryAndWebhookUseBackwardCompatibleDefaults() throws Exception {
+        String legacy = bundledConfig()
+                .replace("  webhook-url: \"\"\n", "")
+                .replace("  history:\n    enabled: true\n    retention-days: 14\n    max-entries: 5000\n", "");
+        assertFalse(legacy.contains("webhook-url"));
+        assertFalse(legacy.contains("history:"));
+        Settings settings = Settings.load(yaml(legacy));
+        assertEquals("", settings.alerts().webhookUrl());
+        assertTrue(settings.alerts().historyEnabled());
+        assertEquals(14, settings.alerts().historyRetentionDays());
+        assertEquals(5000, settings.alerts().historyMaxEntries());
+    }
+
+    @Test
+    void rejectsInvalidAlertWebhookAndHistoryValues() throws Exception {
+        String config = bundledConfig();
+        Settings.SettingsException scheme = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "  webhook-url: \"\"", "  webhook-url: \"ftp://example.test/hook\""))));
+        assertTrue(scheme.getMessage().contains("alerts.webhook-url"));
+
+        Settings.SettingsException malformed = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "  webhook-url: \"\"", "  webhook-url: \"not a url\""))));
+        assertTrue(malformed.getMessage().contains("alerts.webhook-url"));
+
+        Settings.SettingsException retention = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    retention-days: 14", "    retention-days: 0"))));
+        assertTrue(retention.getMessage().contains("alerts.history.retention-days"));
+
+        Settings.SettingsException cap = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    max-entries: 5000", "    max-entries: 99"))));
+        assertTrue(cap.getMessage().contains("alerts.history.max-entries"));
+
+        Settings.SettingsException capHigh = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    max-entries: 5000", "    max-entries: 100001"))));
+        assertTrue(capHigh.getMessage().contains("alerts.history.max-entries"));
     }
 
     @Test

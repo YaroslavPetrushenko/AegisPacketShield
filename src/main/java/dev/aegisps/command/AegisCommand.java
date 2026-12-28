@@ -1,6 +1,8 @@
 package dev.aegisps.command;
 
 import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.alert.AlertHistory;
+import dev.aegisps.alert.AlertRecord;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
@@ -60,7 +62,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
             case "status" -> status(sender);
             case "gui" -> gui(sender);
             case "reload" -> reload(sender);
-            case "alerts" -> alerts(sender);
+            case "alerts" -> alerts(sender, args);
             case "banip" -> banIp(sender, args);
             case "unbanip" -> unbanIp(sender, args);
             case "listips" -> listIps(sender, args);
@@ -97,6 +99,7 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
         sendPlainIf(sender, "aegisps.command.status", "help-gui");
         sendPlainIf(sender, "aegisps.command.reload", "help-reload");
         sendPlainIf(sender, "aegisps.alerts", "help-alerts");
+        sendPlainIf(sender, "aegisps.command.status", "help-alerts-history");
         sendPlainIf(sender, "aegisps.command.banip", "help-banip");
         sendPlainIf(sender, "aegisps.command.banip", "help-unbanip");
         sendPlainIf(sender, "aegisps.command.banip", "help-listips");
@@ -214,8 +217,16 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
         plugin.openHistoryGui(player);
     }
 
-    private void alerts(CommandSender sender) {
+    private void alerts(CommandSender sender, String[] args) {
+        if (args.length >= 2 && args[1].equalsIgnoreCase("history")) {
+            alertsHistory(sender, args);
+            return;
+        }
         if (!require(sender, "aegisps.alerts")) {
+            return;
+        }
+        if (args.length >= 2) {
+            send(sender, "alerts-usage");
             return;
         }
         if (!(sender instanceof Player player)) {
@@ -224,6 +235,54 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
         }
         boolean enabled = runtime.alerts().toggle(player);
         send(sender, enabled ? "alerts-enabled" : "alerts-disabled");
+    }
+
+    private void alertsHistory(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.status")) {
+            return;
+        }
+        if (args.length > 3) {
+            send(sender, "alerts-history-usage");
+            return;
+        }
+        int page = 1;
+        if (args.length == 3) {
+            try {
+                page = Integer.parseInt(args[2]);
+            } catch (NumberFormatException e) {
+                page = -1;
+            }
+        }
+        AlertHistory history = runtime.alerts().history();
+        int total = history.size();
+        if (total == 0) {
+            send(sender, "alerts-history-empty");
+            return;
+        }
+        int pages = (total + LIST_PAGE_SIZE - 1) / LIST_PAGE_SIZE;
+        if (page < 1 || page > pages) {
+            send(sender, "alerts-history-invalid-page");
+            return;
+        }
+        send(sender, "alerts-history-header",
+                "page", Integer.toString(page),
+                "pages", Integer.toString(pages),
+                "total", Integer.toString(total));
+        long now = System.currentTimeMillis();
+        for (AlertRecord record : history.page(page, LIST_PAGE_SIZE)) {
+            long ageSeconds = Math.max(1L,
+                    (now - record.timestampMillis() + 999L) / 1000L);
+            sendPlain(sender, "alerts-history-entry",
+                    "age", TimeFormat.humanSeconds(ageSeconds),
+                    "category", record.category(),
+                    "message", record.message());
+        }
+        Settings.AlertConfig alerts = runtime.settings().alerts();
+        sendPlain(sender, "alerts-history-footer",
+                "page", Integer.toString(page),
+                "pages", Integer.toString(pages),
+                "days", Integer.toString(alerts.historyRetentionDays()),
+                "max", Integer.toString(alerts.historyMaxEntries()));
     }
 
     private void banIp(CommandSender sender, String[] args) {
@@ -625,7 +684,8 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
             for (String sub : SUBCOMMANDS) {
                 String permission = permissionFor(sub);
                 boolean allowed = permission == null || sender.hasPermission(permission)
-                        || (sub.equals("strikes") && sender.hasPermission("aegisps.command.banip"));
+                        || (sub.equals("strikes") && sender.hasPermission("aegisps.command.banip"))
+                        || (sub.equals("alerts") && sender.hasPermission("aegisps.command.status"));
                 if (allowed
                         && sub.startsWith(args[0].toLowerCase(Locale.ROOT))) {
                     result.add(sub);
@@ -647,6 +707,9 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
             }
             if (sub.equals("strikes") && sender.hasPermission("aegisps.command.banip")) {
                 return filter(List.of("clear"), prefix);
+            }
+            if (sub.equals("alerts") && sender.hasPermission("aegisps.command.status")) {
+                return filter(List.of("history"), prefix);
             }
             if (sub.equals("why") && sender.hasPermission("aegisps.command.status")) {
                 List<String> keys = new ArrayList<>();

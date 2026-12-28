@@ -255,7 +255,7 @@ public final class ConnectionGuard {
             metrics.adaptiveTightenings.increment();
             Settings currentSettings = settings;
             AntiBotConfig bot = currentSettings.antiBot();
-            alerts.alert("adaptive", currentSettings.alertCooldownSeconds(), "alert-adaptive",
+            alerts.alert("adaptive", "alert-adaptive",
                     "scale", Integer.toString((int) Math.round(bot.minRateScale() * 100.0)),
                     "recovery", Integer.toString(bot.recoverySeconds()));
         }
@@ -288,7 +288,7 @@ public final class ConnectionGuard {
                     lastAttackExtensionNanos = now;
                     metrics.attackStarts.increment();
                     String reason = frameTriggered ? "global frame limit" : "global connection limit";
-                    alerts.alert("attack", current.alertCooldownSeconds(), "alert-attack",
+                    alerts.alert("attack", "alert-attack",
                             "reason", reason,
                             "duration", Integer.toString(mode.durationSeconds()));
                 }
@@ -372,7 +372,7 @@ public final class ConnectionGuard {
             if (effectiveSeconds > durationSeconds) {
                 metrics.escalatedBlocks.increment();
             }
-            alerts.alert("ip-ban", settings.alertCooldownSeconds(), "alert-ipban",
+            alerts.alert("ip-ban", "alert-ipban",
                     "ip", ipKey,
                     "reason", reason,
                     "duration", effectiveSeconds > 0L ? TimeFormat.humanSeconds(effectiveSeconds) : "permanent");

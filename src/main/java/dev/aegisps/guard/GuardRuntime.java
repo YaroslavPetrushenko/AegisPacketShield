@@ -74,7 +74,7 @@ public final class GuardRuntime {
         this.messages = messages;
         this.debugLogger = debugLogger;
         this.metrics = new GuardMetrics();
-        this.alerts = new AlertService(plugin, () -> this.messages);
+        this.alerts = new AlertService(plugin, () -> this.messages, settings.alerts());
         this.blockStore = new IpBlockStore(new File(plugin.getDataFolder(), "blocked-ips.yml"), plugin.getLogger());
         this.blockStore.load();
         this.blockStore.enforceAutomaticLimit(
@@ -234,7 +234,7 @@ public final class GuardRuntime {
                     "packet exploit: " + check,
                     settings.connectionGuard().autoBlock().durationSeconds());
         }
-        alerts.alert("packet", settings.alertCooldownSeconds(), "alert-packet",
+        alerts.alert("packet", "alert-packet",
                 "player", session.playerName(),
                 "ip", session.ipKey(),
                 "check", check,
@@ -276,6 +276,7 @@ public final class GuardRuntime {
 
     public void reload(Settings newSettings, MessageService newMessages) {
         this.messages = newMessages;
+        alerts.configure(newSettings.alerts());
         guard.reload(newSettings);
         for (Player player : Bukkit.getOnlinePlayers()) {
             ConnectionSession session = sessionFor(player);

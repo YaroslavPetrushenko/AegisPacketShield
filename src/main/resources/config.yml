@@ -1,4 +1,4 @@
-# AegisPacketShield 2.25.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.26.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -209,3 +209,14 @@ packet-guard:
 alerts:
   # Minimum interval between alerts of the same category (seconds).
   cooldown-seconds: 5.0
+  # Optional Discord-compatible webhook URL. Empty disables delivery.
+  # The URL contains a secret token; it is never written to plugin logs.
+  # Delivery is asynchronous, bounded and retried a limited number of times.
+  webhook-url: ""
+  # Recent generated alert text, persisted across restarts. It never contains
+  # chat, command or book content. Older entries are pruned on startup/reload
+  # and when the in-memory/file limits are exceeded.
+  history:
+    enabled: true
+    retention-days: 14
+    max-entries: 5000

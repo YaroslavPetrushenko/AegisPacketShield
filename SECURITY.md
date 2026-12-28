@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.25.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; episode-based rate Violation Level (max 1 VL per `episode-seconds`) with drop/decay/kick-threshold enforcement |
-| 2.25.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; episode-based Violation Level live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.26.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds persisted alert history, `/aps alerts history [page]` and optional Discord-compatible webhook; live-tested on Paper 1.21.1 native |
+| 2.26.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; alert history/webhook live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
+| 2.25.0 | Same supported cores as 2.26.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
 | 2.24.0 | Same supported cores as 2.25.0 | Superseded; packet-count VL let a lag burst add several VL and cause a false kick |
 | 2.23.0 | Same supported cores as 2.24.0 | Superseded; rate violations kick on first excess packet/frame |
 | 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
@@ -319,6 +320,32 @@ violation and zero auto-blocks, with clean shutdowns. This intentionally changes
 rate-kick timing and adds `packet-guard.violation-level.episode-seconds` from
 2.24.0; payload/oversize/pre-zlib checks are unchanged.
 
+Version 2.26.0 adds a bounded persisted alert journal and optional
+Discord-compatible webhook. Accepted alerts (after `alerts.cooldown-seconds`,
+with suppressed counts folded into the next delivered alert) are appended to
+`alerts-history.log`, retained for 14 days and capped at 5000 entries by
+default, and listed by `/aps alerts history [page]` with 8 entries per page.
+The webhook is a daemon worker with a 64-notification queue, 3s connect / 5s
+request timeouts, at most three attempts with 300/600 ms backoff for transport
+errors, HTTP 429 and 5xx, and no retry for other non-2xx responses. The URL is
+treated as a secret and is never written to logs; failures log only a class
+name or HTTP status. `alerts.history.enabled: false` stops collection while
+existing records remain viewable until retention prunes them.
+
+**99 unit tests** pass. **42/42 live checks** pass on the final build:
+21/21 on Paper 1.21.1 native and 21/21 on Paper 1.21.1 forced onto
+PacketEvents 2.15.1. Each run triggered a real `rename-item-length` payload
+kick, received exactly one loopback webhook with `application/json`, expected
+check text and `allowed_mentions.parse: []`, confirmed the secret webhook path
+was absent from the server log, saw one record through `/aps alerts history`
+and in `alerts-history.log`, then observed the same single record after a clean
+restart with no webhook resend. Both runs shut down cleanly without plugin
+errors. This alert-only release did not re-run 26.x or Purpur and does not
+change packet, frame, VL, adaptive-rate, strike or proxy semantics from 2.25.0.
+Alert history/webhook delivery is best-effort (asynchronous bounded queues; no
+guaranteed delivery), and the default history stores generated player/IP/check
+metadata for 14 days; tune or disable it according to your retention policy.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
@@ -379,3 +406,7 @@ coordinated release before public disclosure.
   is enabled.
 - Keep `messages.yml` free of secrets. Debug logs contain player names, IP guard keys and packet
   metadata; delete old files under `plugins/AegisPacketShield/logs/` when no longer needed.
+- Treat `alerts.webhook-url` as a credential: it embeds the webhook token and is never logged by
+  the plugin, but anyone who can read `config.yml` or the Discord channel can use it. Restrict
+  config-file access, rotate the webhook if exposed, and restrict `alerts-history.log` access:
+  it retains generated player, IP guard key, check and detail metadata for 14 days by default.

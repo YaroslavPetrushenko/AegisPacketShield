@@ -5,6 +5,8 @@ import dev.aegisps.util.IpRange;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -27,7 +29,7 @@ public record Settings(
         FrameGuardConfig frameGuard,
         PacketGuardConfig packetGuard,
         AntiBotConfig antiBot,
-        double alertCooldownSeconds
+        AlertConfig alerts
 ) {
     public enum RuntimeMode {
         AUTO,
@@ -246,7 +248,45 @@ public record Settings(
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
-        return new Settings(runtimeMode, connection, proxy, attack, frames, packets, antiBot, alertCooldown);
+        String alertWebhookUrl = "";
+        if (root.contains("alerts.webhook-url")) {
+            alertWebhookUrl = root.text("alerts.webhook-url");
+            if (!alertWebhookUrl.isEmpty() && !isHttpUrl(alertWebhookUrl)) {
+                throw new SettingsException(
+                        "Invalid alerts.webhook-url: expected an http:// or https:// URL");
+            }
+        }
+        boolean alertHistoryEnabled = true;
+        int alertHistoryRetentionDays = 14;
+        int alertHistoryMaxEntries = 5000;
+        if (root.contains("alerts.history")) {
+            Reader history = root.section("alerts.history");
+            alertHistoryEnabled = history.bool("enabled");
+            alertHistoryRetentionDays = history.integerRange("retention-days", 1, 3650);
+            alertHistoryMaxEntries = history.integerRange("max-entries", 100, 100_000);
+        }
+        AlertConfig alerts = new AlertConfig(
+                alertCooldown,
+                alertWebhookUrl,
+                alertHistoryEnabled,
+                alertHistoryRetentionDays,
+                alertHistoryMaxEntries
+        );
+        return new Settings(runtimeMode, connection, proxy, attack, frames, packets, antiBot, alerts);
+    }
+
+    private static boolean isHttpUrl(String value) {
+        try {
+            URI uri = new URI(value);
+            String scheme = uri.getScheme();
+            if (scheme == null
+                    || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
+                return false;
+            }
+            return uri.getHost() != null && !uri.getHost().isBlank();
+        } catch (URISyntaxException e) {
+            return false;
+        }
     }
 
     private static int payloadLimit(Reader payload, String key, int fallback) {
@@ -345,6 +385,15 @@ public record Settings(
             int maxBlockSeconds,
             int blockMemorySeconds,
             int maxStrikeEntries
+    ) {
+    }
+
+    public record AlertConfig(
+            double cooldownSeconds,
+            String webhookUrl,
+            boolean historyEnabled,
+            int historyRetentionDays,
+            int historyMaxEntries
     ) {
     }
 
@@ -540,6 +589,14 @@ public record Settings(
             Object value = raw(key);
             if (!(value instanceof String text) || text.isBlank()) {
                 throw error(key, "expected a non-empty string");
+            }
+            return text.trim();
+        }
+
+        String text(String key) {
+            Object value = raw(key);
+            if (!(value instanceof String text)) {
+                throw error(key, "expected a string");
             }
             return text.trim();
         }

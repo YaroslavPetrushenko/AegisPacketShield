@@ -49,7 +49,8 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 - **Frame/packet-size guard:** both runtimes enforce compressed and declared decompressed size caps before zlib, then enforce decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget. Native mode does the second stage before packet decoding; compatibility mode (Spigot/Purpur/Bukkit and fallback) does it through PacketEvents events.
 - **Rate Violation Level (VL):** excess rate-limited packets/frames are dropped instead of disconnecting. VL advances by at most 1 per `episode-seconds` (default 1 s), so a lag burst of many dropped packets is one episode rather than five false kicks. 1 VL decays every `decay-seconds`, and the session is kicked at `kick-at` (default 5 VL / 30 s) as a session-hygiene threshold; dropping the excess packets is the actual protection. Payload, oversized-frame and malformed pre-zlib violations still kick immediately; `violation-level.enabled: false` restores immediate rate kicks.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks, structure/jigsaw, recipe/cookie fields and more.
-- **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps violations`, `/aps why`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, paginated violation history, per-IP diagnostics, rate-limited staff alerts and a content-free debug log.
+- **Operations:** `/aps status`, `/aps gui`, `/aps reload`, `/aps alerts`, `/aps alerts history`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps strikes`, `/aps violations`, `/aps why`, `/aps debug`, `/aps panic`; a read-only history/blocklist GUI, paginated violation and alert history, per-IP diagnostics, rate-limited staff alerts and a content-free debug log.
+- **Persisted alert journal and webhook:** delivered security alerts are written to bounded, retained `alerts-history.log` (default 14 days / 5000 entries) and can be listed with `/aps alerts history [page]`. An optional Discord-compatible `alerts.webhook-url` mirrors each delivered alert asynchronously through a 64-item bounded queue with three limited attempts and no URL logging.
 - **Developer API:** a public `AegisPacketShieldApi` service with live counters, recent violations, blocklist access and composition summaries, active strike-history summaries and block/unblock control; available from both runtimes with async/Folia-safe methods.
 - **Fail-closed:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with a clear log message instead of leaving the server silently unprotected.
 - **No bundled runtime dependencies:** the same jar stays small; PacketEvents is used as a separate plugin when needed.
@@ -107,25 +108,25 @@ Server jar hashes, test-client details, the full check list and scope limits are
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.25.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.26.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.25.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.25.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.26.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.26.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.25.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.26.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.25.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.25.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.26.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.26.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -143,6 +144,7 @@ Main command: `/aegisps` — aliases `/aps`, `/ag`.
 | `/aps gui` | Open the recent-violations and blocked-IPs GUI | `aegisps.command.status` |
 | `/aps reload` | Reload `config.yml` and `messages.yml`; old settings stay on error | `aegisps.command.reload` |
 | `/aps alerts` | Toggle security alerts for yourself (persisted) | `aegisps.alerts` |
+| `/aps alerts history [page]` | List persisted security alerts (8 per page, newest first) | `aegisps.command.status` |
 | `/aps banip <ip> [duration\|perm] [reason]` | Block an IP and kick matching sessions | `aegisps.command.banip` |
 | `/aps unbanip <ip>` | Remove an IP from the blocklist | `aegisps.command.banip` |
 | `/aps listips [page]` | List blocked IPs (8 per page) | `aegisps.command.banip` |
@@ -162,6 +164,8 @@ IPv6 is grouped by `connection-guard.ipv6-prefix-length` (`/64` default), so `/a
 `/aps why <ip>` requires `aegisps.command.status` and accepts an IPv4/IPv6 literal or an existing guard key from `/aps listips` / `/aps strikes`; tab-completion suggests blocked and strike keys.
 
 `/aps violations [page]` requires `aegisps.command.status`, shows up to the latest 256 in-memory violations, 8 per page and newest first, with age, player, IP guard key, check and content-free detail; invalid pages are rejected.
+
+`/aps alerts history [page]` requires `aegisps.command.status`; it reads the persisted `alerts-history.log` newest first (8 per page) with age, category and the generated alert text. The history and webhook are configured under `alerts.history` and `alerts.webhook-url`.
 
 ## Developer API
 
@@ -232,10 +236,22 @@ Key settings (defaults):
 | `packet-guard.rate-limits.*` | see file | 34 per-family limits |
 | `packet-guard.payload-limits.*` | see file | Field limits (chat/commands/books/signs/containers/payloads/structure/jigsaw/recipes/cookies) and blocked custom channels |
 | `alerts.cooldown-seconds` | `5.0` | Same-category alert cooldown |
+| `alerts.webhook-url` | `""` | Optional http/https Discord-compatible webhook; empty disables delivery |
+| `alerts.history.enabled` / `retention-days` / `max-entries` | `true` / `14` / `5000` | Persisted generated alert history; old entries are removed by age and batched cap eviction |
 
 `rate` is packets per second; `burst` is the immediate token capacity (at least 1). Example: `chat: { rate: 3.0, burst: 5 }` allows five chat packets immediately, then averages three per second.
 
 Rate-limit violations use a per-session Violation Level. The violating packet or frame is dropped and the corresponding `packetRateViolations`/`frameViolations` counter is incremented; VL rises by at most 1 per `episode-seconds`, regardless of how many packets a single burst drops. That is deliberate: a lagging client can flush a whole tick of packets at once, and it must not receive five VL from one burst. VL decays by 1 every `decay-seconds` without another violation, and a session is disconnected only when VL reaches `kick-at`. Dropping the excess packets is the protection; the kick threshold is session hygiene, not a safety requirement. Payload/oversize/payload-header violations bypass VL and remain immediate kicks. Set `packet-guard.violation-level.enabled: false` for the previous immediate-kick behavior; older configs without the section use defaults, and configs missing only `episode-seconds` use 1 second.
+
+### Alert history, webhook and suppression
+
+An alert accepted by the per-category cooldown (including any folded `(suppressed: N)` suffix) is written to `plugins/AegisPacketShield/alerts-history.log` and optionally mirrored to `alerts.webhook-url`. Suppressed alerts are not recorded individually; their count is included in the next delivered alert. Staff alert delivery and `/aps alerts` toggles do not control persistence or the webhook.
+
+History contains generated alert metadata only: player name, IP guard key, check name and detail (for example packet length compare) or block/attack/adaptive summaries. It never contains chat, command or book text. Records are stored newest-first by age, retained for `alerts.history.retention-days` (default 14, range 1–3650), and capped at `alerts.history.max-entries` (default 5000, range 100–100,000); once exceeded, oldest entries are evicted in a batch to about 90% of the cap. `alerts.history.enabled: false` stops new history writes while existing records remain viewable until retention removes them.
+
+The webhook URL is validated as an absolute `http://` or `https://` URL and is treated as a secret: it never appears in plugin logs, and failures log only the exception class or HTTP status. Delivery uses one daemon thread, a 64-entry bounded queue, a 3s connect / 5s request timeout, and up to three attempts with 300 ms then 600 ms backoff for connection failures, HTTP 429 and 5xx. Other non-2xx responses are not retried. The payload is Discord-compatible JSON with `allowed_mentions.parse: []`, sanitized control characters and content capped below Discord's 2000-character limit. Under a prolonged outage the queue drops notifications (warning rate-limited to once per minute) instead of blocking the server; delivery is best-effort, not guaranteed.
+
+History writes use a single daemon writer with a bounded 4096-task queue, appending lines for normal records and atomically rewriting the file on retention/cap compaction and shutdown. A hard crash before queued writes or shutdown can lose the newest history entries; `/aps alerts history` reads the in-memory newest records immediately. The file format is one tab-separated `timestampMillis<TAB>category<TAB>message` record per line with escaped backslashes/control characters.
 
 ### Adaptive anti-bot
 
@@ -339,6 +355,8 @@ Version 2.24.0 adds a per-session Violation Level (VL) for rate limits, matching
 
 Version 2.25.0 fixes a flaw in the 2.24.0 VL count: charging one VL per dropped packet let a legitimate lag burst (many packets flushed in one tick) add several VL at once and trigger the false kick VL was meant to prevent. VL is now episode-based: at most one VL per `episode-seconds` (default 1 s), however many packets that burst drops. Decay remains one point per `decay-seconds`; the drop is the protection and `kick-at` only bounds session lifetime. On the final 2.25.0 build: **87 unit tests** and **24/24 live checks** — 12/12 on Paper 26.4.1 native and 12/12 on Purpur 26.4 auto-PacketEvents 2.15.1. With a near-zero `rename-item` rate and a burst capacity of 2, a 10-packet burst dropped 8 packets but stayed at 1 VL and alive; three further bursts in later episodes raised VL to 4 and stayed alive; a decay interval followed by one more burst stayed below the kick threshold; one final episode reached VL 5 and kicked with `packet-rate:rename-item`. A payload violation still kicked immediately with `rename-item-length`; `/aps status` showed 21 rate violations, 1 payload violation, zero auto-blocks, and clean shutdowns. Rate-kick timing and configuration change from 2.24.0; payload checks are unchanged.
 
+Version 2.26.0 adds a persisted alert journal and an optional Discord-compatible webhook. Accepted alerts (after the per-category cooldown, with suppressed counts folded in) are written to `alerts-history.log` with retention/entry caps and exposed through `/aps alerts history [page]`; the webhook mirrors them asynchronously with queue/retry limits and secret-safe logging. On the final 2.26.0 build: **99 unit tests** and **42/42 live checks** — 21/21 on Paper 1.21.1 native and 21/21 on Paper 1.21.1 forced onto PacketEvents 2.15.1. Each run triggered a real `rename-item-length` payload kick, received exactly one local loopback webhook with `application/json`, the expected check text and `allowed_mentions.parse: []`, and confirmed the webhook secret path was absent from the server log. `/aps alerts history` showed one stored packet alert; `alerts-history.log` contained one escaped line; after a clean restart the same one record was still shown and the webhook was not resent. Both runs shut down cleanly with no plugin errors. No packet, frame, VL, adaptive-rate, strike or proxy semantics changed from 2.25.0; 26.x and Purpur were not re-run for this alert-only release.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
@@ -354,6 +372,7 @@ Version 2.25.0 fixes a flaw in the 2.24.0 VL count: charging one VL per dropped 
 - `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
 - Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
 - The API's in-memory violation history holds the latest **256** content-free packet/frame/compression violations (newest first); it is not the full alerts database and is not persisted across restarts.
+- **Alert history and webhook delivery are best-effort.** History is persisted asynchronously: a hard crash before the writer drains its bounded queue can lose the newest entry, and if the file writer queue fills under extreme alert volume, disk writes drop while the in-memory newest records remain. The default 14-day/5000-entry history stores generated player/IP/check/detail metadata; disable `alerts.history.enabled` or shorten retention where that is not acceptable. The webhook queue holds at most 64 notifications; a prolonged outage drops alerts instead of blocking, retries only connection errors/429/5xx up to three attempts, has no custom proxy setting, and provides no guaranteed delivery. Never share the webhook URL — it is a credential; logs intentionally omit it.
 - **Pre-zlib detection depends on the compression setup path.** Paper/Folia expose the compression event; Spigot/Bukkit are handled through PacketEvents' outbound `SET_COMPRESSION` event. If a custom fork changes either path, the post-decompression frame guard stays active but the pre-zlib guard may not install; verify custom forks.
 - Native mode is tested on Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and 26.2–26.4.1, and on Folia 1.21.11, 26.1.2, 26.2 and 26.3. Compatibility mode is tested on Purpur 26.2–26.4.1 and Spigot 26.2, 26.3 and 26.4.1, plus forced PacketEvents on Paper 26.4/26.4.1. On 26.2–26.4.1, live checks cover startup/API, real joins and the payload/rate suite above; pre-zlib hostile frames were live-validated on four representative 26.x builds (Paper 26.4.1, Folia 26.3, Purpur 26.4, Spigot 26.3) in 2.10.1. The earlier broader suite through 26.1.2 still covers payload boundaries that the 26.x wire codec rejects before AegisPacketShield sees them. No Folia 26.4 build and no distinct Spigot 26.4 build were available; other Bukkit-based forks were not tested. PacketEvents 2.15.1 reports 26.4.1 unsupported, so all 26.4.1 compatibility results are best-effort observations until PacketEvents adds support. Other Paper/Folia versions attempt native in `auto` mode and fall back to PacketEvents if it is installed; Spigot/Purpur/Bukkit-based cores always use the compatibility runtime. Packet guards on untested versions are best-effort until validated.
 
@@ -395,7 +414,7 @@ These measurements are host-specific synthetic load, not a universal ranking. Th
 
 ## Privacy and logs
 
-`/aps debug` writes only time, username, IP guard key, packet class/type and content-free metadata (sizes) to `plugins/AegisPacketShield/logs/packet-debug-YYYY-MM-DD.log`; chat, command and book text is never recorded. Each activation is capped by `debug-log-max-packets` (5000) and the writer has a bounded queue so disk stalls cannot block Netty threads. Delete old log files when no longer needed. Persistent `blocked-ips.yml` and `block-strikes.yml` contain IP guard keys, block reasons/timestamps, an automatic-block flag and escalating strike timestamps; they contain no chat, command or player-content data.
+`/aps debug` writes only time, username, IP guard key, packet class/type and content-free metadata (sizes) to `plugins/AegisPacketShield/logs/packet-debug-YYYY-MM-DD.log`; chat, command and book text is never recorded. Each activation is capped by `debug-log-max-packets` (5000) and the writer has a bounded queue so disk stalls cannot block Netty threads. Delete old log files when no longer needed. Persistent `blocked-ips.yml` and `block-strikes.yml` contain IP guard keys, block reasons/timestamps, an automatic-block flag and escalating strike timestamps; they contain no chat, command or player-content data. `alerts-history.log` adds retained generated alerts (player/guard-key/check/detail metadata) for 14 days by default; set `alerts.history.enabled: false` and a shorter `retention-days` if that retention is not appropriate for your server. The webhook URL is a credential and must not be shared; the plugin never prints it.
 
 ## Building from source
 
@@ -407,9 +426,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.25.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.26.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**87**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), RateViolationLevel episode gating, accumulation/decay/reset, IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy`, `anti-bot` and `violation-level` defaults and legacy fallback, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks, structure/jigsaw, recipe/cookie fields), native brand-length decoding (both ByteBuf and byte[] payload data), structure/jigsaw/recipe/cookie payload validation in both runtimes, numeric 26.x recipe-id handling, legacy payload-limit config fallback, pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction/clear counts, snapshot ordering/expiry, StrikeInfo/StrikeStatus validation, automatic block cap eviction/persistence and stats, legacy automatic-flag inference, the automatic-block config default/range, BlocklistStatus validation and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
+Unit tests (**99**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), RateViolationLevel episode gating, accumulation/decay/reset, IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy`, `anti-bot`, `violation-level` and alert webhook/history defaults and fallback, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks, structure/jigsaw, recipe/cookie fields), native brand-length decoding (both ByteBuf and byte[] payload data), structure/jigsaw/recipe/cookie payload validation in both runtimes, numeric 26.x recipe-id handling, legacy payload-limit config fallback, pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, persisted alert-history retention/cap/append/restart/escape round trips, webhook JSON sanitization/truncation, async HTTP delivery, 5xx retry, 4xx rejection and secret-safe logging, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction/clear counts, snapshot ordering/expiry, StrikeInfo/StrikeStatus validation, automatic block cap eviction/persistence and stats, legacy automatic-flag inference, the automatic-block config default/range, BlocklistStatus validation and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 

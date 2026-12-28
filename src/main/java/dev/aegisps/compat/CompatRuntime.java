@@ -104,7 +104,7 @@ public final class CompatRuntime {
         this.messages = messages;
         this.debugLogger = debugLogger;
         this.logger = plugin.getLogger();
-        this.alerts = new CompatAlertService(plugin, () -> this.messages);
+        this.alerts = new CompatAlertService(plugin, () -> this.messages, settings.alerts());
         this.blocks = new IpBlockStore(new File(plugin.getDataFolder(), "blocked-ips.yml"), logger);
         this.blocks.load();
         this.blocks.enforceAutomaticLimit(
@@ -507,6 +507,7 @@ public final class CompatRuntime {
 
     private void applySettings(Settings newSettings) {
         this.settings = newSettings;
+        alerts.configure(newSettings.alerts());
         this.generation = generation + 1L;
         Settings.ConnectionGuardConfig connection = newSettings.connectionGuard();
         Settings.FrameGuardConfig frames = newSettings.frameGuard();
@@ -706,7 +707,7 @@ public final class CompatRuntime {
             autoBlockIp(session.ipKey(), "packet exploit: " + check,
                     current.connectionGuard().autoBlock().durationSeconds());
         }
-        alerts.alert("packet", current.alertCooldownSeconds(), "alert-packet",
+        alerts.alert("packet", "alert-packet",
                 "player", session.playerName(), "ip", session.ipKey(), "check", check, "detail", detail);
         if (!kick) {
             session.closeNow();
@@ -871,7 +872,7 @@ public final class CompatRuntime {
             if (effectiveSeconds > durationSeconds) {
                 metrics.escalatedBlocks.increment();
             }
-            alerts.alert("ip-ban", settings.alertCooldownSeconds(), "alert-ipban",
+            alerts.alert("ip-ban", "alert-ipban",
                     "ip", ipKey, "reason", reason,
                     "duration", effectiveSeconds > 0L ? TimeFormat.humanSeconds(effectiveSeconds) : "permanent");
         }
@@ -882,7 +883,7 @@ public final class CompatRuntime {
             metrics.adaptiveTightenings.increment();
             Settings currentSettings = settings;
             Settings.AntiBotConfig bot = currentSettings.antiBot();
-            alerts.alert("adaptive", currentSettings.alertCooldownSeconds(), "alert-adaptive",
+            alerts.alert("adaptive", "alert-adaptive",
                     "scale", Integer.toString((int) Math.round(bot.minRateScale() * 100.0)),
                     "recovery", Integer.toString(bot.recoverySeconds()));
         }
@@ -913,7 +914,7 @@ public final class CompatRuntime {
                     lastAttackExtensionNanos = now;
                     metrics.attackStarts.increment();
                     String reason = frameTriggered ? "global frame limit" : "global connection limit";
-                    alerts.alert("attack", current.alertCooldownSeconds(), "alert-attack",
+                    alerts.alert("attack", "alert-attack",
                             "reason", reason, "duration", Integer.toString(mode.durationSeconds()));
                 }
             } else if (lastAttackExtensionNanos == Long.MIN_VALUE

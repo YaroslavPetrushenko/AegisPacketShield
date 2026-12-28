@@ -1,8 +1,11 @@
 # AegisPacketShield vs LPX AntiPacketExploit: public-evidence comparison
 
-**Document date:** 2026-12-28  
-**AegisPacketShield baseline:** 2.25.0 — `AegisPacketShield-2.25.0.jar`, 284,520 bytes, SHA-256 `bfe35a49ca941350b439b57cb8765f8c5071fffbc63d28878bdcbd532c0bb1f3`  
-**LPX public baseline:** archived BuiltByBit overview of v3.7.7 (17 December 2025) and the public `config.yml` gist linked from that page (gist updated 24 September 2026)  
+**Document date:** 2026-12-28
+
+**AegisPacketShield baseline:** 2.26.0 — `AegisPacketShield-2.26.0.jar`, 304,880 bytes, SHA-256 `b905d3b498db556f3d05338389c01a48537cb566675b60a578d199a40c509da2`
+
+**LPX public baseline:** archived BuiltByBit overview of v3.7.7 (17 December 2025) and the public `config.yml` gist linked from that page (gist updated 24 September 2026)
+
 **Nature of this document:** comparison of **public descriptions, public configuration and this repository's implementation**. It is not a code-level audit of LPX, not a licensed-jar test and not a head-to-head benchmark.
 
 No LPX jar, leaked build or decompiled code was downloaded or inspected. The comparison deliberately separates:
@@ -17,12 +20,13 @@ No LPX jar, leaked build or decompiled code was downloaded or inspected. The com
 
 ## 1. Short answer
 
-AegisPacketShield 2.25.0 is **not a strict superset of LPX today**, and the available public evidence does **not** justify a blanket claim that Aegis is more secure or faster than LPX.
+AegisPacketShield 2.26.0 is **not a strict superset of LPX today**, and the available public evidence does **not** justify a blanket claim that Aegis is more secure or faster than LPX.
 
 What the public evidence supports:
 
 - **Aegis is substantially broader outside the packet checker itself.** It adds application-layer connection admission, per-IP/global limits, an adaptive anti-bot controller, attack and panic modes, proxy-forwarded client identity, persistent block/strike state, a documented public API and a much larger operator command set.
 - **Aegis's rate Violation Level (VL) fix directly answers the lag-burst flaw.** At most one VL per `episode-seconds` prevents a single burst of dropped packets from turning into several VLs. The 2.25.0 behavior is specified, unit-tested and live-tested on Paper and Purpur. LPX publicly claims an accurate spam-packet counter and a VL system that prevents false flags for lagging players, but its public material does not disclose the exact accounting algorithm.
+- **Aegis closes the persistent-alert and webhook gap (G5) in 2.26.0.** Generated alerts are retained in a bounded, age-pruned `alerts-history.log`, listed by `/aps alerts history [page]`, and optionally mirrored to a Discord-compatible webhook with queue caps, limited retries and secret-safe logging. LPX still offers richer per-check alert metadata/hover and free-form webhook templating.
 - **LPX is visibly deeper in fine-grained packet inspection and per-check policy.** Its public config shows 12 check families and 50 named check blocks (49 enabled by default), including dedicated Netty/item/NBT, window, creative, placement, position, tab-completion, blocked-command and recipe checks. It also exposes per-check `enabled`, `punish`, `min-vl`, `max-vl` and `punish-commands`.
 - **LPX still leads in printer/Schematica compatibility, Geyser/Bedrock and AxiomPaper handling, forensic packet logging, historical compatibility (1.8+, Java 17+) and market maturity.** Aegis does not yet have a documented equivalent for several of those.
 - **Aegis leads in deployment openness and operational ownership.** LPX is a paid, per-network, boot-licensed product; Aegis builds are free to use on Minecraft servers, need no license server, run native on Paper/Folia without PacketEvents, and ship with source available plus a reproducible test/benchmark suite. Aegis is **source-available, all rights reserved, not open source** (see `LICENSE`), so it should not be described as an open-source alternative.
@@ -73,12 +77,11 @@ The public config is vendor-published documentation, not the plugin binary. Chec
 - Runtime/version documentation: [README.md](README.md), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md)
 - Actual default configuration: [src/main/resources/config.yml](src/main/resources/config.yml)
 - Benchmark guide and raw reports: [benchmarks/README.md](benchmarks/README.md)
-- Final 2.25.0 evidence:
-  - **87 unit tests** pass in `mvn clean verify`;
-  - **24/24 live checks**: 12/12 on Paper 26.4.1 (native Netty) and 12/12 on Purpur 26.4 with PacketEvents 2.15.1 (compatibility), including a clean shutdown;
-  - live scenario used a near-zero `rename-item` rate (0.0001/s) and burst 2, with decay shortened to 6 s for the test: a 10-packet burst dropped 8 packets but produced only **1 VL** and kept the client alive; later episodes reached VL 4 and stayed alive; 6.3 s of quiet decayed one point and the next episode left the session alive; one further episode reached VL 5 and kicked with `packet-rate:rename-item`; a payload violation still kicked immediately with `rename-item-length`; `/aps status` reported 21 rate violations, 1 payload violation and 0 auto-blocks;
-  - **34 packet-rate families** and **23 payload settings** (22 numeric caps plus a blocked-custom-channel list) in the default config;
-  - **14 operator command forms** in the help table, a public API, a read-only history/blocklist GUI, persistent blocklist/strike files and a bounded content-free violation ring buffer.
+- Final 2.26.0 evidence:
+  - **99 unit tests** pass in `mvn clean verify`;
+  - **42/42 alert-journal checks**: 21/21 on Paper 1.21.1 native and 21/21 on Paper 1.21.1 forced onto PacketEvents 2.15.1. Each run triggered a real `rename-item-length` payload kick, received exactly one loopback webhook with expected JSON and `allowed_mentions.parse: []`, confirmed the secret webhook path was absent from the log, found one record via `/aps alerts history` and in `alerts-history.log`, then found the same single record after a clean restart with no webhook resend and no plugin errors;
+  - **Core protection evidence carried from 2.25.0:** 24/24 VL live checks (12/12 Paper 26.4.1 native and 12/12 Purpur 26.4 auto PacketEvents 2.15.1). A 10-packet lag burst dropped 8 packets but awarded only **1 VL** and stayed alive; later episodes reached VL 4 and stayed alive; decay plus another episode stayed below the threshold; the fifth episode kicked with `packet-rate:rename-item`; a payload violation still kicked immediately with `rename-item-length`; `/aps status` reported 21 rate violations, 1 payload violation and 0 auto-blocks. Those 26.x/Purpur runs were not repeated for the alert-only 2.26.0 release;
+  - **34 packet-rate families**, **23 payload settings** (22 numeric caps plus a blocked-custom-channel list), **15 operator command forms** in the help table, a public API, a read-only history/blocklist GUI, persistent blocklist/strike/alert files and a bounded content-free violation ring buffer.
 
 These tests are self-authored and executed on test servers. They are useful engineering evidence, but they are not an independent security audit or third-party production benchmark.
 
@@ -86,7 +89,7 @@ These tests are self-authored and executed on test servers. They are useful engi
 
 ## 3. Architecture, deployment and compatibility
 
-| Dimension | LPX (public evidence) | AegisPacketShield 2.25.0 | Edge |
+| Dimension | LPX (public evidence) | AegisPacketShield 2.26.0 | Edge |
 |---|---|---|---|
 | Protection binding | Packet-level protection on Paper and related forks; “doesn't require any dependency”; does not use a fork to address NettyCrashers | Two runtimes: native Netty on Paper/Folia; PacketEvents compatibility on Spigot/Purpur/Bukkit and as fallback | Mixed |
 | Server cores | Paper and related forks; Folia support advertised; known incompatibilities list ProtocolLib `<5.0.0`, Images/Denizen in some cases, Arclight and Java 8 | Paper/Folia native; Spigot/Purpur/Bukkit-based cores via PacketEvents 2.15.1+ | Mixed |
@@ -101,7 +104,7 @@ These tests are self-authored and executed on test servers. They are useful engi
 | Packet-day-to-day network protection | LPX explicitly disclaims DDoS, bot and proxy-level exploits; it runs on Spigot instances | Has L7 connection admission, handshake/IP/session limits, adaptive anti-bot, attack mode/panic. Still **not** a volumetric L3/L4 DDoS appliance | **Aegis** on documented L7 protections; neither replaces upstream DDoS protection |
 | License/offline operation | Boot-time license request to vendor license server; one-network license; request may take up to 24 hours; machines whitelisted via Discord bot | No license server, no activation wait; official builds may be used on Minecraft servers | **Aegis** |
 | Source availability | Closed binary; TOS forbids redistribution, decompilation and reverse engineering | Source-available, **all rights reserved**; builds/source require permission for copying/modification/redistribution, but the code is published for inspection and tests/benchmarks are reproducible | **Aegis** on inspectability; neither is open source |
-| Current public maturity signal | v3.7.7; page tabs show 166 updates, 153 reviews | 2.25.0; 87 unit tests; extensive self-published compatibility/live matrix; no public independent reviews or long-term production dataset in the repo | **LPX** |
+| Current public maturity signal | v3.7.7; page tabs show 166 updates, 153 reviews | 2.26.0; 99 unit tests; extensive self-published compatibility/live matrix; no public independent reviews or long-term production dataset in the repo | **LPX** |
 
 Neither project is a substitute for host/network DDoS scrubbing or an anti-cheat. LPX's disclaimer also excludes redstone lag machines, dupes and illegal creative items; Aegis's README likewise calls itself not an anti-cheat and not a replacement for item/NBT auditing or permissions.
 
@@ -111,7 +114,7 @@ Neither project is a substitute for host/network DDoS scrubbing or an anti-cheat
 
 Verdict column means “edge on the public evidence reviewed here”, not a controlled test result.
 
-| # | Capability | LPX public evidence | Aegis 2.25.0 | Edge |
+| # | Capability | LPX public evidence | Aegis 2.26.0 | Edge |
 |---:|---|---|---|---|
 | 1 | Per-IP handshake/connection rate limit | Not described; page disclaims bot/DDoS/proxy protection | Per-IP handshake token bucket (`2/s`, burst `4` default) plus per-IP concurrent limit (`6`) | **Aegis** |
 | 2 | Global handshake and concurrent connection limits | Not described | Global handshake bucket (`250/s`, burst `500`) and global cap (`2000`) | **Aegis** |
@@ -147,20 +150,20 @@ Verdict column means “edge on the public evidence reviewed here”, not a cont
 | 32 | Gameplay mechanics | Public options: nether-portal delay, max arrow velocity, shears cooldown, break-close-inventory, trapdoor/rail redstone, container-interact delay | No gameplay-mechanic cooldown module; focuses on connection/frame/packet/payload checks | **LPX** (scope difference) |
 | 33 | Printer/Schematica compatibility | Advertises automatic printer-mode detection, `place-threshold`, `disable-delay`, printer alerts/permission and a Printer API; says this avoids false kicks | Manual `packet-guard.bypass-permission` / `bypass-players` only; README warns schematic printers can be affected; no automatic printer detection or dedicated public printer API | **LPX** |
 | 34 | Item stripping sent to client | Public `item-strip` (BETA): optional removal of components/NBT from `WINDOW_ITEMS`, optional `SET_SLOT`, default `container`/`BlockEntityTag` lists | No outbound item-strip feature | **LPX** |
-| 35 | Discord-compatible webhook alerts | Public `discord` section: `enabled`, `url`, `color`, templated `content` with player/check/type/VL/infos/description | In-game/console staff alerts only; a webhook implementation was prototyped and reverted before 2.25.0; not shipped | **LPX** |
-| 36 | Alert history/retention | Public `alerts.store: true`, `alerts.days: 14`; GUI/files for recent alerts | In-memory 256-entry content-free violation ring, lost on restart; `alerts.yml` stores only per-staff opt-out preferences, not alert history | **LPX** |
+| 35 | Discord-compatible webhook alerts | Public `discord` section: `enabled`, `url`, `color`, templated `content` with player/check/type/VL/infos/description | Optional `alerts.webhook-url` mirrors generated alerts as Discord JSON with `allowed_mentions.parse: []`; one daemon worker, 64-entry queue, 3 attempts/backoff, secret URL never logged | **Mixed** — LPX has free-form color/template fields; Aegis documents queue/retry/secret-safety controls (G5 delivered in 2.26.0) |
+| 36 | Alert history/retention | Public `alerts.store: true`, `alerts.days: 14`; GUI/files for recent alerts | `alerts-history.log` persists generated alert text for 14 days / 5000 entries by default with age/batch-cap pruning and `/aps alerts history [page]`; the in-memory 256-entry violation ring remains separate | **Mixed/Parity** — G5 closed in 2.26.0; LPX advertises per-check hover/GUI, Aegis adds bounded retention and an operator command |
 | 37 | Packet logger | Public: heavy-packet threshold (`5 ms`), listed-packet threshold (`50 ms`), ignored packets, console/file/both output, player and packet whitelist/blacklist; disabled by default but configurable | `/aps debug <player> [seconds]`: content-free metadata only for one player, 5000-packet activation cap, bounded writer; no heavy-latency threshold, per-packet allow/deny list, console/file output choice | **LPX** on forensic depth; **Aegis** on strict privacy/content-free bounds |
 | 38 | Netty watchdog/thread dump | Public debug option with `max-time`, `check-frequency`, `report-cooldown`; vendor warns not for production | No equivalent thread-health watchdog/dump | **LPX** on debug capability |
 | 39 | Alert formatting and staff controls | Per-check hover with description/infos and VL/max; `/lpx alerts`; printer alert permission; alerts-on-join; alert store | Staff permission, `/aps alerts` persistence, per-category cooldown/suppression, `/aps violations` pagination; no hover per-check descriptions or printer alert category | **Mixed** |
 | 40 | GUI | `/lpx gui` for recent alerts/files | `/aps gui` recent violations and blocked IPs, read-only; paginated commands for violations/listips/strikes | **Mixed** — Aegis has useful read-only operator views; LPX advertises a fuller alert-history GUI |
-| 41 | Operator commands | `/lpx alerts`, `reload`, `gui`, `clear`, `kick <player> <message>` | `/aps help`, `status`, `gui`, `reload`, `alerts`, `banip`, `unbanip`, `listips`, `strikes`, `strikes clear`, `why`, `violations`, `debug`, `panic` | **Aegis** |
+| 41 | Operator commands | `/lpx alerts`, `reload`, `gui`, `clear`, `kick <player> <message>` | `/aps help`, `status`, `gui`, `reload`, `alerts`, `alerts history`, `banip`, `unbanip`, `listips`, `strikes`, `strikes clear`, `why`, `violations`, `debug`, `panic` | **Aegis** |
 | 42 | Per-IP diagnostics | Not described | `/aps why <ip>` plus `/aps strikes`, `/aps violations`, `/aps listips` | **Aegis** |
 | 43 | Public developer API | Public page documents a Printer API and says there is an API option; no broader metrics/strike API is described in the reviewed material | `AegisPacketShieldApi`: live counters, recent violations, blocklist, composition/strike summaries, block/unblock and clear-strike methods; async/Folia-safe | **Aegis** on documented breadth; LPX's printer API is more specialized |
 | 44 | Hidden command / coarse permissions | Public `hidden-command`, `bypass-permission`, `alerts-on-join`, `silent-failures` | `aegisps.bypass` / `bypass-players` (packet guard only); no hidden-command mode in reviewed config | **LPX** on cosmetic/stealth options; Aegis has richer granular permissions |
 | 45 | Update notification / telemetry | Public `check-updates`, optional bStats | No built-in update checker or bStats | **LPX** on convenience; **Aegis** on privacy/no third-party telemetry |
 | 46 | External config / fallback option | Public `external-config` and `force-fallback` | Config fixed in data folder; `runtime-mode` and native fallback are configurable | **Mixed / low impact** |
 | 47 | Fail-closed invalid config | Not stated; LPX has config update and reload | Invalid value rejected with exact YAML path; startup fails closed; reload keeps old settings | **Aegis** |
-| 48 | Reproducible tests/public benchmark | Public page does not publish a unit-test count or reproducible benchmark protocol; buyer reviews claim low overhead | 87 unit tests, published live-check matrices, benchmark harness accepting only a legally licensed LPX jar for comparison | **Aegis** on evidence transparency; no independent validation |
+| 48 | Reproducible tests/public benchmark | Public page does not publish a unit-test count or reproducible benchmark protocol; buyer reviews claim low overhead | 99 unit tests, published live-check matrices, benchmark harness accepting only a legally licensed LPX jar for comparison | **Aegis** on evidence transparency; no independent validation |
 | 49 | Long-term market evidence | 166 updates and 153 reviews shown on archived page; buyer reviews describe scalability and support | New project; no comparable public review/history corpus in this repository | **LPX** |
 | 50 | Documentation of limitations | Public disclaimer covers DDoS/bot/proxy, vanilla mechanics, redstone/dupes/illegal creative | Extensive honest-limitations section, test matrices, code/config/API docs | **Aegis** on public limitation detail; both have material exclusions |
 
@@ -192,7 +195,7 @@ What the public material **does not** establish:
 - its exact false-positive rate on a single-tick lag burst;
 - whether the claims were measured against a particular lag model.
 
-### 5.2 What Aegis 2.25.0 does
+### 5.2 What Aegis does
 
 The rate path is documented in `README.md` and implemented by `RateViolationLevel`:
 
@@ -242,7 +245,7 @@ The public config shows how seriously this is treated:
 - a per-check `kick-on-exception: true` policy and optional Netty watchdog for debugging blocked threads;
 - `flood` checks for per-packet byte bands, sustained rates and low-slot behavior.
 
-Aegis 2.25.0 has real controls that reduce several of the same failure modes:
+Aegis 2.26.0 has real controls that reduce several of the same failure modes:
 
 - compressed, declared-decompressed and actual-decompressed frame caps;
 - pre-zlib header validation and oversized compressed payload rejection;
@@ -266,7 +269,7 @@ This is the most important honest gap. Aegis should not claim NettyCrasher parit
 
 Counts below are from the pinned public gist revision. They describe the **published default config**, not hidden code. Check letters are vendor labels.
 
-| Family | Blocks (enabled) | Public options/constants | Apparent coverage | Aegis 2.25.0 comparison |
+| Family | Blocks (enabled) | Public options/constants | Apparent coverage | Aegis 2.26.0 comparison |
 |---|---:|---|---|---|
 | `netty` | 2 (2) | `automatic: true`, `max: 98304`; per-version max comments; `max-item-depth: 4`, `max-items-per-packet: 1458`, `max-nbt-elements-per-packet: 1800`, `max-nbt-depth: 64` | Netty decode/item/NBT crash classes | **LPX deeper**; Aegis has pre-zlib/frame/payload caps but no recursive NBT/item-depth equivalent |
 | `window` | 5 (5) | Buffers (`max: 3`, `multiply: 0.25`, `decay: 1`); `cancel-on-new-versions`; `new-version-max-vl: 8`; `max-hashed-slot-changes: 90`; `max-hashed-components-per-stack: 128` | Window/container interaction state | **LPX deeper**; Aegis has container click/button rates and a click-slot cap |
@@ -307,15 +310,17 @@ Aegis's `dialog`/UI payload handling should be assessed separately when 26.x dia
 - per-player alert opt-in/out, printer alerts and a punish delay;
 - `/lpx alerts`, `/lpx gui`, `/lpx clear`, `/lpx reload`, `/lpx kick <player> <message>`.
 
-**Aegis 2.25.0** has:
+**Aegis 2.26.0** has:
 
 - permission-based staff alerts with `/aps alerts` persistence;
 - per-category cooldown and “suppressed: N” folding;
-- `/aps violations [page]` over a bounded in-memory ring (256 entries, 8 per page) and `/aps gui`;
+- a persisted `alerts-history.log` with 14-day/5000-entry defaults, age/batch-cap pruning and `/aps alerts history [page]` (8 per page, newest first);
+- optional Discord-compatible `alerts.webhook-url` delivery through one daemon worker, a 64-entry queue, up to three attempts with backoff, `allowed_mentions.parse: []`, no URL logging and bounded content;
+- `/aps violations [page]` over a separate bounded in-memory ring (256 entries, 8 per page) and `/aps gui`;
 - `/aps why <ip>` diagnostics, `/aps strikes`, `/aps listips`, `/aps status` with adaptive/blocklist counters;
-- a much broader API and no alert-history file, no Discord webhook and no built-in `/aps kick`.
+- a much broader API, but no built-in `/aps kick`.
 
-**Assessment:** Aegis has the stronger *diagnostic command set and API*. LPX has the stronger *durable alert history, Discord integration and per-check alert context*. Aegis's 256-entry non-persistent ring is explicitly documented as a limitation in its README; operators who need post-restart or post-incident review currently get less than LPX's `alerts.store`/14-day retention.
+**Assessment:** Aegis now matches the documented durable-history and webhook surface of LPX (G5, closed in 2.26.0) while adding bounded queues, explicit retry limits and secret-safe logging. Aegis still has the stronger diagnostic command set and API. LPX still has the richer per-check alert context (hover descriptions/infos and `%vl%/%max-vl%`) and free-form webhook color/content templates; Aegis mirrors the generated alert text as plain content and keeps `alerts-history.log` distinct from its 256-entry in-memory violation ring. Worked alerts are verified before and after restart on Paper 1.21.1 in both runtimes; an actual Discord delivery was not used in that test (a local loopback webhook was).
 
 ### 8.2 Packet logger
 
@@ -343,7 +348,7 @@ Aegis `/aps debug <player> [seconds]`:
 
 Aegis's public repository provides:
 
-- 87 unit tests covering token buckets, VL episodes, grouping, proxy/CIDR resolution, payload validators, pre-zlib guard, bounded history, adaptive blocks, strike persistence/caps and config validation;
+- 99 unit tests covering token buckets, VL episodes, grouping, proxy/CIDR resolution, payload validators, pre-zlib guard, bounded violation history, alert-history persistence/retention/caps/escapes, webhook JSON/retry/secret-safe logging, adaptive blocks, strike persistence/caps and config validation;
 - published live matrices on multiple Paper/Folia versions and compatibility cores;
 - a reproducible benchmark harness and raw reports; it accepts a licensed LPX jar via `--lpx-jar` but does not bundle one.
 
@@ -369,6 +374,8 @@ These are product and risk differences, not proof that either is more secure.
 
 The following plan closes LPX's documented lead without copying its code or defaulting to unsafe behavior. Priorities reflect value to server operators and risk of false positives/regressions, not a promise of a specific release date.
 
+**Status after 2.26.0:** G5 is delivered and verified; G1, G2, G3, G4 and G6 remain open at P0.
+
 ### P0 — close before claiming overall parity
 
 | ID | Gap | Deliverable | Acceptance criteria |
@@ -377,7 +384,7 @@ The following plan closes LPX's documented lead without copying its code or defa
 | **G2** | Per-check/per-family policy | Per-family `enabled`, action (`flag`/`drop`/`kick` as applicable), minimum/maximum VL, VL weight, decay or buffer policy, and optional operator-configured punish command; config migration for 2.25.0 | Backward-compatible default config; strict validation; unit/live tests prove one lag burst remains one episode, per-family thresholds are independent, and arbitrary punish commands cannot be injected by a player; docs explain interaction with global VL |
 | **G3** | Printer/Schematica compatibility | Explicit printer/builder mode with permission, optional automatic detection threshold, idle exit, alert category, public API and strict rate caps while active; never a complete rate-limit bypass | Synthetic schematic placement burst does not kick in printer mode; ordinary/oversized packet floods still drop/kick; timeout exits mode; alerts are visible; Paper/Folia live checks |
 | **G4** | Geyser/Bedrock profile | Configurable Geyser/Floodgate-aware profile with explicit budgets/multipliers, diagnostics and safe defaults; never blind bypass | Live Geyser client test where available; Bedrock traffic does not hit unrelated false kicks; Java attack traffic remains limited; docs explain detection and fallback |
-| **G5** | Persistent alert/violation history and Discord webhook | Content-free bounded event store with retention days, configurable Discord-compatible webhook, secret-safe logging, queue caps, backoff/retry limit and disable switch | Restart retains history within retention; webhook delivery tested against a local mock; URL never appears in logs/errors; network outage cannot block Netty/main thread; retention/cap tests and sanitization tests |
+| **G5** | **Done in 2.26.0:** Persistent alert history and Discord-compatible webhook | Delivered: bounded `alerts-history.log` (14 days / 5000 entries default), `/aps alerts history [page]`, optional webhook with one daemon worker, 64-entry queue, three limited attempts/backoff, and disable switches | 12 new unit tests (99 total) and 42/42 live checks on Paper 1.21.1 native + forced PacketEvents verify history/command before and after restart, webhook JSON/header/one delivery/no resend, secret absent from logs, and clean shutdown; best-effort delivery and retention limits are documented |
 | **G6** | Suspicious command and tab-completion rules | Editable dangerous-command and tab-pattern deny lists, anchored matching rules, bypass permission, false-positive diagnostics and clear error messages | Unit tests for prefix/pattern/character matching and bypass; live tests on required versions; legitimate commands/plugins are not broadly broken; config validation rejects malformed patterns |
 
 ### P1 — important parity and safety work
@@ -413,7 +420,7 @@ The following plan closes LPX's documented lead without copying its code or defa
 
 ## 11. Scenario comparison
 
-| Scenario | LPX public position | Aegis 2.25.0 position | Verdict |
+| Scenario | LPX public position | Aegis 2.26.0 position | Verdict |
 |---|---|---|---|
 | Legitimate player has a lag spike and flushes a burst of packets in one tick | Claims accurate spam-packet accounting and a VL system that prevents false flags when players lag; exact algorithm not public | Excess packets are dropped; at most one VL per 1 s episode; unit and live tests show 8 dropped packets in one burst produce 1 VL and no kick | **Aegis verified**; LPX claim remains vendor-reported |
 | Sustained spam by an attacker | VL/punish config per check; global clear task, per-check buffers/min/max VL | Excess packets always dropped; sustained episodes accumulate toward kick-at; an attacker below the kick threshold remains connected but has no protection benefit from excess packets | **Both address it**; Aegis explains drop vs kick; LPX offers finer per-check punishment |
@@ -421,7 +428,7 @@ The following plan closes LPX's documented lead without copying its code or defa
 | Schematic/printer player places many blocks | Automatic printer-mode detection, place threshold, disable delay, printer alerts and API, claiming no false kicks | Manual bypass permission/player list; packet rates can still affect printers | **LPX documented lead — P0 gap G3** |
 | Bedrock/Geyser player | Explicit `geyser` option | No Geyser-aware profile; README warns heavy/modded clients can be affected | **LPX documented lead — P0 gap G4** |
 | Handshake bot, connection flood, proxy-forwarded identities | Explicitly disclaims bot/DDoS/proxy-level protection | Admission buckets, per-IP/global limits, adaptive anti-bot, attack mode/panic, forwarded IP resolution | **Aegis documented lead** |
-| Server is attacked by a packet exploit and operator needs a trace | Heavy-packet logger, player/packet filters, console/file/both, Watchdog, recent alerts stored for 14 days | Content-free per-player debug metadata (5,000 cap), in-memory 256-entry violation ring, status/why/violations commands | **LPX forensics lead; Aegis privacy lead** — P0/P1 gaps G5/G9 |
+| Server is attacked by a packet exploit and operator needs a trace | Heavy-packet logger, player/packet filters, console/file/both, Watchdog, recent alerts stored for 14 days | Persisted alert history for 14 days / 5000 entries with `/aps alerts history`, optional bounded Discord webhook, content-free per-player debug metadata (5,000 cap), in-memory 256-entry violation ring, status/why/violations commands | **LPX heavy-packet forensics lead; Aegis persistent alerts/webhook + privacy lead** — G5 closed, P1 gap G9 remains |
 | Server owner wants fine-grained policy per check | Per-check enable/disable, punish, min/max VL, buffers, punish-commands, action flag/drop, byte bands | Per-family rates/bursts and payload caps, global VL, no per-check punish/min-max/byte-band rule set | **LPX config lead — P0/P1 gaps G2/G6/G7** |
 | Owner runs Spigot/Purpur/PacketEvents-free or old Minecraft | Dependency-free; 1.8+; Java 17+; known incompatibilities listed | Native only on Paper/Folia; elsewhere PacketEvents required; 1.21.x/26.x; Java 21/25 | **LPX compatibility lead — P1 epic G12** |
 | Owner wants offline/no-license operation and inspectable code | Paid per-network license, boot license server, closed binary, no decompilation | Free builds, no license server, source-available, reproducible tests; all rights reserved | **Aegis commercial/operational lead** |
@@ -436,8 +443,8 @@ The following evidence would materially strengthen or weaken this comparison:
 
 1. **A legally licensed LPX jar and operator consent** to run the existing benchmark harness and a common test corpus. Only then can CPU, latency, false-positive and false-negative rates be compared on the same server build, hardware, config and lag traces.
 2. **Published LPX test methodology** or reproducible traces for its lag/VL and NettyCrasher claims. Without those, the claims remain vendor statements.
-3. **Independent third-party review** of Aegis's exploit corpus and its 2.25.0 episode-based VL under real lag/network conditions.
-4. **Completion of P0 gaps G1–G5**, especially item/NBT structural guards, per-check VL policy, printer mode and Geyser support. Until then, "surpasses LPX" should be stated only per feature area, never globally.
+3. **Independent third-party review** of Aegis's exploit corpus and its episode-based VL under real lag/network conditions, plus an actual Discord-delivery test in addition to the loopback webhook validation.
+4. **Completion of open P0 gaps G1–G4 and G6**, especially item/NBT structural guards, per-check VL policy, printer mode, Geyser support and command/tab rules. Until then, "surpasses LPX" should be stated only per feature area, never globally.
 5. **Legacy-platform evidence**: real live runs on 1.20.x/older and Java 17 if Aegis chooses to claim those versions.
 
 If a licensed LPX jar is supplied later, the benchmark harness in `benchmarks/` is designed to record its SHA-256 and add a comparator column. The repository must continue to refuse leaked/mirrored jars and must not redistribute LPX.
@@ -446,9 +453,9 @@ If a licensed LPX jar is supplied later, the benchmark harness in `benchmarks/` 
 
 ## 13. Bottom line and current goal status
 
-**AegisPacketShield 2.25.0 is better than LPX on the public evidence in several meaningful areas** — connection-level admission and anti-bot, proxy identity, operator diagnostics/API, offline/no-license deployment, source inspectability and published test/benchmark reproducibility. Its explicit episode-based VL is a concrete, tested answer to a real lag-burst false-kick flaw.
+**AegisPacketShield 2.26.0 is better than LPX on the public evidence in several meaningful areas** — connection-level admission and anti-bot, proxy identity, operator diagnostics/API, offline/no-license deployment, source inspectability and published test/benchmark reproducibility. Its explicit episode-based VL is a concrete, tested answer to a real lag-burst false-kick flaw, and 2.26.0 adds a bounded persisted alert journal and optional Discord-compatible webhook with queue/retry/secret-safety controls.
 
-**LPX is still ahead on** deep item/NBT/NettyCrasher inspection, per-check enforcement policy and punishment commands, printer/Schematica and Geyser/Axiom compatibility, forensic logging/history/Discord webhooks, legacy Java/Minecraft and dependency-free non-Paper coverage, and long-term market maturity.
+**LPX is still ahead on** deep item/NBT/NettyCrasher inspection, per-check enforcement policy and punishment commands, printer/Schematica and Geyser/Axiom compatibility, heavy-packet forensic logging, legacy Java/Minecraft and dependency-free non-Paper coverage, and long-term market maturity. The durable alert-history/webhook gap (G5) is now closed.
 
 Because those gaps are real and material, the public-feature objective is **not complete**. The goal should remain active until the P0 items are delivered and verified, with head-to-head performance and false-positive results added if a licensed LPX jar becomes available.
 
@@ -461,6 +468,6 @@ Because those gaps are real and material, the public-feature objective is **not 
 - [Public LPX config gist linked from the product page](https://gist.github.com/Ytnoos/2d138baa0eac22eaedd37ba44847c139) — gist page last update timestamp 2026-09-24.
 - [Pinned raw config revision used for counts](https://gist.githubusercontent.com/Ytnoos/2d138baa0eac22eaedd37ba44847c139/raw/c7fcfa73d1484c46b1226f7078f41015179f1e2c/config.yml) — 897 lines, 12 families, 50 check blocks, 49 enabled, 3 `punish: false`.
 - AegisPacketShield [README.md](README.md), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [default config](src/main/resources/config.yml), [benchmark README](benchmarks/README.md) and the repository test/live records for 2.25.0.
-- Final 2.25.0 artifact: `AegisPacketShield-2.25.0.jar`, 284,520 bytes, SHA-256 `bfe35a49ca941350b439b57cb8765f8c5071fffbc63d28878bdcbd532c0bb1f3`.
+- Final 2.26.0 artifact: `AegisPacketShield-2.26.0.jar`, 304,880 bytes, SHA-256 `b905d3b498db556f3d05338389c01a48537cb566675b60a578d199a40c509da2`.
 
 *Completion of this comparison does not imply completion of the product goal. See section 10 for the open work.*

@@ -1,6 +1,9 @@
 package dev.aegisps.compat;
 
 import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.alert.AlertHistory;
+import dev.aegisps.alert.AlertJournal;
+import dev.aegisps.config.Settings;
 import dev.aegisps.util.ServerScheduling;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -19,21 +22,39 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.logging.Level;
+import java.util.Objects;
 
 /** Legacy-chat counterpart of the native staff alert service. */
 public final class CompatAlertService {
     private final AegisPacketShieldPlugin plugin;
     private final Supplier<LegacyMessages> messages;
     private final File stateFile;
+    private final AlertJournal journal;
     private final Set<UUID> disabled = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<String, Cooldown> cooldowns = new ConcurrentHashMap<>();
     private final AtomicBoolean closed = new AtomicBoolean();
+    private volatile Settings.AlertConfig config;
 
-    public CompatAlertService(AegisPacketShieldPlugin plugin, Supplier<LegacyMessages> messages) {
+    public CompatAlertService(
+            AegisPacketShieldPlugin plugin,
+            Supplier<LegacyMessages> messages,
+            Settings.AlertConfig config
+    ) {
         this.plugin = plugin;
         this.messages = messages;
+        this.config = Objects.requireNonNull(config, "config");
+        this.journal = new AlertJournal(plugin.getLogger(), plugin.getDataFolder(), config);
         this.stateFile = new File(plugin.getDataFolder(), "alerts.yml");
         loadDisabled();
+    }
+
+    public void configure(Settings.AlertConfig newConfig) {
+        this.config = Objects.requireNonNull(newConfig, "newConfig");
+        journal.configure(newConfig);
+    }
+
+    public AlertHistory history() {
+        return journal.history();
     }
 
     public boolean isReceiving(Player player) {
@@ -52,10 +73,11 @@ public final class CompatAlertService {
         return enabledNow;
     }
 
-    public void alert(String category, double cooldownSeconds, String messageKey, String... placeholders) {
+    public void alert(String category, String messageKey, String... placeholders) {
         if (closed.get() || !plugin.isEnabled()) {
             return;
         }
+        Settings.AlertConfig currentConfig = config;
         long now = System.nanoTime();
         Cooldown cooldown = cooldowns.computeIfAbsent(category, ignored -> new Cooldown());
         long suppressed;
@@ -66,13 +88,17 @@ public final class CompatAlertService {
             }
             suppressed = cooldown.suppressed;
             cooldown.suppressed = 0;
-            cooldown.nextAllowedNanos = now + Math.max(1L, (long) (cooldownSeconds * 1_000_000_000.0));
+            cooldown.nextAllowedNanos = now
+                    + Math.max(0L, (long) (currentConfig.cooldownSeconds() * 1_000_000_000.0));
         }
         LegacyMessages current = messages.get();
         String text = current.prefixed(messageKey, placeholders);
+        String plain = current.plainPrefixed(messageKey, placeholders);
         if (suppressed > 0) {
             text += " " + current.component("alert-suppressed", "count", Long.toString(suppressed));
+            plain += " " + current.plainComponent("alert-suppressed", "count", Long.toString(suppressed));
         }
+        journal.record(category, plain);
         String finalText = text;
         ServerScheduling.runGlobal(plugin, () -> {
             if (closed.get()) {
@@ -132,7 +158,9 @@ public final class CompatAlertService {
     }
 
     public void close() {
-        closed.set(true);
+        if (closed.compareAndSet(false, true)) {
+            journal.close();
+        }
     }
 
     private static final class Cooldown {

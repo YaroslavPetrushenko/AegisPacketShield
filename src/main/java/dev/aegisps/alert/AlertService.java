@@ -2,6 +2,7 @@ package dev.aegisps.alert;
 
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.config.MessageService;
+import dev.aegisps.config.Settings;
 import dev.aegisps.util.ServerScheduling;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -21,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.logging.Level;
+import java.util.Objects;
 
 /**
  * Rate-limited staff alerts. Alerts are formatted and broadcast on the main
@@ -30,15 +32,32 @@ public final class AlertService {
     private final AegisPacketShieldPlugin plugin;
     private final Supplier<MessageService> messages;
     private final File stateFile;
+    private final AlertJournal journal;
     private final Set<UUID> disabled = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<String, Cooldown> cooldowns = new ConcurrentHashMap<>();
     private final AtomicBoolean closed = new AtomicBoolean();
+    private volatile Settings.AlertConfig config;
 
-    public AlertService(AegisPacketShieldPlugin plugin, Supplier<MessageService> messages) {
+    public AlertService(
+            AegisPacketShieldPlugin plugin,
+            Supplier<MessageService> messages,
+            Settings.AlertConfig config
+    ) {
         this.plugin = plugin;
         this.messages = messages;
+        this.config = Objects.requireNonNull(config, "config");
+        this.journal = new AlertJournal(plugin.getLogger(), plugin.getDataFolder(), config);
         this.stateFile = new File(plugin.getDataFolder(), "alerts.yml");
         loadDisabled();
+    }
+
+    public void configure(Settings.AlertConfig newConfig) {
+        this.config = Objects.requireNonNull(newConfig, "newConfig");
+        journal.configure(newConfig);
+    }
+
+    public AlertHistory history() {
+        return journal.history();
     }
 
     public boolean isReceiving(Player player) {
@@ -60,10 +79,11 @@ public final class AlertService {
         return enabledNow;
     }
 
-    public void alert(String category, double cooldownSeconds, String messageKey, String... placeholders) {
+    public void alert(String category, String messageKey, String... placeholders) {
         if (closed.get() || !plugin.isEnabled()) {
             return;
         }
+        Settings.AlertConfig currentConfig = config;
         long now = System.nanoTime();
         Cooldown cooldown = cooldowns.computeIfAbsent(category, ignored -> new Cooldown());
         long suppressed;
@@ -74,15 +94,19 @@ public final class AlertService {
             }
             suppressed = cooldown.suppressed;
             cooldown.suppressed = 0;
-            cooldown.nextAllowedNanos = now + Math.max(0L, (long) (cooldownSeconds * 1_000_000_000.0));
+            cooldown.nextAllowedNanos = now
+                    + Math.max(0L, (long) (currentConfig.cooldownSeconds() * 1_000_000_000.0));
         }
 
         MessageService currentMessages = messages.get();
         Component component = currentMessages.prefixed(messageKey, placeholders);
+        String plain = currentMessages.plainPrefixed(messageKey, placeholders);
         if (suppressed > 0) {
             component = component.append(Component.space())
                     .append(currentMessages.component("alert-suppressed", "count", Long.toString(suppressed)));
+            plain += " " + currentMessages.plainComponent("alert-suppressed", "count", Long.toString(suppressed));
         }
+        journal.record(category, plain);
         Component finalComponent = component;
         if (!plugin.isEnabled()) {
             return;
@@ -147,7 +171,9 @@ public final class AlertService {
     }
 
     public void close() {
-        closed.set(true);
+        if (closed.compareAndSet(false, true)) {
+            journal.close();
+        }
     }
 
     private static final class Cooldown {

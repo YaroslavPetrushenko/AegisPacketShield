@@ -101,6 +101,23 @@ public final class LegacyMessages {
         return component(key, placeholders).replaceAll("§.", "");
     }
 
+    /** Returns plain text without MiniMessage/legacy markup and without the prefix. */
+    public String plainComponent(String key, String... placeholders) {
+        return TAG.matcher(apply(raw(key), placeholders)).replaceAll("");
+    }
+
+    /** Returns plain text with the prefix applied and all MiniMessage markup removed. */
+    public String plainPrefixed(String key, String... placeholders) {
+        String template = raw(key);
+        String text = apply(template, placeholders);
+        if (!template.contains("<prefix>")) {
+            text = messages.getOrDefault("prefix", "") + text;
+        } else {
+            text = text.replace("<prefix>", messages.getOrDefault("prefix", ""));
+        }
+        return TAG.matcher(text).replaceAll("");
+    }
+
     private String apply(String template, String... placeholders) {
         String text = template;
         if (placeholders != null) {

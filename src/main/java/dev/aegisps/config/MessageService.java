@@ -94,6 +94,23 @@ public final class MessageService {
         return MINI_MESSAGE.deserialize(apply(raw(key), placeholders));
     }
 
+    /** Returns plain text without MiniMessage markup or the prefix. */
+    public String plainComponent(String key, String... placeholders) {
+        return MINI_MESSAGE.stripTags(apply(raw(key), placeholders));
+    }
+
+    /** Returns plain text with the prefix applied and all MiniMessage markup removed. */
+    public String plainPrefixed(String key, String... placeholders) {
+        String template = raw(key);
+        String text = apply(template, placeholders);
+        if (!template.contains("<prefix>")) {
+            text = messages.getOrDefault("prefix", "") + text;
+        } else {
+            text = text.replace("<prefix>", messages.getOrDefault("prefix", ""));
+        }
+        return MINI_MESSAGE.stripTags(text);
+    }
+
     private String apply(String template, String... placeholders) {
         String text = template;
         if (placeholders != null) {

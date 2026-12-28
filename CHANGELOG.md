@@ -4,6 +4,81 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.26.0] - 2026-12-28
+
+### Added
+
+- **Persisted alert journal** at `plugins/AegisPacketShield/alerts-history.log`.
+  Accepted alerts (after the per-category cooldown, with suppressed counts
+  folded in) are retained newest-first for **14 days** and capped at **5000
+  entries** by default; older entries are pruned by age and in batches to
+  about 90% of the cap. Each record stores timestamp, category and the
+  generated alert text only (player/guard-key/check/detail metadata; no chat,
+  command or book content).
+- **`/aps alerts history [page]`** (permission `aegisps.command.status`) lists
+  the persisted history, 8 entries per page and newest first, with age,
+  category and message. Help, tab completion and invalid/extra-argument
+  handling were extended. `/aps alerts` remains the per-player alert toggle.
+- **Optional Discord-compatible webhook** at `alerts.webhook-url` (empty
+  disables; absolute `http://` or `https://` only). A secret URL is validated
+  at load and never written to logs; delivery failures log only an HTTP status
+  or exception class. JSON payloads include `allowed_mentions.parse: []`,
+  strip controls and cap content below Discord's 2000-character limit.
+- **New `alerts.history` config:** `enabled: true`, `retention-days: 14`
+  (range 1–3650), `max-entries: 5000` (range 100–100,000). Configs missing
+  the section or `webhook-url` use those defaults; invalid values fail closed
+  with the exact YAML path.
+
+### Engineering
+
+- Alert history writes go through one daemon writer with a bounded 4096-task
+  queue: normal records append a tab-separated, escaped line; retention/cap
+  compaction and shutdown atomically rewrite the file. A hard crash before the
+  writer drains can lose the newest records while the in-memory newest records
+  remain available immediately.
+- Webhook delivery uses one daemon worker, a bounded 64-notification queue,
+  3s connect / 5s request timeouts and at most three attempts with 300 ms then
+  600 ms backoff for transport errors, HTTP 429 and 5xx. Other non-2xx
+  responses are not retried; queue-full and final-failure warnings never
+  include the secret URL.
+- `AlertService` and `CompatAlertService` share a new `AlertJournal`;
+  `alerts.cooldown-seconds` is now read by the services themselves, including
+  after `/aps reload`, rather than being passed at each call site. Both
+  runtimes route packet, IP-auto-block, adaptive and attack alerts through the
+  same journal.
+
+### Validation
+
+- **99 unit tests** pass, including alert-history append/restart, retention,
+  batched cap eviction, disabled history, escape/parse round trips, webhook
+  JSON sanitization/truncation, asynchronous local HTTP delivery, 5xx retry
+  then success, 4xx rejection and secret-safe log checks, plus alert config
+  defaults/legacy fallback/range validation.
+- **42/42 live checks** pass on the final 2.26.0 candidate: 21/21 on Paper
+  1.21.1 native and 21/21 on Paper 1.21.1 forced onto PacketEvents 2.15.1.
+  Each run triggered a real `rename-item-length` payload kick, received one
+  local loopback webhook with `application/json`, expected check text and
+  `allowed_mentions.parse: []`, confirmed the webhook secret path was absent
+  from the server log, found one record in `/aps alerts history` and
+  `alerts-history.log`, then found the same single record after a clean
+  restart with no webhook resend and no plugin errors.
+- **Scope:** this is an alert-only release. Packet, frame, VL, adaptive-rate,
+  strike and proxy semantics from 2.25.0 are unchanged; 26.x and Purpur were
+  not re-run for this feature.
+
+### Notes
+
+- Alert persistence and webhook delivery are **best-effort**: bounded queues
+  drop under prolonged outage/backlog instead of blocking server threads, and
+  there is no guaranteed delivery or custom proxy setting. Treat the webhook
+  URL as a credential; the default history retains generated player/IP/check
+  metadata for 14 days, so tune retention or disable history to fit your
+  privacy policy.
+- This closes gap **G5** in [LPX_COMPARISON.md](LPX_COMPARISON.md): persistent
+  alert history with retention and a Discord-compatible webhook. Remaining
+  open P0 gaps from the public comparison are item/NBT/decode protection,
+  per-check policy, printer/Schematica, Geyser/Bedrock, and command/tab rules.
+
 ## [2.25.0] - 2026-12-28
 
 ### Fixed
@@ -1251,6 +1326,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.26.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.26.0
 [2.25.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.25.0
 [2.24.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.24.0
 [2.23.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.23.0
