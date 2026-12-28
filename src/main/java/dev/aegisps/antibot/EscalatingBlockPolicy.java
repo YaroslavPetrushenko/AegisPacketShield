@@ -3,6 +3,7 @@ package dev.aegisps.antibot;
 import dev.aegisps.config.Settings.AntiBotConfig;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -46,6 +47,7 @@ public final class EscalatingBlockPolicy {
     /** Swaps configuration while preserving recent per-IP offense history. */
     public void reconfigure(AntiBotConfig newConfig) {
         this.config = Objects.requireNonNull(newConfig, "newConfig");
+        trimToLimit(newConfig.maxStrikeEntries());
     }
 
     /**
@@ -64,6 +66,7 @@ public final class EscalatingBlockPolicy {
         long now = millisecondClock.getAsLong();
         long memoryMillis = current.blockMemorySeconds() * 1000L;
         StrikeState state = strikes.computeIfAbsent(ipKey, ignored -> new StrikeState());
+        long effective = baseDurationSeconds;
         synchronized (state) {
             if (state.lastOffenseMillis != Long.MIN_VALUE
                     && now - state.lastOffenseMillis >= memoryMillis) {
@@ -72,18 +75,19 @@ public final class EscalatingBlockPolicy {
             state.strikes = Math.min(MAX_STRIKES, state.strikes + 1);
             state.lastOffenseMillis = now;
             dirty.set(true);
-            if (state.strikes == 1 || current.escalationMultiplier() <= 1.0) {
-                return baseDurationSeconds;
+            if (state.strikes > 1 && current.escalationMultiplier() > 1.0) {
+                long cap = Math.max(baseDurationSeconds, current.maxBlockSeconds());
+                double duration = baseDurationSeconds;
+                int doublings = Math.min(state.strikes - 1, MAX_STRIKES - 1);
+                for (int i = 0; i < doublings && duration < cap; i++) {
+                    duration = Math.min((double) cap, duration * current.escalationMultiplier());
+                }
+                long candidate = (long) Math.min((double) cap, Math.ceil(duration));
+                effective = Math.max(baseDurationSeconds, candidate);
             }
-            long cap = Math.max(baseDurationSeconds, current.maxBlockSeconds());
-            double duration = baseDurationSeconds;
-            int doublings = Math.min(state.strikes - 1, MAX_STRIKES - 1);
-            for (int i = 0; i < doublings && duration < cap; i++) {
-                duration = Math.min((double) cap, duration * current.escalationMultiplier());
-            }
-            long effective = (long) Math.min((double) cap, Math.ceil(duration));
-            return Math.max(baseDurationSeconds, effective);
         }
+        trimToLimit(current.maxStrikeEntries());
+        return effective;
     }
 
     /** Forgets the offense history for one guard key, for example after a manual unban. */
@@ -106,6 +110,7 @@ public final class EscalatingBlockPolicy {
         if (changed) {
             dirty.set(true);
         }
+        trimToLimit(config.maxStrikeEntries());
         saveIfDirty(nowMillis);
     }
 
@@ -135,6 +140,34 @@ public final class EscalatingBlockPolicy {
         }
         if (restored != saved.size()) {
             dirty.set(true);
+        }
+        trimToLimit(config.maxStrikeEntries());
+    }
+
+    int trackedKeys() {
+        return strikes.size();
+    }
+
+    private void trimToLimit(int limit) {
+        int size = strikes.size();
+        if (limit < 1 || size <= limit) {
+            return;
+        }
+        int target = Math.max(0, limit - Math.max(1, limit / 10));
+        int remaining = size - target;
+        List<Map.Entry<String, StrikeState>> ordered = new ArrayList<>(strikes.entrySet());
+        ordered.sort(Comparator.comparingLong(entry -> entry.getValue().lastOffenseMillis));
+        for (Map.Entry<String, StrikeState> entry : ordered) {
+            if (remaining <= 0) {
+                break;
+            }
+            StrikeState state = entry.getValue();
+            synchronized (state) {
+                if (strikes.remove(entry.getKey(), state)) {
+                    remaining--;
+                    dirty.set(true);
+                }
+            }
         }
     }
 

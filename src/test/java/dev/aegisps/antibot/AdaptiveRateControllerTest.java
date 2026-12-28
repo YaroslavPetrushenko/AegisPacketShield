@@ -13,7 +13,7 @@ class AdaptiveRateControllerTest {
     private static AntiBotConfig config(boolean enabled, boolean adaptive, double minScale,
                                          double saturation, int recoverySeconds) {
         return new AntiBotConfig(enabled, adaptive, minScale, saturation, recoverySeconds,
-                false, 1.0, 86_400, 86_400);
+                false, 1.0, 86_400, 86_400, 50_000);
     }
 
     @Test

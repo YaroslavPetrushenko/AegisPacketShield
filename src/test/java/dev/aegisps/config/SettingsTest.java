@@ -57,8 +57,17 @@ class SettingsTest {
         assertEquals(2.0, settings.antiBot().escalationMultiplier());
         assertEquals(86400, settings.antiBot().maxBlockSeconds());
         assertEquals(86400, settings.antiBot().blockMemorySeconds());
+        assertEquals(50_000, settings.antiBot().maxStrikeEntries());
         assertTrue(settings.proxy().useForwardedAddress());
         assertTrue(settings.proxy().trustedProxies().isEmpty());
+    }
+
+    @Test
+    void legacyAntiBotSectionWithoutStrikeCapUsesDefault() throws Exception {
+        String legacy = bundledConfig().replaceAll("(?m)^  max-strike-entries: 50000\\r?\\n", "");
+        assertFalse(legacy.contains("max-strike-entries"), "fixture must omit the new key");
+        Settings settings = Settings.load(yaml(legacy));
+        assertEquals(50_000, settings.antiBot().maxStrikeEntries());
     }
 
     @Test
@@ -160,6 +169,10 @@ class SettingsTest {
         Settings.SettingsException saturation = assertThrows(Settings.SettingsException.class,
                 () -> Settings.load(yaml(config.replace("saturation-points: 4.0", "saturation-points: 0.1"))));
         assertTrue(saturation.getMessage().contains("anti-bot.saturation-points"));
+
+        Settings.SettingsException strikeCap = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("max-strike-entries: 50000", "max-strike-entries: 99"))));
+        assertTrue(strikeCap.getMessage().contains("anti-bot.max-strike-entries"));
     }
 
     @Test

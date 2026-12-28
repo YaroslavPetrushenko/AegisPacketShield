@@ -4,6 +4,40 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.13.0] - 2026-12-28
+
+### Added
+
+- **Bounded escalating-block state** through `anti-bot.max-strike-entries`
+  (default 50,000, range 100–1,000,000):
+  - the in-memory strike map and `block-strikes.yml` cannot grow without bound
+    when attackers use many unique IP guard keys;
+  - when the cap is exceeded, the oldest entries are evicted in a batch down to
+    roughly 90% of the cap; retained state is persisted/restored across restarts;
+  - legacy anti-bot sections without the new key load with the default 50,000.
+- Unit coverage for the cap (150 keys with a cap of 100), oldest-entry eviction,
+  persistence of retained entries, unbounded-entry legacy config and invalid
+  cap validation.
+
+### Notes
+
+- **No packet, frame, pre-zlib, proxy, benchmark, persistence format or
+  adaptive-rate logic changed from 2.12.0.** The existing `block-strikes.yml`
+  format remains compatible; the cap only changes which entries are retained.
+- The cap applies to both native and PacketEvents compatibility runtimes through
+  the shared escalation policy.
+- The 255/255 payload/rate checks, 48/48 pre-zlib checks, 30/30 live restart
+  checks and Paper 26.4.1 benchmark (24/24 runs) remain applicable to the
+  unchanged paths.
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **69 unit tests** pass on the final 2.13.0 build.
+- The new cap tests verify map size ≤ 100 after 150 unique keys, oldest keys
+  start fresh after restart while newest keys retain their strike count, and a
+  legacy config without `max-strike-entries` loads with the default.
+
 ## [2.12.0] - 2026-12-28
 
 ### Added
@@ -675,6 +709,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.13.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.13.0
 [2.12.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.12.0
 [2.11.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.11.0
 [2.10.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.10.1

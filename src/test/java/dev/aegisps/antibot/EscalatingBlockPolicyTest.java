@@ -16,7 +16,7 @@ class EscalatingBlockPolicyTest {
     private static AntiBotConfig config(boolean enabled, boolean escalating, double multiplier,
                                          int maxSeconds, int memorySeconds) {
         return new AntiBotConfig(enabled, false, 0.25, 4.0, 30,
-                escalating, multiplier, maxSeconds, memorySeconds);
+                escalating, multiplier, maxSeconds, memorySeconds, 50_000);
     }
 
     @Test
@@ -158,5 +158,30 @@ class EscalatingBlockPolicyTest {
                 "malformed persisted entries must be ignored");
         assertEquals(100L, restored.durationSeconds("192.0.2.46", 100L),
                 "missing entries must start fresh");
+    }
+
+    @Test
+    void strikeCapEvictsOldestEntriesAndPersistsBoundedState(@TempDir Path tempDir) throws Exception {
+        File file = tempDir.resolve("block-strikes.yml").toFile();
+        Logger logger = Logger.getLogger("aegis-strike-test");
+        long[] clock = {1_000L};
+        AntiBotConfig capped = new AntiBotConfig(true, false, 0.25, 4.0, 30,
+                true, 2.0, 1_000, 3_600, 100);
+        EscalatingBlockPolicy policy = new EscalatingBlockPolicy(
+                capped, () -> clock[0], new EscalatingBlockStore(file, logger));
+        for (int i = 0; i < 150; i++) {
+            clock[0] += 10L;
+            assertEquals(100L, policy.durationSeconds("198.51.100." + i, 100L));
+        }
+        assertTrue(policy.trackedKeys() <= 100, "the configured cap must bound tracked guard keys");
+        policy.flush();
+
+        EscalatingBlockPolicy restored = new EscalatingBlockPolicy(
+                capped, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertTrue(restored.trackedKeys() <= 100, "the cap must still hold after restart");
+        assertEquals(100L, restored.durationSeconds("198.51.100.0", 100L),
+                "the oldest evicted entry must start fresh");
+        assertEquals(200L, restored.durationSeconds("198.51.100.149", 100L),
+                "the newest entry must retain its strike");
     }
 }

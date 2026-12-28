@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.12.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds Paper 26.4.1 benchmark profile, protection logic unchanged from 2.11.0 |
-| 2.12.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; persisted strike history live-validated on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.13.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; bounds persistent strike state by `anti-bot.max-strike-entries` |
+| 2.13.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; bounded strike state applies to the shared compatibility policy |
+| 2.12.0 | Same supported cores as 2.13.0 | Superseded; no `max-strike-entries` bound |
 | 2.11.0 | Same supported cores as 2.12.0 | Superseded; no Paper 26.4.1 benchmark profile |
 | 2.10.1 | Same supported cores as 2.11.0 | Superseded; no persistent escalating strike history or pre-zlib live validation |
 | 2.10.0 | Same supported cores as 2.10.1 | Superseded; no 26.x pre-zlib live validation suite |
@@ -117,6 +118,16 @@ the clean-tree comparative baseline (24/24 runs). It does not change the protect
 runtime from 2.11.0; the 67 unit tests and earlier functional, pre-zlib and persistence
 validation remain applicable. Benchmark results are host-specific synthetic measurements,
 not a security certification; a direct LPX comparison still requires a licensed jar.
+
+Version 2.13.0 bounds persistent escalating-block strike state with
+`anti-bot.max-strike-entries` (default 50,000, range 100–1,000,000). When the cap is
+exceeded, the oldest guard keys are evicted in batches down to about 90% of the cap,
+preventing an attacker using many unique IPs from growing memory or
+`block-strikes.yml` without bound. Both native and compatibility runtimes use the
+same policy; legacy anti-bot configs without the key load with the default. The
+69 unit tests include cap enforcement, oldest-entry eviction, persisted-retained
+entry checks and invalid-cap validation. No packet, frame, proxy or benchmark
+logic changed from 2.12.0.
 
 ## Reporting a vulnerability
 

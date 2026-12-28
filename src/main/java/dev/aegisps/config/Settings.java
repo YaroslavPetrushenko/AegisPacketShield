@@ -126,6 +126,9 @@ public record Settings(
         AntiBotConfig antiBot;
         if (root.has("anti-bot")) {
             Reader bot = root.section("anti-bot");
+            int maxStrikeEntries = bot.contains("max-strike-entries")
+                    ? bot.integerRange("max-strike-entries", 100, 1_000_000)
+                    : 50_000;
             antiBot = new AntiBotConfig(
                     bot.bool("enabled"),
                     bot.bool("adaptive-rate-limit"),
@@ -135,7 +138,8 @@ public record Settings(
                     bot.bool("escalating-blocks"),
                     bot.decimalRange("escalation-multiplier", 1.0, 100.0),
                     bot.integerRange("max-block-seconds", 1, 31_536_000),
-                    bot.integerRange("block-memory-seconds", 1, 31_536_000)
+                    bot.integerRange("block-memory-seconds", 1, 31_536_000),
+                    maxStrikeEntries
             );
             if (antiBot.enabled() && antiBot.escalatingBlocks()
                     && antiBot.maxBlockSeconds() < autoBlock.durationSeconds()) {
@@ -147,7 +151,7 @@ public record Settings(
             // Configs created before 2.5.0 have no anti-bot section. Keep them loading
             // with the bundled defaults and never cap below the configured base duration.
             antiBot = new AntiBotConfig(true, true, 0.25, 4.0, 30, true, 2.0,
-                    Math.max(86_400, autoBlock.durationSeconds()), 86_400);
+                    Math.max(86_400, autoBlock.durationSeconds()), 86_400, 50_000);
         }
 
         int maxFrameBytes = root.integerRange("frame-guard.max-frame-bytes", 64, 2_097_152);
@@ -297,7 +301,8 @@ public record Settings(
             boolean escalatingBlocks,
             double escalationMultiplier,
             int maxBlockSeconds,
-            int blockMemorySeconds
+            int blockMemorySeconds,
+            int maxStrikeEntries
     ) {
     }
 

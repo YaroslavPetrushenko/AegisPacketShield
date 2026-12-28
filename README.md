@@ -44,7 +44,7 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 ## Features
 
 - **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic mode.
-- **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake budgets and every session's frame, byte, total-packet and packet-family budgets in 5% steps down to `min-rate-scale`, then recovers linearly after `recovery-seconds` of calm. Repeat auto-blocks for the same IP guard key escalate by `escalation-multiplier` up to `max-block-seconds`; strike history is persisted in `block-strikes.yml` across restarts, and manual unban forgets it.
+- **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake budgets and every session's frame, byte, total-packet and packet-family budgets in 5% steps down to `min-rate-scale`, then recovers linearly after `recovery-seconds` of calm. Repeat auto-blocks for the same IP guard key escalate by `escalation-multiplier` up to `max-block-seconds`; strike history is persisted in `block-strikes.yml` across restarts, bounded by `max-strike-entries`, and manual unban forgets it.
 - **Proxy forwarding:** behind Velocity (modern or legacy forwarding) or BungeeCord, the plugin resolves the server-forwarded client address for logged-in players and uses it as the IP guard key for the blocklist, per-IP session limit, packet auto-blocks, eviction, alerts and debug logs. Optional `proxy.trusted-proxies` IP/CIDR allowlist restricts which TCP peers may supply forwarded addresses. Pre-login admission, handshake limits, attack mode and panic remain on the proxy/host.
 - **Frame/packet-size guard:** both runtimes enforce compressed and declared decompressed size caps before zlib, then enforce decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget. Native mode does the second stage before packet decoding; compatibility mode (Spigot/Purpur/Bukkit and fallback) does it through PacketEvents events.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
@@ -106,25 +106,25 @@ Server jar hashes, test-client details, the full check list and scope limits are
 ### Paper/Folia 1.21.x and 26.x (recommended, zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.12.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.13.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.12.0 initialized the native Netty runtime on Paper 1.21.1.
-[AegisPacketShield] AegisPacketShield 2.12.0 enabled in native-netty mode.
+[AegisPacketShield] AegisPacketShield 2.13.0 initialized the native Netty runtime on Paper 1.21.1.
+[AegisPacketShield] AegisPacketShield 2.13.0 enabled in native-netty mode.
 ```
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.12.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.13.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.12.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.12.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.13.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.13.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
@@ -225,7 +225,7 @@ Key settings (defaults):
 
 The `anti-bot` section adapts existing limits instead of replacing them. Each handshake rejected by the global connection bucket adds `1` pressure point; each frame dropped by the global frame bucket adds `0.25`. Pressure decays linearly over `recovery-seconds`, and the current scale moves in 5% steps between `min-rate-scale` and `1.0`. The scale is applied to each IP's handshake bucket and to every session's frame, byte, total-packet and packet-family buckets without resetting consumed-token history. Maximum frame/payload sizes never change, and connection-whitelisted addresses still bypass admission. The `/aps status` output shows the current rate scale, number of times limits tightened, and escalated-block count; the same snapshot is available as `api.antiBotStatus()`.
 
-Escalating auto-blocks start from `connection-guard.auto-block.duration-seconds`. A second auto-block for the same IP guard key inside `block-memory-seconds` multiplies the duration by `escalation-multiplier`, and further repeats continue up to `max-block-seconds`. `/aps unbanip` and `api.unblockIp(...)` forget that IP's strike history; otherwise strikes expire after the memory window. Recent strike state is persisted in `plugins/AegisPacketShield/block-strikes.yml` and reloaded at startup, so escalation continues across restarts. Updates are flushed by maintenance (every 30 seconds) and clean shutdown; a hard crash before a flush can lose the newest strike update. When escalation is enabled, `max-block-seconds` must be at least the configured base duration. Configs created before 2.5.0 without an `anti-bot` section load with the defaults shown above; a partially present section is validated strictly.
+Escalating auto-blocks start from `connection-guard.auto-block.duration-seconds`. A second auto-block for the same IP guard key inside `block-memory-seconds` multiplies the duration by `escalation-multiplier`, and further repeats continue up to `max-block-seconds`. `/aps unbanip` and `api.unblockIp(...)` forget that IP's strike history; otherwise strikes expire after the memory window. Recent strike state is persisted in `plugins/AegisPacketShield/block-strikes.yml` and reloaded at startup, so escalation continues across restarts. The map and file are capped by `max-strike-entries` (default 50,000): when the cap is exceeded, the oldest entries are evicted in a batch down to about 90% of the cap. Updates are flushed by maintenance (every 30 seconds) and clean shutdown; a hard crash before a flush can lose the newest strike update. When escalation is enabled, `max-block-seconds` must be at least the configured base duration. Configs created before 2.5.0 without an `anti-bot` section load with the defaults shown above; a partially present section is validated strictly, and an older section without `max-strike-entries` uses the default.
 
 Both runtimes install a guard before zlib decompression. Native Paper/Folia reacts to Paper's compression event; when Paper/Folia use the compatibility runtime (forced or fallback), it reacts to the same event, while Spigot/Bukkit uses PacketEvents' outbound `SET_COMPRESSION` event. The guard rejects malformed compression headers, compressed payloads above `frame-guard.max-compressed-frame-bytes`, and frames declaring a decompressed size above `frame-guard.max-frame-bytes` before the output buffer is allocated. After decompression, the frame guard and PacketEvents checks still enforce size and rate budgets.
 
@@ -293,13 +293,15 @@ Version 2.11.0 adds persistent escalating-block strike history (`block-strikes.y
 
 Version 2.12.0 extends the reproducible benchmark suite to **Paper 26.4.1 on Java 25** with an isolated test-only 26.x protocol client; the protection runtime is unchanged from 2.11.0 and **67 unit tests** remain green. The clean-tree benchmark at commit `3e38954` completed **24/24 runs** with **0 failures**. On the 26.4.1 profile: legitimate load kept 8/8 clients online with 0 disconnects; under a 500 look-packets/s flood Aegis disconnected 8/8 clients and reduced packets written to 760 vs 10,240, CPU to 23.1% vs 56.1% and p95 tick to 3.82 ms vs 4.47 ms; a 2,000-connection handshake flood closed 1,345 connections before grace vs 0, at 65.4% CPU vs 62.7% and TPS ≈20. The single ~75 ms packet-flood tick matched the mass-disconnect control (72.9 ms Aegis / 70.2 ms vanilla), not inspection cost. LPX was not run; the full report is [benchmarks/results/2026-12-28-paper-26.4.1/report.md](benchmarks/results/2026-12-28-paper-26.4.1/report.md).
 
+Version 2.13.0 hardens persistent escalating blocks: the strike map and `block-strikes.yml` are bounded by `anti-bot.max-strike-entries` (default 50,000), evicting the oldest guard keys in a batch down to ~90% when exceeded. On the final 2.13.0 build: **69 unit tests**; tests cover the cap across 150 keys (map ≤ 100 with a cap of 100), oldest-entry eviction, persistence of the newest entries and legacy configs without the new key. No packet, frame, proxy, benchmark or adaptive-rate logic changed from 2.12.0; prior final-build validation remains applicable.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
 - **Native Paper/Folia** rejects connections before Minecraft creates a decoder, validates compressed and declared decompressed frame sizes before zlib, then checks decompressed frames before packet decoding. **PacketEvents mode** admits connections on the first inbound handshake packet, validates zlib frames before decompression on the supported compression paths, and checks packets after decompression, so rejected clients have already received a minimal Netty/Minecraft pipeline. It is not equivalent to a network firewall.
 - Packet payload checks in compatibility mode depend on PacketEvents wrappers and library support for that server version. A wrapper failure fails open with a rate-limited warning while packet-rate and packet-size limits stay active. Payload-check coverage on future server versions is best-effort until PacketEvents adds mappings.
 - A distributed low-and-slow attack below configured thresholds looks like normal traffic to counters. Tune thresholds and keep upstream protection.
-- Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is persisted in `block-strikes.yml` and expires after `block-memory-seconds`; a manual unban clears it. A hard crash before the next maintenance/shutdown flush can lose the newest strike update.
+- Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is persisted in `block-strikes.yml` and expires after `block-memory-seconds`; `max-strike-entries` evicts the oldest guard keys when the map/file is too large, and a manual unban clears a key. A hard crash before the next maintenance/shutdown flush can lose the newest strike update.
 - Proxy-aware checks rely on the server's own forwarding implementation and begin at login; the plugin does not parse or verify Velocity/BungeeCord handshakes itself. Velocity modern forwarding is HMAC-verified by Paper, but BungeeCord legacy forwarding is unsigned, so firewall the backend and configure `proxy.trusted-proxies`. An empty trusted list accepts any TCP peer as a forwarding source. If forwarding is misconfigured or the client address equals the proxy peer, per-client IP checks stay disabled and `/aps status` reports zero resolved sessions.
 - Legacy BungeeCord/Velocity proxies may replace backend kick messages with a generic "connection to backend encountered a problem" screen; the deny still happens and is counted in `proxyStatus().joinDenials()`.
 - The comparative benchmark covers one Paper 1.21.11 build (Java 21, `position` movement load) and one Paper 26.4.1 build (Java 25, `look` movement load) on one shared host with synthetic offline-mode clients. It is not a universal throughput ranking, does not measure Folia/Spigot/Purpur performance, and does not include LPX unless a licensed official jar is supplied by the operator.
@@ -358,9 +360,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.12.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.13.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper/Folia; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**67**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks), native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy and strike persistence/expiry, and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
+Unit tests (**69**) cover the token bucket (bursts, refill, fractional rates, multi-permit, concurrency and reconfiguration), IPv4/IPv6 grouping, trusted proxy IP/CIDR ranges, forwarded-address resolution, strict config validation including `proxy` and `anti-bot` defaults, duration parsing/formatting, nested packet classification, legacy and 26.x packet accessors (command suggestion, sign lines, container clicks), native brand-length decoding (both ByteBuf and byte[] payload data), pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries), the bounded violation-history ring buffer, adaptive rate pressure/recovery, escalating-block policy, strike persistence/expiry/cap eviction, and per-session adaptive budget reconfiguration. Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 
