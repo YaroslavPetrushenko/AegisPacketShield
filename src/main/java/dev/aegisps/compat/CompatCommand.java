@@ -33,7 +33,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
     private static final int LIST_PAGE_SIZE = 8;
     private static final List<String> SUBCOMMANDS = List.of(
             "help", "status", "gui", "reload", "alerts", "banip", "unbanip", "listips", "strikes",
-            "why", "debug", "panic");
+            "violations", "why", "debug", "panic");
 
     private final AegisPacketShieldPlugin plugin;
     private final CompatRuntime runtime;
@@ -59,6 +59,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
             case "unbanip" -> unbanIp(sender, args);
             case "listips" -> listIps(sender, args);
             case "strikes" -> strikes(sender, args);
+            case "violations" -> violations(sender, args);
             case "why" -> why(sender, args);
             case "debug" -> debug(sender, args);
             case "panic" -> panic(sender, args);
@@ -95,6 +96,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
         sendPlainIf(sender, "aegisps.command.status", "help-strikes");
         sendPlainIf(sender, "aegisps.command.banip", "help-strikes-clear");
         sendPlainIf(sender, "aegisps.command.status", "help-why");
+        sendPlainIf(sender, "aegisps.command.status", "help-violations");
         sendPlainIf(sender, "aegisps.command.debug", "help-debug");
         sendPlainIf(sender, "aegisps.command.panic", "help-panic");
         sendPlain(sender, "help-footer");
@@ -405,6 +407,50 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void violations(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.status")) {
+            return;
+        }
+        List<ViolationRecord> records = runtime.recentViolations(256);
+        if (records.isEmpty()) {
+            send(sender, "violations-empty");
+            return;
+        }
+        int page = 1;
+        if (args.length >= 2) {
+            try {
+                page = Integer.parseInt(args[1]);
+            } catch (NumberFormatException e) {
+                page = -1;
+            }
+        }
+        int pages = (records.size() + LIST_PAGE_SIZE - 1) / LIST_PAGE_SIZE;
+        if (page < 1 || page > pages) {
+            send(sender, "violations-invalid-page");
+            return;
+        }
+        send(sender, "violations-header",
+                "page", Integer.toString(page),
+                "pages", Integer.toString(pages),
+                "total", Integer.toString(records.size()));
+        long now = System.currentTimeMillis();
+        int from = (page - 1) * LIST_PAGE_SIZE;
+        int to = Math.min(records.size(), from + LIST_PAGE_SIZE);
+        for (int i = from; i < to; i++) {
+            ViolationRecord record = records.get(i);
+            long ageSeconds = Math.max(1L,
+                    (now - record.timestamp().toEpochMilli() + 999L) / 1000L);
+            sendPlain(sender, "violations-entry",
+                    "age", TimeFormat.humanSeconds(ageSeconds),
+                    "player", record.player(),
+                    "ip", record.ipGuardKey(),
+                    "check", record.check(),
+                    "detail", record.detail());
+        }
+        sendPlain(sender, "violations-footer",
+                "page", Integer.toString(page), "pages", Integer.toString(pages));
+    }
+
     private void why(CommandSender sender, String[] args) {
         if (!require(sender, "aegisps.command.status")) {
             return;
@@ -621,7 +667,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
     private static String permissionFor(String sub) {
         return switch (sub) {
             case "help" -> null;
-            case "status", "gui", "strikes", "why" -> "aegisps.command.status";
+            case "status", "gui", "strikes", "violations", "why" -> "aegisps.command.status";
             case "reload" -> "aegisps.command.reload";
             case "alerts" -> "aegisps.alerts";
             case "banip", "unbanip", "listips" -> "aegisps.command.banip";

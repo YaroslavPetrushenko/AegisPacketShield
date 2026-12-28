@@ -4,6 +4,44 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.23.0] - 2026-12-28
+
+### Added
+
+- **Paginated violation history for console operators (`/aps violations [page]`):**
+  - Lists the same bounded 256-record, content-free in-memory history exposed
+    by the public API and GUI, 8 entries per page and newest first.
+  - Each entry shows age, player, IP guard key, check name and content-free
+    detail (lengths/counts only).
+  - Requires `aegisps.command.status`; help lists the command, invalid pages
+    are rejected, and an empty history has its own reply.
+  - Implemented in both native and PacketEvents command handlers using the
+    existing `recentViolations` snapshot; no public API change.
+
+### Notes
+
+- **No packet, frame, connection, adaptive-rate, strike-policy, proxy or
+  benchmark logic changed from 2.22.0.** This release only exposes existing
+  read-only history in a command.
+- Existing final-build evidence for unchanged paths remains applicable:
+  255/255 original payload/rate checks, 48/48 pre-zlib, 30/30 restart
+  persistence, 18/18 `/aps strikes`, 8/8 strike API, 26/26 automatic-cap,
+  34/34 blocklist-status, 36/36 structure/jigsaw, 58/58 strike-clear, 26/26
+  recipe/cookie, 40/40 `/aps why` and 26/26 immediate-persistence checks, plus
+  the Paper 26.4.1 benchmark (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **82 unit tests** pass on the final 2.23.0 build; the command is additionally
+  covered by live smoke.
+- **48/48 live checks** on the final build: **24/24** on Paper 26.4.1 native
+  and **24/24** on Purpur 26.4 auto-PacketEvents 2.15.1. Ten real
+  `rename-item-length` violations verified empty initial history, page 1 with
+  the newest 8 entries in order, page 2 with the oldest 2 entries, entry
+  format/detail, invalid-page handling, help output and clean shutdowns without
+  plugin errors.
+
 ## [2.22.0] - 2026-12-28
 
 ### Added
@@ -1108,6 +1146,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.23.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.23.0
 [2.22.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.22.0
 [2.21.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.21.0
 [2.20.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.20.0

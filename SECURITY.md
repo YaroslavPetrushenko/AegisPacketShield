@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.22.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; synchronous persistence for manual/API mutations |
-| 2.22.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; immediate-persistence smoke passed on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.23.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds paginated `/aps violations [page]` history |
+| 2.23.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; `/aps violations` live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
 | 2.21.0 | Same supported cores as 2.22.0 | Superseded; manual/API mutations wait for maintenance/shutdown flush |
 | 2.20.0 | Same supported cores as 2.21.0 | Superseded; no `/aps why` diagnostics |
 | 2.19.0 | Same supported cores as 2.20.0 | Superseded; no recipe/cookie decoded-payload limits |
@@ -267,6 +268,19 @@ ban/unban, API/command single strike clear and API all-strike clear; each
 mutation was visible on disk before shutdown, with clean shutdowns and no
 plugin errors. No packet, frame, connection, adaptive-rate-policy,
 strike-policy, proxy or benchmark semantics changed from 2.21.0.
+
+Version 2.23.0 adds `/aps violations [page]`, exposing the same bounded
+256-record content-free violation history as the public API and GUI to console
+operators, 8 entries per page and newest first with age, player, IP guard key,
+check and content-free detail. It requires `aegisps.command.status`; invalid
+pages and an empty history have distinct replies, and help lists the command.
+**82 unit tests** pass; **48/48 live checks** passed on the final build, 24/24
+on Paper 26.4.1 native and 24/24 on Purpur 26.4 auto PacketEvents 2.15.1. Ten
+real `rename-item-length` violations verified initial empty state, page 1 with
+the newest 8 entries in order, page 2 with the oldest 2 entries, invalid-page
+handling, help output and clean shutdowns without plugin errors. No packet,
+frame, connection, adaptive-rate-policy, strike-policy, proxy or benchmark
+semantics changed from 2.22.0.
 
 ## Reporting a vulnerability
 
