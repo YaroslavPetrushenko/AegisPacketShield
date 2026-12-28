@@ -355,7 +355,7 @@ def generate_banner() -> None:
         draw.text(((chip_x + 32) * scale, (chip_y + 8) * scale), label, font=chip_font, fill=(219, 232, 247, 255))
         chip_x += chip_width + 12
 
-    draw.text((76 * scale, 548 * scale), "AegisPacketShield 2.0.0", font=font(SANS_SEMI, 18, scale),
+    draw.text((76 * scale, 548 * scale), "AegisPacketShield 2.1.0", font=font(SANS_SEMI, 18, scale),
               fill=(160, 183, 209, 255))
     draw.text((76 * scale, 578 * scale), "github.com/YaroslavPetrushenko/AegisPacketShield", font=font(MONO, 15.5, scale),
               fill=(103, 199, 208, 255))
@@ -497,15 +497,17 @@ def generate_architecture() -> None:
         center_text(draw, x1 + box_width / 2, top + (50 if accent else 44), sub, font(SANS, 11.5, scale),
                     (139, 173, 204, 255) if not accent else (139, 222, 212, 255), scale)
 
-    pipeline_box(516, "Splitter", "frame length", False, 278, 376, 96)
-    arrow(draw, scale, 612, 326, 628, 326, (108, 160, 210, 255), 1.8, 7)
-    pipeline_box(628, "Decompress", "network zlib", False, 278, 376, 118)
-    arrow(draw, scale, 746, 326, 762, 326, (108, 160, 210, 255), 1.8, 7)
-    pipeline_box(762, "Frame guard", "size · frames · bytes", True, 260, 394, 154)
-    arrow(draw, scale, 916, 326, 932, 326, (108, 160, 210, 255), 1.8, 7)
-    pipeline_box(932, "Decode", "packet codec", False, 278, 376, 104)
-    arrow(draw, scale, 1036, 326, 1052, 326, (108, 160, 210, 255), 1.8, 7)
-    pipeline_box(1052, "Packet guard", "34 limits · payload", True, 260, 394, 162)
+    pipeline_box(512, "Splitter", "frame length", False, 278, 376, 76)
+    arrow(draw, scale, 588, 326, 602, 326, (108, 160, 210, 255), 1.8, 7)
+    pipeline_box(602, "Pre-zlib", "compressed caps", True, 260, 394, 122)
+    arrow(draw, scale, 724, 326, 738, 326, (108, 160, 210, 255), 1.8, 7)
+    pipeline_box(738, "Decompress", "network zlib", False, 278, 376, 92)
+    arrow(draw, scale, 830, 326, 844, 326, (108, 160, 210, 255), 1.8, 7)
+    pipeline_box(844, "Frame guard", "size · rates", True, 260, 394, 128)
+    arrow(draw, scale, 972, 326, 986, 326, (108, 160, 210, 255), 1.8, 7)
+    pipeline_box(986, "Decode", "codec", False, 278, 376, 76)
+    arrow(draw, scale, 1062, 326, 1076, 326, (108, 160, 210, 255), 1.8, 7)
+    pipeline_box(1076, "Packet guard", "34 limits · payload", True, 260, 394, 144)
 
     # Vanilla handler below.
     arrow(draw, scale, 1133, 396, 1120, 504, (108, 160, 210, 255), 2.2, 9)
@@ -515,7 +517,7 @@ def generate_architecture() -> None:
 
     # Callouts below the pipeline.
     notes = [
-        (498, 610, "1", "Frame guard checks frames after decompression, before packet decoding."),
+        (498, 610, "1", "Pre-zlib caps run before decompression; frame guard runs before packet decoding."),
         (498, 644, "2", "Packet guard sees decoded packets before the vanilla handler."),
         (498, 678, "3", "Every rejection is counted and available in /aps status."),
     ]

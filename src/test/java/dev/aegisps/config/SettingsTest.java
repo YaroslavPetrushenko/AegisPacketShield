@@ -39,6 +39,7 @@ class SettingsTest {
         assertEquals(8, settings.connectionGuard().autoBlock().violations());
         assertEquals(0, settings.connectionGuard().whitelist().size());
         assertEquals(524288, settings.frameGuard().maxFrameBytes());
+        assertEquals(524288, settings.frameGuard().maxCompressedFrameBytes());
         assertEquals(200, (int) settings.frameGuard().frameBurst());
         assertTrue(settings.packetGuard().enabled());
         assertEquals(Settings.RATE_LIMIT_KEYS.size(), settings.packetGuard().rateLimits().size());
@@ -56,6 +57,11 @@ class SettingsTest {
                 () -> Settings.load(yaml(config.replace("max-frame-bytes: 524288", "max-frame-bytes: 99999999"))));
         assertTrue(frame.getMessage().contains("frame-guard.max-frame-bytes"));
 
+        Settings.SettingsException compressed = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "max-compressed-frame-bytes: 524288", "max-compressed-frame-bytes: 99999999"))));
+        assertTrue(compressed.getMessage().contains("frame-guard.max-compressed-frame-bytes"));
+
         Settings.SettingsException rate = assertThrows(Settings.SettingsException.class,
                 () -> Settings.load(yaml(config.replace("frames-per-second: 100.0", "frames-per-second: 0.0"))));
         assertTrue(rate.getMessage().contains("frame-guard.frames-per-second"));
@@ -71,6 +77,13 @@ class SettingsTest {
         Settings.SettingsException type = assertThrows(Settings.SettingsException.class,
                 () -> Settings.load(yaml(config.replace("max-connections-per-ip: 6", "max-connections-per-ip: many"))));
         assertTrue(type.getMessage().contains("connection-guard.max-connections-per-ip"));
+    }
+
+    @Test
+    void missingCompressedFrameLimitFallsBackToMaxFrameLimit() throws Exception {
+        String oldConfig = bundledConfig().replace("  max-compressed-frame-bytes: 524288\n", "");
+        Settings settings = Settings.load(yaml(oldConfig));
+        assertEquals(settings.frameGuard().maxFrameBytes(), settings.frameGuard().maxCompressedFrameBytes());
     }
 
     @Test

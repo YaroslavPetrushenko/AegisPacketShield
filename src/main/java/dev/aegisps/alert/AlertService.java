@@ -2,6 +2,7 @@ package dev.aegisps.alert;
 
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.config.MessageService;
+import dev.aegisps.util.ServerScheduling;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -86,7 +87,7 @@ public final class AlertService {
         if (!plugin.isEnabled()) {
             return;
         }
-        Bukkit.getScheduler().runTask(plugin, () -> dispatch(finalComponent));
+        ServerScheduling.runGlobal(plugin, () -> dispatch(finalComponent));
     }
 
     private void dispatch(Component message) {
@@ -96,8 +97,11 @@ public final class AlertService {
         boolean delivered = false;
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (isReceiving(player)) {
-                player.sendMessage(message);
-                delivered = true;
+                delivered |= ServerScheduling.runForPlayer(plugin, player, () -> {
+                    if (!closed.get() && isReceiving(player)) {
+                        player.sendMessage(message);
+                    }
+                });
             }
         }
         if (!delivered) {

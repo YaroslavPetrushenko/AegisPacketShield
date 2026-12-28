@@ -13,6 +13,7 @@ import dev.aegisps.guard.IpBlockStore;
 import dev.aegisps.guard.TokenBucket;
 import dev.aegisps.log.PacketDebugLogger;
 import dev.aegisps.util.IpUtils;
+import dev.aegisps.util.ServerScheduling;
 import dev.aegisps.util.TimeFormat;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -186,11 +187,15 @@ public final class CompatRuntime {
             UUID id = session.playerId();
             Player player = id == null ? null : Bukkit.getPlayer(id);
             if (player != null && player.isOnline()) {
-                try {
-                    player.kickPlayer(kickMessage);
+                boolean scheduled = ServerScheduling.runForPlayer(plugin, player, () -> {
+                    try {
+                        player.kickPlayer(kickMessage);
+                    } catch (RuntimeException ignored) {
+                        session.closeNow();
+                    }
+                });
+                if (scheduled) {
                     continue;
-                } catch (RuntimeException ignored) {
-                    // fall through to a hard close
                 }
             }
             session.closeNow();
@@ -211,7 +216,8 @@ public final class CompatRuntime {
         for (Player player : Bukkit.getOnlinePlayers()) {
             CompatSession session = sessionFor(player);
             if (session != null) {
-                session.refreshBypass(player, newSettings);
+                ServerScheduling.runForPlayer(plugin, player,
+                        () -> session.refreshBypass(player, newSettings));
             }
         }
     }
@@ -384,15 +390,20 @@ public final class CompatRuntime {
             session.closeNow();
             return;
         }
+        Player player = Bukkit.getPlayer(id);
+        if (player == null) {
+            session.closeNow();
+            return;
+        }
         Runnable kickTask = () -> {
             if (!active) {
                 session.closeNow();
                 return;
             }
-            Player player = Bukkit.getPlayer(id);
-            if (player != null && player.isOnline()) {
+            Player onlinePlayer = Bukkit.getPlayer(id);
+            if (onlinePlayer != null && onlinePlayer.isOnline()) {
                 try {
-                    player.kickPlayer(messages.component("kick", "check", check, "detail", detail));
+                    onlinePlayer.kickPlayer(messages.component("kick", "check", check, "detail", detail));
                 } catch (RuntimeException failure) {
                     session.closeNow();
                 }
@@ -400,13 +411,7 @@ public final class CompatRuntime {
                 session.closeNow();
             }
         };
-        if (Bukkit.isPrimaryThread()) {
-            kickTask.run();
-            return;
-        }
-        try {
-            Bukkit.getScheduler().runTask(plugin, kickTask);
-        } catch (RuntimeException failure) {
+        if (!ServerScheduling.runForPlayer(plugin, player, kickTask)) {
             session.closeNow();
         }
     }

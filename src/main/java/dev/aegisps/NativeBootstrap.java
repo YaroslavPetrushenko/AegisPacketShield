@@ -7,9 +7,9 @@ import dev.aegisps.guard.GuardRuntime;
 import dev.aegisps.listener.PlayerConnectionListener;
 import dev.aegisps.log.PacketDebugLogger;
 import dev.aegisps.network.NetworkInjector;
+import dev.aegisps.util.ServerScheduling;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.util.Locale;
@@ -23,13 +23,13 @@ public final class NativeBootstrap implements RuntimeHandle {
     private final AegisPacketShieldPlugin plugin;
     private final GuardRuntime runtime;
     private final NetworkInjector injector;
-    private final BukkitTask maintenanceTask;
+    private final ServerScheduling.TaskHandle maintenanceTask;
 
     private NativeBootstrap(
             AegisPacketShieldPlugin plugin,
             GuardRuntime runtime,
             NetworkInjector injector,
-            BukkitTask maintenanceTask
+            ServerScheduling.TaskHandle maintenanceTask
     ) {
         this.plugin = plugin;
         this.runtime = runtime;
@@ -69,8 +69,8 @@ public final class NativeBootstrap implements RuntimeHandle {
             AegisCommand executor = new AegisCommand(plugin, runtime);
             command.setExecutor(executor);
             command.setTabCompleter(executor);
-            BukkitTask task = plugin.getServer().getScheduler()
-                    .runTaskTimerAsynchronously(plugin, runtime::maintenance, 600L, 600L);
+            ServerScheduling.TaskHandle task = ServerScheduling.runAsyncTimer(
+                    plugin, runtime::maintenance, 600L, 600L);
             plugin.getLogger().info("AegisPacketShield " + plugin.getDescription().getVersion()
                     + " initialized the native Paper 1.21.1 runtime. "
                     + "connection-guard=" + (settings.connectionGuard().enabled()

@@ -4,6 +4,7 @@ import dev.aegisps.guard.ConnectionSession;
 import dev.aegisps.guard.FrameGuardHandler;
 import dev.aegisps.guard.GuardRuntime;
 import dev.aegisps.guard.PacketGuardHandler;
+import dev.aegisps.guard.PreDecompressGuardHandler;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelPipeline;
@@ -19,7 +20,9 @@ import java.util.logging.Logger;
  * decoder, packet handler or player object. Accepted connections get the frame
  * guard after the splitter (and after Paper's decompressor once compression is
  * negotiated), before the packet decoder, and the packet guard directly before
- * the vanilla packet handler.
+ * the vanilla packet handler. Once compression is negotiated, a second guard is
+ * installed before the decompressor to enforce the compressed and declared
+ * decompressed frame limits before zlib runs.
  */
 final class GuardChannelInitializer extends ChannelInitializer<Channel> {
     private final ChannelInitializer<Channel> delegate;
@@ -56,7 +59,15 @@ final class GuardChannelInitializer extends ChannelInitializer<Channel> {
             }
             pipeline.addAfter("splitter", GuardRuntime.FRAME_HANDLER, new FrameGuardHandler(session, runtime));
             pipeline.addBefore("packet_handler", GuardRuntime.PACKET_HANDLER, new PacketGuardHandler(session, runtime));
+            if (pipeline.get("decompress") != null
+                    && pipeline.get(GuardRuntime.PRE_DECOMPRESS_HANDLER) == null) {
+                pipeline.addBefore("decompress", GuardRuntime.PRE_DECOMPRESS_HANDLER,
+                        new PreDecompressGuardHandler(session, runtime));
+            }
             if (!runtime.isActive()) {
+                if (pipeline.get(GuardRuntime.PRE_DECOMPRESS_HANDLER) != null) {
+                    pipeline.remove(GuardRuntime.PRE_DECOMPRESS_HANDLER);
+                }
                 pipeline.remove(GuardRuntime.FRAME_HANDLER);
                 pipeline.remove(GuardRuntime.PACKET_HANDLER);
                 session.closeNow();

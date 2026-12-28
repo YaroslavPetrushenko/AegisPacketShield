@@ -5,17 +5,17 @@ import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.RuntimeHandle;
 import dev.aegisps.config.Settings;
 import dev.aegisps.log.PacketDebugLogger;
+import dev.aegisps.util.ServerScheduling;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 
 /** Starts the PacketEvents compatibility runtime and its command/listener. */
 public final class CompatBootstrap implements RuntimeHandle {
     private final CompatRuntime runtime;
-    private final BukkitTask maintenanceTask;
+    private final ServerScheduling.TaskHandle maintenanceTask;
 
-    private CompatBootstrap(CompatRuntime runtime, BukkitTask maintenanceTask) {
+    private CompatBootstrap(CompatRuntime runtime, ServerScheduling.TaskHandle maintenanceTask) {
         this.runtime = runtime;
         this.maintenanceTask = maintenanceTask;
     }
@@ -40,8 +40,8 @@ public final class CompatBootstrap implements RuntimeHandle {
             CompatCommand executor = new CompatCommand(plugin, runtime);
             command.setExecutor(executor);
             command.setTabCompleter(executor);
-            BukkitTask task = plugin.getServer().getScheduler()
-                    .runTaskTimerAsynchronously(plugin, runtime::maintenance, 600L, 600L);
+            ServerScheduling.TaskHandle task = ServerScheduling.runAsyncTimer(
+                    plugin, runtime::maintenance, 600L, 600L);
             plugin.getLogger().info("AegisPacketShield " + plugin.getDescription().getVersion()
                     + " initialized the PacketEvents compatibility runtime on "
                     + org.bukkit.Bukkit.getName() + " " + dev.aegisps.PlatformSupport.serverVersion()

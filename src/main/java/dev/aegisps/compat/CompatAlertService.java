@@ -1,6 +1,7 @@
 package dev.aegisps.compat;
 
 import dev.aegisps.AegisPacketShieldPlugin;
+import dev.aegisps.util.ServerScheduling;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -73,15 +74,18 @@ public final class CompatAlertService {
             text += " " + current.component("alert-suppressed", "count", Long.toString(suppressed));
         }
         String finalText = text;
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        ServerScheduling.runGlobal(plugin, () -> {
             if (closed.get()) {
                 return;
             }
             boolean delivered = false;
             for (Player player : Bukkit.getOnlinePlayers()) {
                 if (isReceiving(player)) {
-                    player.sendMessage(finalText);
-                    delivered = true;
+                    delivered |= ServerScheduling.runForPlayer(plugin, player, () -> {
+                        if (!closed.get() && isReceiving(player)) {
+                            player.sendMessage(finalText);
+                        }
+                    });
                 }
             }
             if (!delivered) {

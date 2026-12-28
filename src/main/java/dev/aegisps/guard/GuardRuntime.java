@@ -5,13 +5,13 @@ import dev.aegisps.alert.AlertService;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
 import dev.aegisps.log.PacketDebugLogger;
+import dev.aegisps.util.ServerScheduling;
 import dev.aegisps.util.Reflect;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelPipeline;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.IllegalPluginAccessException;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class GuardRuntime {
     public static final String FRAME_HANDLER = "aegisps_frame";
     public static final String PACKET_HANDLER = "aegisps_packets";
+    public static final String PRE_DECOMPRESS_HANDLER = "aegisps_pre_decompress";
 
     private final AegisPacketShieldPlugin plugin;
     private final GuardMetrics metrics;
@@ -158,15 +159,20 @@ public final class GuardRuntime {
             session.closeNow();
             return;
         }
+        Player player = Bukkit.getPlayer(playerId);
+        if (player == null) {
+            session.closeNow();
+            return;
+        }
         Runnable kickTask = () -> {
             if (!active) {
                 session.closeNow();
                 return;
             }
-            Player player = Bukkit.getPlayer(playerId);
-            if (player != null && player.isOnline()) {
+            Player current = Bukkit.getPlayer(playerId);
+            if (current != null && current.isOnline()) {
                 try {
-                    player.kick(messages.component("kick", "check", check, "detail", detail));
+                    current.kick(messages.component("kick", "check", check, "detail", detail));
                 } catch (RuntimeException e) {
                     session.closeNow();
                 }
@@ -174,13 +180,7 @@ public final class GuardRuntime {
                 session.closeNow();
             }
         };
-        if (Bukkit.isPrimaryThread()) {
-            kickTask.run();
-            return;
-        }
-        try {
-            Bukkit.getScheduler().runTask(plugin, kickTask);
-        } catch (IllegalPluginAccessException | IllegalStateException e) {
+        if (!ServerScheduling.runForPlayer(plugin, player, kickTask)) {
             session.closeNow();
         }
     }
@@ -191,7 +191,8 @@ public final class GuardRuntime {
         for (Player player : Bukkit.getOnlinePlayers()) {
             ConnectionSession session = sessionFor(player);
             if (session != null) {
-                session.refreshBypass(player, newSettings);
+                ServerScheduling.runForPlayer(plugin, player,
+                        () -> session.refreshBypass(player, newSettings));
             }
         }
     }
@@ -244,7 +245,7 @@ public final class GuardRuntime {
 
     /**
      * Disconnects every session whose guard key matches, used after a manual
-     * /aps banip. Must be called from the main thread.
+     * /aps banip. Player kicks are dispatched to the owning server thread.
      */
     public void evictIp(String ipKey, Component kickMessage) {
         for (ConnectionSession session : sessions) {
@@ -255,11 +256,15 @@ public final class GuardRuntime {
             if (playerId != null) {
                 Player player = Bukkit.getPlayer(playerId);
                 if (player != null && player.isOnline()) {
-                    try {
-                        player.kick(kickMessage);
+                    boolean scheduled = ServerScheduling.runForPlayer(plugin, player, () -> {
+                        try {
+                            player.kick(kickMessage);
+                        } catch (RuntimeException ignored) {
+                            session.closeNow();
+                        }
+                    });
+                    if (scheduled) {
                         continue;
-                    } catch (RuntimeException ignored) {
-                        // fall through to a hard close
                     }
                 }
             }
@@ -287,6 +292,9 @@ public final class GuardRuntime {
                 Future<?> removal = entry.getKey().submit(() -> {
                     for (Channel channel : entry.getValue()) {
                         ChannelPipeline pipeline = channel.pipeline();
+                        if (pipeline.get(PRE_DECOMPRESS_HANDLER) != null) {
+                            pipeline.remove(PRE_DECOMPRESS_HANDLER);
+                        }
                         if (pipeline.get(FRAME_HANDLER) != null) {
                             pipeline.remove(FRAME_HANDLER);
                         }

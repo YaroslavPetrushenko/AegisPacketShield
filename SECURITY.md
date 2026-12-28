@@ -4,16 +4,21 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.0.0 native | Paper 1.21.1 (Java 21) | Supported and red-team tested |
-| 2.0.0 compatibility | Paper/Purpur/Spigot/Bukkit-based 1.21.x and 26.1.2 with PacketEvents 2.15.1+ (Java 21 for 1.21.x; Java 25 for 26.1.2) | Supported; live smoke- and payload-tested on Paper and Spigot |
+| 2.1.0 native | Paper 1.21.1 (Java 21) | Supported; pre-zlib guard live-tested |
+| 2.1.0 compatibility | Paper/Purpur/Spigot/Bukkit-based 1.21.x and 26.1.2, plus Folia 1.21.11/26.1.2, with PacketEvents 2.15.1+ (Java 21 for 1.21.x, Java 25 for 26.1.2) | Supported; live smoke-tested on Paper, Spigot and Folia |
+| 2.0.0 | Paper/Purpur/Spigot/Bukkit 1.21.x and 26.1.2 with PacketEvents 2.15.1+ | Superseded; prior release remains under MIT |
 | 1.0.1 | Paper 1.21.1 (Java 21) | Superseded |
-| Anything else | Other server versions/loaders (including 26.2–26.4, not live-tested) | Not supported |
+| Anything else | Other server versions/loaders, including Folia without PacketEvents and 26.2–26.4 | Not supported |
 
 AegisPacketShield's native runtime relies on Paper 1.21.1's Netty pipeline names and NMS packet
-accessors. It refuses to start if the native pipeline hook cannot be installed. The PacketEvents
-compatibility runtime relies on PacketEvents 2.15.1+ for protocol mapping; a wrapper failure passes
-that packet through with a rate-limited warning while rate limits and packet-size limits remain
-active. Missing PacketEvents on a compatibility server fails closed.
+accessors. It refuses to start if the native pipeline hook cannot be installed. In 2.1.0 the native
+runtime also installs a guard before zlib decompression when compression is negotiated; malformed
+compression headers and oversized compressed or declared decompressed frames are rejected before
+decompression. The PacketEvents compatibility runtime relies on PacketEvents 2.15.1+ for protocol
+mapping; a wrapper failure passes that packet through with a rate-limited warning while rate limits
+and packet-size limits remain active. On Folia, alerts and player kicks are dispatched through
+region/entity schedulers. Missing PacketEvents on a compatibility server fails closed. Pre-zlib frame
+validation is not yet available on the compatibility runtime.
 
 ## Reporting a vulnerability
 

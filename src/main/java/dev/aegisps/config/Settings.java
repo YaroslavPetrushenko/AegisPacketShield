@@ -96,9 +96,14 @@ public record Settings(
                 root.bool("attack-mode.reject-new-connections")
         );
 
+        int maxFrameBytes = root.integerRange("frame-guard.max-frame-bytes", 64, 2_097_152);
+        int maxCompressedFrameBytes = root.contains("frame-guard.max-compressed-frame-bytes")
+                ? root.integerRange("frame-guard.max-compressed-frame-bytes", 64, 2_097_152)
+                : maxFrameBytes;
         FrameGuardConfig frames = new FrameGuardConfig(
                 root.bool("frame-guard.enabled"),
-                root.integerRange("frame-guard.max-frame-bytes", 64, 2_097_152),
+                maxFrameBytes,
+                maxCompressedFrameBytes,
                 root.positiveDouble("frame-guard.frames-per-second", 1e9),
                 root.positiveDouble("frame-guard.frame-burst", 1e9, 1.0),
                 root.positiveDouble("frame-guard.bytes-per-second", 1e9),
@@ -227,6 +232,7 @@ public record Settings(
     public record FrameGuardConfig(
             boolean enabled,
             int maxFrameBytes,
+            int maxCompressedFrameBytes,
             double framesPerSecond,
             double frameBurst,
             double bytesPerSecond,
@@ -303,6 +309,10 @@ public record Settings(
 
         boolean has(String key) {
             return section.isConfigurationSection(key);
+        }
+
+        boolean contains(String key) {
+            return section.contains(key);
         }
 
         Reader section(String key) {

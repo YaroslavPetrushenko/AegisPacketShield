@@ -7,9 +7,9 @@
 
 ![AegisPacketShield banner](assets/banner.png)
 
-**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.1.x on Paper, Purpur, Spigot and Bukkit-based servers.**
+**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.1.x on Paper, Purpur, Folia, Spigot and Bukkit-based servers.**
 
-AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. On **Paper 1.21.1** it uses a zero-dependency native Netty runtime. On **Paper 1.21.4–1.21.11 and 26.1.2, plus Purpur, Spigot and Bukkit-based servers on 1.21.x/26.1.2**, it uses a PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once.
+AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. On **Paper 1.21.1** it uses a zero-dependency native Netty runtime with pre-zlib frame caps. On **Paper 1.21.4–1.21.11 and 26.1.2, plus Purpur, Folia, Spigot and Bukkit-based servers on 1.21.x/26.1.2**, it uses a PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once. Folia requires PacketEvents.
 
 It is an independent, modern alternative to classic packet guards such as LPX AntiPacketExploit; it is not a fork or copy of LPX.
 
@@ -17,11 +17,11 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 
 | | Native runtime | PacketEvents compatibility runtime |
 |---|---|---|
-| Server | Paper 1.21.1 | Paper, Purpur, Spigot and Bukkit-based servers on 1.21.x and 26.x (26.1.2 tested; 26.2+ untested) |
+| Server | Paper 1.21.1 | Paper, Purpur, Folia, Spigot and Bukkit-based servers on 1.21.x and 26.x (26.1.2 tested; 26.2+ untested) |
 | Extra plugin | None | [PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+ |
 | How selected | `runtime-mode: auto` on Paper 1.21.1, or `native` | `runtime-mode: auto` on every other server, or `packetevents` |
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet, before login/authentication |
-| Packet size/rate limits | Frame guard before packet decoding, after Paper's decompressor | Per-packet size/rate guard via PacketEvents events |
+| Packet size/rate limits | Pre-zlib compressed/declared-size guard, then frame guard before packet decoding | Per-packet size/rate guard via PacketEvents events (post-decompression) |
 | Packet rate + payload checks | 34 packet families + field validation via Paper 1.21.1 internals | Same 34 families + field validation via version-independent PacketEvents wrappers |
 | IP blocklist, whitelist, auto-block, attack mode, panic | Yes | Yes |
 | Fail-closed startup | Yes | Yes |
@@ -40,7 +40,7 @@ If native mode cannot install its hook on Paper 1.21.1, `auto` falls back to the
 ## Features
 
 - **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic mode.
-- **Frame/packet-size guard:** maximum packet size, per-connection frame/packet rate and byte rate, plus a server-wide budget. Native mode enforces this before packet decoding; compatibility mode enforces the same limits on inbound packets through PacketEvents.
+- **Frame/packet-size guard:** native Paper 1.21.1 enforces compressed and declared decompressed size caps before zlib, then enforces decompressed frame size, per-connection frame/packet rate and byte rate plus a server-wide budget before packet decoding. Compatibility mode (including Folia) enforces frame limits after PacketEvents decompression.
 - **Packet guard:** 34 configurable packet-family limits and payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
 - **Operations:** `/aps status`, `/aps reload`, `/aps alerts`, `/aps banip`, `/aps unbanip`, `/aps listips`, `/aps debug`, `/aps panic`; rate-limited staff alerts and a content-free debug log.
 - **Fail-closed:** invalid config, failed native hook, or missing PacketEvents on a compatibility server disables the plugin with a clear log message instead of leaving the server silently unprotected.
@@ -52,42 +52,43 @@ If native mode cannot install its hook on Paper 1.21.1, `auto` falls back to the
 |---|---|---|---|---|---|---|
 | Paper | ✅ tested | ✅ tested | ✅ tested | ✅ tested | ✅ tested | Native on 1.21.1; PacketEvents on the rest |
 | Spigot | ✅ tested | not in automated matrix | not in automated matrix | ✅ tested | ✅ tested | PacketEvents |
+| Folia | not tested | not tested | not tested | ✅ tested | ✅ tested | PacketEvents; needs PacketEvents 2.15.1+ |
 | Purpur | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
 | Bukkit-based forks | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
 
-Automated compatibility smoke coverage: startup, lifecycle, in-game join, payload violation kick, handshake-flood auto-block, `/aps unbanip`, `/aps status`, `/aps reload` on Paper 1.21.1 native (**11/11**), Paper 1.21.1 PacketEvents (**12/12**), Paper 1.21.4/1.21.8/1.21.11 (**12/12** each), Paper 26.1.2 with Java 25 (**12/12**), Spigot 1.21.1/1.21.11 (**12/12** each) and Spigot 26.1.2 with Java 25 (**12/12**). The dedicated PacketEvents payload suite passed **10/10** on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
+Historical 2.0.0 compatibility smoke coverage: startup, lifecycle, in-game join, payload violation kick, handshake-flood auto-block, `/aps unbanip`, `/aps status`, `/aps reload` on Paper 1.21.1 native (**11/11**), Paper 1.21.1 PacketEvents (**12/12**), Paper 1.21.4/1.21.8/1.21.11 (**12/12** each), Paper 26.1.2 with Java 25 (**12/12**), Spigot 1.21.1/1.21.11 (**12/12** each) and Spigot 26.1.2 with Java 25 (**12/12**). The dedicated PacketEvents payload suite passed **10/10** on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
 
-**Folia is not supported.** Automated coverage includes Minecraft 1.21.x and 26.1.2 (PacketEvents 2.15.1; Java 25 for 26.1.2). Paper 26.4 with Java 25 passed a startup/enable smoke test only; 26.2–26.4 are not covered by live join or payload suites and remain outside the automated matrix.
+Version 2.1.0 regression and hardening coverage: native Paper 1.21.1 smoke (**12/12**), Spigot 1.21.11 (**13/13**), Folia 1.21.11 (**13/13**), Folia 26.1.2 with Java 25 (**13/13**), and the decompression-bomb suite (**10/10**). Folia requires PacketEvents 2.15.1+ and Java 21 for 1.21.11 or Java 25 for 26.1.2. Paper 26.4 with Java 25 passed a startup/enable smoke test only; 26.2–26.4 are not covered by live join or payload suites and remain outside the automated matrix.
 
 ## Installation
 
 ### Paper 1.21.1 (recommended, fastest path)
 
 1. Install Paper 1.21.1 and Java 21.
-2. Put `AegisPacketShield-2.0.0.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.1.0.jar` into `plugins/`.
 3. Restart. No other plugin is required.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.0.0 initialized the native Paper 1.21.1 runtime.
-[AegisPacketShield] AegisPacketShield 2.0.0 enabled in native-paper mode.
+[AegisPacketShield] AegisPacketShield 2.1.0 initialized the native Paper 1.21.1 runtime.
+[AegisPacketShield] AegisPacketShield 2.1.0 enabled in native-paper mode.
 ```
 
-### Paper/Purpur/Spigot 1.21.x and 26.1.2 with PacketEvents
+### Paper/Purpur/Folia/Spigot 1.21.x and 26.1.2 with PacketEvents
 
 1. Install Java 21 (for 1.21.x) or Java 25 (for 26.1.2) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/` and start once to confirm it loads.
-3. Put `AegisPacketShield-2.0.0.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.1.0.jar` into `plugins/` and restart.
 4. Check the console:
 
 ```text
-[AegisPacketShield] AegisPacketShield 2.0.0 initialized the PacketEvents compatibility runtime on ...
-[AegisPacketShield] AegisPacketShield 2.0.0 enabled in packetevents-compat mode.
+[AegisPacketShield] AegisPacketShield 2.1.0 initialized the PacketEvents compatibility runtime on ...
+[AegisPacketShield] AegisPacketShield 2.1.0 enabled in packetevents-compat mode.
 ```
 
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
 
-Paper 26.1.2 and Spigot 26.1.2 were validated with Java 25 and PacketEvents 2.15.1. PacketEvents must also support your exact server build.
+Paper 26.1.2 and Spigot 26.1.2 were validated with Java 25 and PacketEvents 2.15.1. Folia 1.21.11 and Folia 26.1.2 were validated with PacketEvents 2.15.1 as well. PacketEvents must support your exact server build; Folia always requires PacketEvents.
 
 ## Commands
 
@@ -141,7 +142,8 @@ Key settings (defaults):
 | `connection-guard.auto-block.*` | see file | Auto-block after 8 violations in 60s for 300s |
 | `attack-mode.activation-threshold` / `frame-drop-threshold` | `25` / `500` | Overload counts that enable attack mode |
 | `attack-mode.window-seconds` / `duration-seconds` | `10` / `30` | Detection window and duration |
-| `frame-guard.max-frame-bytes` | `524288` | Maximum packet/frame size (hard cap 2 MiB) |
+| `frame-guard.max-frame-bytes` | `524288` | Maximum decompressed packet/frame size (hard cap 2 MiB) |
+| `frame-guard.max-compressed-frame-bytes` | `524288` | Compressed payload cap enforced before zlib in native mode; old configs default it to `max-frame-bytes` |
 | `frame-guard.frames-per-second` / `frame-burst` | `100.0` / `200` | Per-session frame/packet rate |
 | `frame-guard.bytes-per-second` / `byte-burst` | `524288.0` / `2097152` | Per-session receive rate |
 | `frame-guard.global-frames-per-second` / `global-frame-burst` | `100000.0` / `200000` | Server-wide budget |
@@ -151,6 +153,8 @@ Key settings (defaults):
 | `alerts.cooldown-seconds` | `5.0` | Same-category alert cooldown |
 
 `rate` is packets per second; `burst` is the immediate token capacity (at least 1). Example: `chat: { rate: 3.0, burst: 5 }` allows five chat packets immediately, then averages three per second.
+
+In native Paper 1.21.1 mode, once compression is negotiated, the guard runs before Paper's zlib decompressor. It rejects malformed compression headers, compressed payloads above `frame-guard.max-compressed-frame-bytes`, and frames declaring a decompressed size above `frame-guard.max-frame-bytes` before the output buffer is allocated. After decompression, the frame guard still enforces size and rate budgets before packet decoding. `PacketEvents` compatibility mode, including Folia, currently enforces frame limits after PacketEvents decompression.
 
 ### Behind a proxy
 
@@ -173,15 +177,18 @@ The native Paper 1.21.1 runtime was red-team tested as an external attacker on P
 
 Version 2.0.0 adds the PacketEvents compatibility runtime and was tested through live servers across the matrix above: startup/lifecycle, real protocol join, payload-violation kick, handshake-burst auto-block, unblock, status and reload on Paper 1.21.1 (native and PacketEvents), Paper 1.21.4, Paper 1.21.8, Paper 1.21.11, Paper 26.1.2 (Java 25), Spigot 1.21.1, Spigot 1.21.11 and Spigot 26.1.2 (Java 25). The dedicated PacketEvents payload suite passed 10/10 on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
 
+Version 2.1.0 adds Folia support through the PacketEvents runtime and pre-zlib frame validation in the native Paper 1.21.1 runtime. Live validation: **31 unit tests**; native Paper 1.21.1 smoke **12/12**; Spigot 1.21.11 smoke **13/13**; Folia 1.21.11 smoke **13/13**; Folia 26.1.2 (Java 25) smoke **13/13**; decompression-bomb suite **10/10**. The bomb suite rejected a frame declaring 1,048,576 decompressed bytes (only 1,039 compressed bytes on the wire) before zlib, rejected a 524,289 B compressed payload before zlib, and confirmed normal compressed traffic still reaches packet guard.
+
 ### Honest limitations
 
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
-- **Native Paper 1.21.1** rejects connections before Minecraft creates a decoder and checks frames before packet decoding (after Paper's decompressor). **PacketEvents mode** admits connections on the first inbound handshake packet and checks decoded packets, so rejected clients have already received a minimal Netty/Minecraft pipeline. It is not equivalent to a network firewall.
+- **Native Paper 1.21.1** rejects connections before Minecraft creates a decoder, validates compressed and declared decompressed frame sizes before zlib, then checks decompressed frames before packet decoding. **PacketEvents mode** admits connections on the first inbound handshake packet and checks packets after decompression, so rejected clients have already received a minimal Netty/Minecraft pipeline. It is not equivalent to a network firewall.
 - Packet payload checks in compatibility mode depend on PacketEvents wrappers and library support for that server version. A wrapper failure fails open with a rate-limited warning while packet-rate and packet-size limits stay active. Payload-check coverage on future server versions is best-effort until PacketEvents adds mappings.
 - A distributed low-and-slow attack below configured thresholds looks like normal traffic to counters. Tune thresholds and keep upstream protection.
 - Aggressive limits can affect heavy modded clients, Geyser/Bedrock players, schematic printers, large books/commands and shared-NAT groups. Test on staging and use `aegisps.bypass`/`bypass-players` (packet guard only) or `connection-guard.whitelist` (only for addresses you control).
 - `connection-guard.whitelist` bypasses connection limits and attack mode; the blacklist still has priority over the whitelist. IP auto-blocks affect everyone behind the same NAT; `block-on-packet-violation` is off by default.
-- Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions. Folia is not supported.
+- Not an anti-cheat and not a replacement for auditing item/NBT exploits or server permissions.
+- **Pre-zlib frame validation is native-Paper-1.21.1-only in 2.1.0.** Folia and other compatibility-runtime servers use PacketEvents admission and post-decompression limits; native Folia mode and a pre-zlib Netty layer for the compatibility runtimes are not yet implemented. Folia requires PacketEvents.
 - Native mode is only validated on Paper 1.21.1 (build 133). On any other version/loader the plugin deliberately uses PacketEvents compatibility mode.
 - Paper 26.4 (Java 25) was smoke-tested for startup and runtime initialization only. Live join and payload suites were not run on 26.2–26.4 because the protocol test client did not support those versions; treat them as untested until confirmed on your build.
 
@@ -199,9 +206,9 @@ cd AegisPacketShield
 mvn clean verify
 ```
 
-Output: `target/AegisPacketShield-2.0.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper 1.21.1; compatibility mode needs the PacketEvents plugin.
+Output: `target/AegisPacketShield-2.1.0.jar`. The build uses Paper API 1.21.1, Netty and PacketEvents API 2.15.1 as `provided` dependencies; nothing is shaded, so the jar stays small. At runtime, the native mode needs only Paper 1.21.1; compatibility mode needs the PacketEvents plugin.
 
-Unit tests (**24**) cover the token bucket (bursts, refill, fractional rates, multi-permit and concurrency), IPv4/IPv6 grouping, duration parsing/formatting, strict config validation, nested packet classification and native brand-length decoding. Live checks are described under [Security validation](#security-validation).
+Unit tests (**31**) cover the token bucket (bursts, refill, fractional rates, multi-permit and concurrency), IPv4/IPv6 grouping, duration parsing/formatting, strict config validation, nested packet classification, native brand-length decoding, and pre-zlib compression-header/size validation (including malformed VarInts and limit boundaries). Live checks are described under [Security validation](#security-validation).
 
 ## Project layout
 

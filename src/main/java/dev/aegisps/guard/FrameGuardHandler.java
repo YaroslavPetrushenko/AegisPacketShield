@@ -4,14 +4,14 @@ import dev.aegisps.config.Settings;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelPipeline;
 import io.netty.util.ReferenceCountUtil;
 
 /**
- * Inbound handler placed between Paper's frame splitter/decompressor and the
- * packet decoder. When compression is negotiated, Paper inserts its
- * decompression handler directly after the splitter, so this guard enforces
- * frame size and rate limits on decompressed frames before packet-id decoding
- * and NBT parsing. The outer compressed frame size is bounded by Paper itself.
+ * Inbound handler placed after decompression and before the packet decoder.
+ * It enforces decompressed frame size and rate limits before packet-id decoding
+ * and NBT parsing. When Paper enables compression, this handler also installs
+ * {@link PreDecompressGuardHandler} before the decompressor.
  */
 public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
     private final ConnectionSession session;
@@ -20,6 +20,25 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
     public FrameGuardHandler(ConnectionSession session, GuardRuntime runtime) {
         this.session = session;
         this.runtime = runtime;
+    }
+
+    @Override
+    public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
+        if (evt != null && "io.papermc.paper.network.ConnectionEvent".equals(evt.getClass().getName())) {
+            String event = evt.toString();
+            ChannelPipeline pipeline = ctx.pipeline();
+            if ("COMPRESSION_THRESHOLD_SET".equals(event)) {
+                if (pipeline.get("decompress") != null
+                        && pipeline.get(GuardRuntime.PRE_DECOMPRESS_HANDLER) == null) {
+                    pipeline.addBefore("decompress", GuardRuntime.PRE_DECOMPRESS_HANDLER,
+                            new PreDecompressGuardHandler(session, runtime));
+                }
+            } else if ("COMPRESSION_DISABLED".equals(event)
+                    && pipeline.get(GuardRuntime.PRE_DECOMPRESS_HANDLER) != null) {
+                pipeline.remove(GuardRuntime.PRE_DECOMPRESS_HANDLER);
+            }
+        }
+        super.userEventTriggered(ctx, evt);
     }
 
     @Override

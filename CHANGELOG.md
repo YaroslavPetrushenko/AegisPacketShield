@@ -4,14 +4,47 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.1.0] - 2026-12-28
+
+### Added
+
+- **Folia support** through the PacketEvents compatibility runtime. Scheduler calls now go through a
+  Folia-aware facade: async maintenance uses the async scheduler, global alerts use the global region
+  scheduler, and player kicks/bypass refreshes use the owning entity scheduler. `folia-supported` is now `true`.
+- **Pre-decompression frame guard** in the native Paper 1.21.1 runtime. When compression is negotiated,
+  a handler is installed before Paper's zlib decompressor. It validates the compression header, rejects
+  compressed payloads above `frame-guard.max-compressed-frame-bytes`, and rejects frames declaring a
+  decompressed size above `frame-guard.max-frame-bytes` before zlib allocates or inflates anything.
+- New config key `frame-guard.max-compressed-frame-bytes` (default `524288`, range 64..2097152).
+  A 2.0.0 config without this key keeps loading and falls back to `max-frame-bytes`.
+- Regression tests for compression headers and limits: single/multi-byte VarInts, exact limits,
+  declared-size and compressed-size overflow, uncompressed frames under a compression header,
+  malformed/truncated/overflowing VarInts.
 
 ### Changed
 
+- Scheduler calls in native, compatibility, alert and command paths now use the shared scheduler facade.
 - License changed from MIT to the Source-Available Proprietary License (All Rights Reserved).
   The source remains publicly viewable; copying, modification, and redistribution now require
   prior written permission. Releases published before this change remain under MIT for those
   releases.
+
+### Validation
+
+- **31 unit tests** pass.
+- Native Paper 1.21.1 smoke test: **12/12** checks.
+- Decompression-bomb suite on Paper 1.21.1: **10/10** checks. A 1,048,576 B declared-size frame with only
+  1,039 compressed bytes was rejected before zlib (`decompressed-frame-size`); a 524,289 B compressed payload
+  was rejected before zlib (`compressed-frame-size`); normal compressed traffic still reached packet guard.
+- Spigot 1.21.11 smoke test: **13/13** checks (compatibility runtime regression).
+- Folia 1.21.11 smoke test: **13/13** checks; Folia 26.1.2 with Java 25: **13/13** checks.
+- Historical 2.0.0 validation remains recorded below.
+
+### Notes
+
+- Folia uses the PacketEvents compatibility runtime and requires PacketEvents 2.15.1+. The native
+  pre-decompression guard is currently Paper 1.21.1-only; compatibility runtimes enforce frame policy after
+  decompression. Extending the pre-zlib Netty layer to Folia and other versions is the next hardening step.
 
 ## [2.0.0] - 2026-12-27
 
@@ -95,5 +128,6 @@ First public release, published as **AegisPacketShield** (the working title was 
 - Initial private working build (never published). Superseded by 1.0.1.
 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
+[2.1.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.1.0
 [1.0.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.1
 [1.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v1.0.0
