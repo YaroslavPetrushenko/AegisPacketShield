@@ -1,10 +1,49 @@
 # Minecraft 26.x live validation
 
-This report records final-build live validation for **AegisPacketShield 2.10.0**
-on Java 25. The protection runtime is unchanged from 2.9.0; 2.10.0 expands the
-validated compatibility-core matrix to Purpur and Spigot.
+This report records live validation for **AegisPacketShield 2.10.1** on Java
+25. The protection runtime is unchanged from 2.10.0/2.9.0. 2.10.1 adds the
+pre-zlib guard suite below; 2.10.0 expanded the validated compatibility-core
+payload/rate matrix to Purpur and Spigot.
 
-## Result
+## Pre-zlib guard validation on 2.10.1
+
+**48/48 checks passed** across **4 fresh-server runs**, each **12/12**, on Java
+**25.0.5.1+2** using the final 2.10.1 jar.
+
+| Server | Build | Runtime selected | Result |
+|---|---:|---|---:|
+| Paper 26.4.1 | 93 | auto → native-netty | 12/12 |
+| Folia 26.3 | 31 | auto → native-netty | 12/12 |
+| Purpur 26.4 | 2667 | auto → packetevents-compat | 12/12 |
+| Spigot 26.3 | 4666 | auto → packetevents-compat | 12/12 |
+
+Each run connected a real protocol client to a server with compression enabled
+(threshold 256). After the probe confirmed the player had joined, the client
+wrote a raw framed packet directly to its TCP socket, bypassing the client's
+own compressor. The client was kicked and the newest public-API violation was
+read with `recentViolations(1)`.
+
+Three hostile frames were used per server:
+
+- **Decompression bomb:** a 10,000,000-byte zero buffer compressed to 9,738
+  bytes; the frame declared 10,000,000 decompressed bytes (limit 524,288).
+  Rejected before zlib with `decompressed-frame-size`.
+- **Oversized compressed frame:** declared decompressed length 300 bytes with
+  a 600,000-byte compressed body (limit 524,288). Rejected before zlib with
+  `compressed-frame-size`.
+- **Malformed compression header:** five continuation VarInt bytes with no
+  terminator. Rejected with `compression-header`.
+
+Every run also verified runtime/API state, API `frameViolations` increased by
+3, payload violations stayed unchanged, no IP was auto-blocked, the server
+stopped cleanly and neither AegisPacketShield nor the probe logged exceptions.
+The selected PacketEvents versions (Purpur 26.4 and Spigot 26.3) are within
+PacketEvents 2.15.1's supported range.
+
+The 2.10.1 jar differs from 2.10.0 only in release metadata; the 2.10.0
+payload/rate evidence follows.
+
+## Payload/rate validation on 2.10.0
 
 **255/255 checks passed** across **15 fresh-server runs**, each **17/17**, on
 Java **25.0.5.1+2**.
@@ -52,6 +91,9 @@ forks were not individually tested.
 
 ## Inputs
 
+- AegisPacketShield 2.10.1 jar SHA-256:
+  `f2b945a59463641441172267371e04750c43c093df8d1bbbc06b8e1083479c4a`
+  (size 249,422 bytes).
 - AegisPacketShield 2.10.0 jar SHA-256:
   `8de81c6540d030e3a0b544aadb3f68bee26a1f314f538b33e2ef18c621c50e18`
   (size 249,416 bytes).
@@ -141,9 +183,11 @@ unit-test suite has **65 tests**.
   traffic; those limits and both old/new accessors remain covered by unit
   tests. The live probe deliberately limits itself to payloads that reach the
   plugin through a real protocol login.
-- This suite verifies packet payload/rate inspection and public API state. It
-  does not repeat the separate connection-flood, decompression-bomb or proxy
-  validation suites from earlier releases on every listed build.
+- The payload/rate suite verifies packet inspection and public API state; the
+  pre-zlib suite verifies hostile compressed frames before decompression on
+  four representative Paper/Folia/Purpur/Spigot 26.x builds. They do not repeat
+  the separate connection-flood or proxy validation suites from earlier
+  releases on every listed build.
 - PacketEvents 2.15.1 compatibility depends on PacketEvents' own protocol
   support. It lists 26.4 as supported and passed 17/17 on Paper 26.4, Purpur
   26.4 and Spigot 26.2/26.3; it explicitly reports 26.4.1 unsupported even

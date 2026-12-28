@@ -4,6 +4,43 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.10.1] - 2026-12-28
+
+### Changed
+
+- Added live **pre-zlib guard validation on Minecraft 26.x**:
+  - Paper 26.4.1 build 93 (native), Folia 26.3 build 31 (native), Purpur 26.4
+    build 2667 (auto PacketEvents) and Spigot 26.3 build 4666 (auto PacketEvents)
+    each passed **12/12** checks (**48/48** total).
+  - A raw client frame sent after a real protocol join tested a 10,000,000-byte
+    decompression bomb compressed to 9,738 bytes (`decompressed-frame-size`), a
+    600,000-byte compressed body (`compressed-frame-size`) and a malformed
+    VarInt header (`compression-header`).
+  - Every run confirmed API `frameViolations` increased by 3, payload violations
+    were unchanged, no IP was auto-blocked, the server stopped cleanly and no
+    plugin exceptions occurred.
+- Documentation, security policy and Modrinth copy now describe the pre-zlib
+  validation alongside the 2.10.0 payload/rate matrix.
+
+### Notes
+
+- **No runtime or protection logic changed from 2.10.0.** The 65 unit tests and
+  the 15-run, 255-check payload/rate result on 2.10.0 remain applicable; the
+  2.10.1 jar differs only in release metadata.
+- PacketEvents 2.15.1 supports the selected pre-zlib compatibility versions
+  (Purpur 26.4, Spigot 26.3). Its 26.4.1 limitation remains as documented in
+  2.10.0.
+- LPX AntiPacketExploit was not run; no licensed jar is available. The benchmark
+  baseline remains the 2.7.0 Paper 1.21.11 report.
+
+### Validation
+
+- **65 unit tests** pass on the final 2.10.1 build.
+- **48/48 pre-zlib checks** passed across four fresh 26.x servers, each 12/12,
+  on Java 25.0.5.1+2.
+- The 2.10.1 artifact was tested directly; server hashes and the raw-frame
+  method are recorded in `docs/26x-validation.md`.
+
 ## [2.10.0] - 2026-12-28
 
 ### Changed
@@ -551,6 +588,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.10.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.10.1
 [2.10.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.10.0
 [2.9.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.9.0
 [2.8.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.8.0
