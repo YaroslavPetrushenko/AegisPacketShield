@@ -122,6 +122,14 @@ public final class GuardRuntime {
         return guard.strikeEvictions();
     }
 
+    public int clearStrikeHistory() {
+        return guard.clearStrikeHistory();
+    }
+
+    public boolean clearStrikeHistory(String ipKey) {
+        return guard.clearStrikeHistory(ipKey);
+    }
+
     public int maxStrikeEntries() {
         return guard.maxStrikeEntries();
     }

@@ -4,6 +4,54 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.19.0] - 2026-12-28
+
+### Added
+
+- **Strike-history clearing without lifting IP blocks:**
+  - `/aps strikes clear` clears all active strike-history entries and reports
+    how many were removed.
+  - `/aps strikes clear <ip>` clears one IPv4/IPv6 address literal (IPv6 is
+    normalized by the configured prefix to its guard key), with distinct
+    responses for missing history, invalid input and extra arguments.
+  - Clearing requires `aegisps.command.banip`; tab-completion and `/aps help`
+    include the new form.
+  - `AegisPacketShieldApi.clearStrikeHistory()` returns the removed count;
+    `clearStrikeHistory(ipOrGuardKey)` returns whether an entry was removed.
+    Both are default methods returning zero/false for compatibility with
+    existing implementers.
+  - `EscalatingBlockPolicy` exposes counted `clear()` and boolean `forget(...)`;
+    both native and PacketEvents runtimes share the same policy and persistence
+    path.
+  - Existing entries in `blocked-ips.yml` are never changed by clearing strike
+    history. Cleared history persists on the next maintenance/shutdown flush,
+    and a later offense from that key restarts at the base auto-block duration.
+
+### Notes
+
+- **No packet, frame, connection, adaptive-rate-policy, proxy or benchmark
+  logic changed from 2.18.0.** This release adds operator/API control and
+  persistence bookkeeping for existing strike history.
+- Existing final-build evidence for unchanged paths remains applicable:
+  255/255 payload/rate (original families), 48/48 pre-zlib, 30/30 restart
+  persistence, 18/18 `/aps strikes`, 8/8 strike API, 26/26 automatic-cap,
+  34/34 blocklist-status and 36/36 structure/jigsaw payload checks, plus the
+  Paper 26.4.1 benchmark (24/24 runs).
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar).
+
+### Validation
+
+- **80 unit tests** pass on the final 2.19.0 build, including policy
+  clear/forget counts, persistence after clear, and the existing suites.
+- **58/58 live checks** on the final build: **29/29** on Paper 26.4.1 native
+  and **29/29** on Purpur 26.4 auto-PacketEvents 2.15.1. With four seeded
+  strike entries (IPv4 and IPv6 `/64`) and one manual block, checks verified
+  API single/all clearing, command single/all clearing, IPv6 normalization,
+  repeat-clear behavior, tab completion for `clear` and guard keys, help and
+  status output, empty/invalid/missing/extra-argument responses, persisted
+  `block-strikes.yml` cleared on shutdown, manual `blocked-ips.yml` entry
+  preserved, and clean shutdowns without plugin errors.
+
 ## [2.18.0] - 2026-12-28
 
 ### Added
@@ -926,6 +974,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.19.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.19.0
 [2.18.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.18.0
 [2.17.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.17.0
 [2.16.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.16.0

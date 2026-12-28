@@ -416,6 +416,16 @@ public final class ConnectionGuard {
         return escalation.evictions();
     }
 
+    /** Clears all strike history without changing the IP blocklist. */
+    public int clearStrikeHistory() {
+        return escalation.clear();
+    }
+
+    /** Clears one guard key's strike history without changing the IP blocklist. */
+    public boolean clearStrikeHistory(String ipKey) {
+        return escalation.forget(ipKey);
+    }
+
     public int maxStrikeEntries() {
         return settings.antiBot().maxStrikeEntries();
     }

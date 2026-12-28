@@ -90,6 +90,7 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
         sendPlainIf(sender, "aegisps.command.banip", "help-unbanip");
         sendPlainIf(sender, "aegisps.command.banip", "help-listips");
         sendPlainIf(sender, "aegisps.command.status", "help-strikes");
+        sendPlainIf(sender, "aegisps.command.banip", "help-strikes-clear");
         sendPlainIf(sender, "aegisps.command.debug", "help-debug");
         sendPlainIf(sender, "aegisps.command.panic", "help-panic");
         sendPlain(sender, "help-footer");
@@ -315,6 +316,10 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
     }
 
     private void strikes(CommandSender sender, String[] args) {
+        if (args.length >= 2 && args[1].equalsIgnoreCase("clear")) {
+            clearStrikes(sender, args);
+            return;
+        }
         if (!require(sender, "aegisps.command.status")) {
             return;
         }
@@ -355,6 +360,36 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
                     "age", TimeFormat.humanSeconds(ageSeconds));
         }
         sendPlain(sender, "strikes-footer", "page", Integer.toString(page), "pages", Integer.toString(pages));
+    }
+
+    private void clearStrikes(CommandSender sender, String[] args) {
+        if (!require(sender, "aegisps.command.banip")) {
+            return;
+        }
+        if (args.length == 2) {
+            int removed = runtime.clearStrikeHistory();
+            if (removed == 0) {
+                send(sender, "strikes-clear-empty");
+            } else {
+                send(sender, "strikes-cleared-all", "count", Integer.toString(removed));
+            }
+            return;
+        }
+        if (args.length != 3) {
+            send(sender, "strikes-clear-usage");
+            return;
+        }
+        String ipKey = IpUtils.parseLiteralKey(
+                args[2], runtime.settings().connectionGuard().ipv6PrefixLength());
+        if (ipKey == null) {
+            send(sender, "strikes-clear-invalid-ip");
+            return;
+        }
+        if (runtime.clearStrikeHistory(ipKey)) {
+            send(sender, "strikes-cleared-ip", "ip", ipKey);
+        } else {
+            send(sender, "strikes-clear-missing-ip", "ip", ipKey);
+        }
     }
 
     private void debug(CommandSender sender, String[] args) {
@@ -460,7 +495,9 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
             String prefix = args[0].toLowerCase(Locale.ROOT);
             for (String sub : SUBCOMMANDS) {
                 String permission = permissionFor(sub);
-                if ((permission == null || sender.hasPermission(permission))
+                boolean allowed = permission == null || sender.hasPermission(permission)
+                        || (sub.equals("strikes") && sender.hasPermission("aegisps.command.banip"));
+                if (allowed
                         && sub.startsWith(prefix)) {
                     result.add(sub);
                 }
@@ -479,6 +516,16 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("unbanip") && sender.hasPermission("aegisps.command.banip")) {
                 return filter(runtime.blockedIps().stream().map(BlockEntry::ip).toList(), prefix);
             }
+            if (sub.equals("strikes") && sender.hasPermission("aegisps.command.banip")) {
+                return filter(List.of("clear"), prefix);
+            }
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("strikes")
+                && args[1].equalsIgnoreCase("clear")
+                && sender.hasPermission("aegisps.command.banip")) {
+            String prefix = args[2].toLowerCase(Locale.ROOT);
+            return filter(runtime.strikeEntries().stream()
+                    .map(EscalatingBlockPolicy.StrikeEntry::ipKey).toList(), prefix);
         }
         return List.of();
     }

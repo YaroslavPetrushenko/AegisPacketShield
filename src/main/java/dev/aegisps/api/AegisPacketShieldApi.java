@@ -78,6 +78,23 @@ public interface AegisPacketShieldApi {
     }
 
     /**
+     * Clears all active escalating-block strike history without changing any
+     * active IP blocks. Returns the number of removed entries. Added in 2.19.0.
+     */
+    default int clearStrikeHistory() {
+        return 0;
+    }
+
+    /**
+     * Clears strike history for one IPv4/IPv6 address literal (IPv6 is grouped by
+     * the configured prefix) without changing its block. Returns true when an
+     * entry was removed. Added in 2.19.0.
+     */
+    default boolean clearStrikeHistory(String ipOrGuardKey) {
+        return false;
+    }
+
+    /**
      * Proxy forwarding state and counters. When forwarding is active, logged-in
      * players behind the proxy use their server-forwarded client IP for blocklist,
      * per-IP session limits, packet auto-blocks and eviction.

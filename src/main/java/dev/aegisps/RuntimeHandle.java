@@ -42,6 +42,10 @@ public interface RuntimeHandle {
 
     long strikeEvictions();
 
+    int clearStrikeHistory();
+
+    boolean clearStrikeHistory(String ipKey);
+
     int maxStrikeEntries();
 
     ProxyStatus proxyStatus();

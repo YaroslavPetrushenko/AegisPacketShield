@@ -435,6 +435,14 @@ public final class CompatRuntime {
         return escalation.evictions();
     }
 
+    public int clearStrikeHistory() {
+        return escalation.clear();
+    }
+
+    public boolean clearStrikeHistory(String ipKey) {
+        return escalation.forget(ipKey);
+    }
+
     public int maxStrikeEntries() {
         return settings.antiBot().maxStrikeEntries();
     }

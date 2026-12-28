@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.18.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds decoded structure/jigsaw payload limits on both runtimes |
-| 2.18.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; structure/jigsaw payload limits live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.19.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds strike-history clear command/API without lifting IP blocks |
+| 2.19.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; strike-clear command/API live-tested on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.18.0 | Same supported cores as 2.19.0 | Superseded; no strike-history clear command or API |
 | 2.17.0 | Same supported cores as 2.18.0 | Superseded; no structure/jigsaw payload field limits |
 | 2.16.0 | Same supported cores as 2.17.0 | Superseded; no blocklist composition API or auto-block cap status line |
 | 2.15.0 | Same supported cores as 2.16.0 | Superseded; no cap on automatic IP block entries |
@@ -199,6 +200,21 @@ packet reached the plugin instead of the vanilla 128-character decoder);
 `/aps status` reported 6 payload violations and zero auto-blocks. No frame,
 connection, adaptive-rate, strike-policy, proxy or benchmark logic changed from
 2.17.0.
+
+Version 2.19.0 adds explicit strike-history clearing without lifting IP blocks:
+`/aps strikes clear [ip]` (permission `aegisps.command.banip`) and the API
+methods `clearStrikeHistory()` / `clearStrikeHistory(ipOrGuardKey)`. The API
+methods are defaults for implementer compatibility; inputs are normalized like
+other IP APIs, and only the in-memory bounded strike map is mutated.
+`blocked-ips.yml` and active blocks are unchanged. Cleared history persists on
+the next maintenance/shutdown flush. **80 unit tests** pass; **58/58 live
+checks** passed on the final build, 29/29 on Paper 26.4.1 native and 29/29 on
+Purpur 26.4 auto PacketEvents 2.15.1. With four seeded strike entries
+(including an IPv6 `/64` guard key) and one manual block, live checks covered
+single/all clearing through API and command, tab completion, help/status
+output, empty/invalid/missing/extra-argument responses, cleared persisted
+strike YAML, preserved manual block and clean shutdown. No packet, frame,
+connection, adaptive-rate-policy, proxy or benchmark logic changed from 2.18.0.
 
 ## Reporting a vulnerability
 

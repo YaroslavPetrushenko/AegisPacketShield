@@ -185,6 +185,22 @@ final class AegisApiImpl implements AegisPacketShieldApi {
     }
 
     @Override
+    public int clearStrikeHistory() {
+        RuntimeHandle runtime = runtime();
+        return runtime == null || !runtime.isActive() ? 0 : runtime.clearStrikeHistory();
+    }
+
+    @Override
+    public boolean clearStrikeHistory(String ipOrGuardKey) {
+        RuntimeHandle runtime = runtime();
+        if (runtime == null || !runtime.isActive()) {
+            return false;
+        }
+        String key = normalize(runtime, ipOrGuardKey);
+        return key != null && runtime.clearStrikeHistory(key);
+    }
+
+    @Override
     public ProxyStatus proxyStatus() {
         RuntimeHandle runtime = runtime();
         return runtime == null ? ProxyStatus.inactive() : runtime.proxyStatus();

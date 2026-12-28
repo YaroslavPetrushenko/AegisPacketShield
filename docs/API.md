@@ -43,6 +43,8 @@ before use.
 | `antiBotStatus()` | Returns an `AntiBotStatus` snapshot: enabled flag, current adaptive rate scale in `(0, 1]`, tightenings and escalated blocks. Added in 2.5.0. |
 | `strikes(int limit)` | Up to `limit` active `StrikeInfo` entries ordered by strike count (highest first) then last-offense recency; non-positive returns an empty list. Added in 2.15.0. |
 | `strikeStatus()` | Returns a `StrikeStatus` summary: tracked entries, configured `anti-bot.max-strike-entries` and cap evictions since runtime start. Added in 2.15.0. |
+| `clearStrikeHistory()` | Clears all active escalating-block strike entries without changing IP blocks and returns the number removed. Added in 2.19.0. |
+| `clearStrikeHistory(String ipOrGuardKey)` | Clears strike history for one IPv4 address or IPv6 address (normalized by the configured prefix to its guard key) without changing its IP block; returns `true` when an entry was removed. Added in 2.19.0. |
 | `proxyStatus()` | Returns a `ProxyStatus` snapshot: behind-proxy flag, forwarded-address setting, trusted-rule count, resolved forwarded sessions and join denials. Added in 2.6.0. |
 | `openHistoryGui(Player player)` | Opens the operator GUI on the player's owning thread. Safe from any thread. |
 
@@ -58,7 +60,9 @@ reports its current pressure-derived scale without exposing mutable state.
 `strikes()` and `strikeStatus()` read the bounded in-memory strike policy under
 short per-entry locks and never perform file I/O; they are safe from async and
 Folia threads. `blocklistStatus()` is a single in-memory pass over the active
-blocklist and likewise performs no file I/O.
+blocklist and likewise performs no file I/O. `clearStrikeHistory(...)` mutates
+only the in-memory strike map and marks it for the normal maintenance/shutdown
+persistence; it never edits `blocked-ips.yml` and never kicks players.
 
 ### Data types
 
@@ -113,6 +117,7 @@ if (api != null && api.isActive()) {
     if (antiBot.tightened()) {
         // per-IP handshake and per-session frame/packet budgets are currently reduced
     }
+    int clearedStrikes = api.clearStrikeHistory();
     long rejected = metrics.connectionsRejected();
     int recent = api.recentViolations(10).size();
     List<StrikeInfo> topStrikes = api.strikes(5);
@@ -149,7 +154,8 @@ menu are cancelled; player inventories are never modified.
 The API was introduced in 2.4.0. `antiBotStatus()` and `AntiBotStatus` were
 added in 2.5.0; `proxyStatus()` and `ProxyStatus` were added in 2.6.0;
 `strikes(int)`, `strikeStatus()`, `StrikeInfo` and `StrikeStatus` were added in
-2.15.0, and `blocklistStatus()` and `BlocklistStatus` were added in 2.17.0, with
-default methods to keep existing implementers source-compatible. The API
+2.15.0; `blocklistStatus()` and `BlocklistStatus` were added in 2.17.0;
+`clearStrikeHistory()` and `clearStrikeHistory(String)` were added in 2.19.0,
+with default methods to keep existing implementers source-compatible. The API
 follows the plugin's semantic version: additions may appear in minor releases,
 and incompatible changes will only be made in a major release.

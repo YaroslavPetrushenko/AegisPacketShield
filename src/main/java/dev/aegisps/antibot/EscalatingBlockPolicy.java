@@ -92,11 +92,27 @@ public final class EscalatingBlockPolicy {
         return effective;
     }
 
-    /** Forgets the offense history for one guard key, for example after a manual unban. */
-    public void forget(String ipKey) {
+    /** Forgets one guard key's offense history, for example after a manual unban. */
+    public boolean forget(String ipKey) {
         if (ipKey != null && strikes.remove(ipKey) != null) {
             dirty.set(true);
+            return true;
         }
+        return false;
+    }
+
+    /** Clears all offense history without changing any active IP blocks. */
+    public int clear() {
+        int removed = 0;
+        for (String key : strikes.keySet()) {
+            if (strikes.remove(key) != null) {
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            dirty.set(true);
+        }
+        return removed;
     }
 
     /** Removes expired strike history; safe to call from the maintenance task. */

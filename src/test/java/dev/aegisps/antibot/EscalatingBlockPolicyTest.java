@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EscalatingBlockPolicyTest {
@@ -206,5 +207,38 @@ class EscalatingBlockPolicyTest {
 
         clock[0] += 60_000L;
         assertTrue(policy.snapshot(clock[0]).isEmpty(), "expired entries must be hidden from snapshots");
+    }
+
+    @Test
+    void clearAndForgetReturnCountsAndPersist(@TempDir Path tempDir) throws Exception {
+        File file = tempDir.resolve("block-strikes.yml").toFile();
+        Logger logger = Logger.getLogger("aegis-strike-clear-test");
+        long[] clock = {1_000L};
+        AntiBotConfig config = config(true, true, 2.0, 1_000, 3_600);
+        EscalatingBlockPolicy policy = new EscalatingBlockPolicy(
+                config, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertEquals(100L, policy.durationSeconds("192.0.2.1", 100L));
+        assertEquals(200L, policy.durationSeconds("192.0.2.1", 100L));
+        assertEquals(100L, policy.durationSeconds("192.0.2.2", 100L));
+        assertEquals(100L, policy.durationSeconds("192.0.2.3", 100L));
+        assertEquals(3, policy.snapshot(clock[0]).size());
+
+        assertTrue(policy.forget("192.0.2.1"));
+        assertFalse(policy.forget("192.0.2.1"));
+        assertEquals(2, policy.snapshot(clock[0]).size());
+        assertEquals(2, policy.clear());
+        assertEquals(0, policy.clear());
+        assertTrue(policy.snapshot(clock[0]).isEmpty());
+        assertEquals(100L, policy.durationSeconds("192.0.2.1", 100L),
+                "a cleared key must restart at the base duration");
+        policy.flush();
+
+        EscalatingBlockPolicy restored = new EscalatingBlockPolicy(
+                config, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertEquals(1, restored.snapshot(clock[0]).size(),
+                "only the offense recorded after clear may survive restart");
+        assertEquals(200L, restored.durationSeconds("192.0.2.1", 100L));
+        assertEquals(100L, restored.durationSeconds("192.0.2.2", 100L),
+                "cleared history for untouched keys must stay cleared");
     }
 }

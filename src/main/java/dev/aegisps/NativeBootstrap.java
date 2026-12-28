@@ -186,6 +186,16 @@ public final class NativeBootstrap implements RuntimeHandle {
     }
 
     @Override
+    public int clearStrikeHistory() {
+        return runtime.clearStrikeHistory();
+    }
+
+    @Override
+    public boolean clearStrikeHistory(String ipKey) {
+        return runtime.clearStrikeHistory(ipKey);
+    }
+
+    @Override
     public int maxStrikeEntries() {
         return runtime.maxStrikeEntries();
     }
