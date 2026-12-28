@@ -1,9 +1,40 @@
 # Minecraft 26.x live validation
 
-This report records live validation for **AegisPacketShield 2.10.1** on Java
-25. The protection runtime is unchanged from 2.10.0/2.9.0. 2.10.1 adds the
-pre-zlib guard suite below; 2.10.0 expanded the validated compatibility-core
-payload/rate matrix to Purpur and Spigot.
+This report records live validation for **AegisPacketShield 2.11.0** on Java 25.
+2.11.0 adds persistent escalating-block strike history while leaving the
+packet/frame/pre-zlib protection paths unchanged from 2.10.1. The report also
+keeps the 2.10.1 pre-zlib suite and the 2.10.0 payload/rate matrix, which were
+run on their respective final builds.
+
+## Persistent strike history on 2.11.0
+
+**30/30 checks passed** across **2 servers**, each **15/15**, on Java
+**25.0.5.1+2** using the final 2.11.0 jar:
+
+| Server | Build | Runtime | Result |
+|---|---:|---|---:|
+| Paper 26.4.1 | 93 | auto → native-netty | 15/15 |
+| Purpur 26.4 | 2667 | auto → packetevents-compat (PacketEvents 2.15.1) | 15/15 |
+
+The test server used a temporary config based on the bundled defaults with
+`connection-guard.auto-block.duration-seconds: 1` and
+`block-on-packet-violation: true`. A real protocol client joined from a fixed
+loopback IP and sent the `rename-item-length` exploit. The harness read the
+active block's `createdAt`/`expiresAt` through the public API:
+
+1. First exploit: auto-block duration **1,000 ms** (strike 1); wait for the
+   block to expire.
+2. Second exploit from the same IP: auto-block duration **2,000 ms** (strike
+   2); stop the server cleanly. `block-strikes.yml` contained **2 strikes**.
+3. Restart the server from the same data directory; wait for the saved block
+   to expire; third exploit from the same IP: auto-block duration **4,000 ms**
+   (strike 3); stop cleanly. The file contained **3 strikes**.
+
+Both runs confirmed clean starts/restarts, expected `rename-item-length`
+violations, exact API durations, clean exits and no AegisPacketShield
+exceptions. The file is written on maintenance/clean shutdown, so a hard crash
+before a flush can lose the newest strike update. Expiry, malformed entries and
+manual-unban forgetting are covered by unit tests.
 
 ## Pre-zlib guard validation on 2.10.1
 
@@ -94,6 +125,9 @@ forks were not individually tested.
 - AegisPacketShield 2.10.1 jar SHA-256:
   `f2b945a59463641441172267371e04750c43c093df8d1bbbc06b8e1083479c4a`
   (size 249,422 bytes).
+- AegisPacketShield 2.11.0 jar SHA-256:
+  `de1ca1cb23a872eb163b9bf77fd77747a81e68e80c8304cbc6f4bf2c81e4d894`
+  (size 256,198 bytes).
 - AegisPacketShield 2.10.0 jar SHA-256:
   `8de81c6540d030e3a0b544aadb3f68bee26a1f314f538b33e2ef18c621c50e18`
   (size 249,416 bytes).

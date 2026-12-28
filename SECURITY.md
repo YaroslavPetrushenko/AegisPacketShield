@@ -4,8 +4,9 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.10.1 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds 2.10.1 26.x pre-zlib live validation on Paper/Folia |
-| 2.10.1 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; pre-zlib guard live-validated on 26.x Purpur/Spigot in 2.10.1; 26.4.1 compatibility passed probes but PacketEvents reports that version unsupported |
+| 2.11.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; persists escalating auto-block strike history across restarts |
+| 2.11.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; persisted strike history live-validated on Purpur 26.4 with PacketEvents 2.15.1 |
+| 2.10.1 | Same supported cores as 2.11.0 | Superseded; no persistent escalating strike history or pre-zlib live validation |
 | 2.10.0 | Same supported cores as 2.10.1 | Superseded; no 26.x pre-zlib live validation suite |
 | 2.9.0 | Same supported cores as 2.10.0 except compatibility cores only listed through 26.1.2 | Superseded; includes the 26.x packet-accessor fixes, no compatibility-core 26.x validation |
 | 2.8.0 | Same supported cores as 2.9.0 | Superseded; no 26.x packet-accessor fixes or expanded payload/rate validation |
@@ -101,6 +102,14 @@ compressed to 9,738 bytes (`decompressed-frame-size`), a 600,000-byte compressed
 `frameViolations` increased by 3, payload violations were unchanged, no IP was auto-blocked, the
 server stopped cleanly and no plugin exceptions occurred. PacketEvents 2.15.1 supports the selected
 26.3/26.4 compatibility builds; its 26.4.1 limitation remains in effect.
+
+Version 2.11.0 persists escalating auto-block strike history in `block-strikes.yml` across restarts.
+The file is written atomically during the 30-second maintenance task or clean shutdown and loaded at
+runtime startup; entries older than `anti-bot.block-memory-seconds` are ignored, and a manual unban
+forgets that guard key's strikes. The file contains IP guard keys and strike timestamps, not player
+content. A hard crash before a flush can lose the newest strike update. On the final 2.11.0 build:
+**67 unit tests**; live restart validation passed **15/15** on Paper 26.4.1 (native) and **15/15** on
+Purpur 26.4 (auto PacketEvents), with auto-block durations escalating 1s → 2s → restart → 4s.
 
 ## Reporting a vulnerability
 

@@ -11,6 +11,7 @@ import com.github.retrooper.packetevents.protocol.player.User;
 import dev.aegisps.AegisPacketShieldPlugin;
 import dev.aegisps.antibot.AdaptiveRateController;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
+import dev.aegisps.antibot.EscalatingBlockStore;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
@@ -105,8 +106,11 @@ public final class CompatRuntime {
         this.alerts = new CompatAlertService(plugin, () -> this.messages);
         this.blocks = new IpBlockStore(new File(plugin.getDataFolder(), "blocked-ips.yml"), logger);
         this.blocks.load();
+        EscalatingBlockStore escalationStore = new EscalatingBlockStore(
+                new File(plugin.getDataFolder(), "block-strikes.yml"), logger);
         this.adaptive = new AdaptiveRateController(settings.antiBot(), clock);
-        this.escalation = new EscalatingBlockPolicy(settings.antiBot(), System::currentTimeMillis);
+        this.escalation = new EscalatingBlockPolicy(
+                settings.antiBot(), System::currentTimeMillis, escalationStore);
         applySettings(settings);
         this.listener = new PacketListenerAbstract(PacketListenerPriority.HIGHEST) {
             @Override
@@ -1025,6 +1029,7 @@ public final class CompatRuntime {
     public void shutdown() {
         alerts.close();
         blocks.saveIfDirty();
+        escalation.flush();
     }
 
     private static String trim(double value) {

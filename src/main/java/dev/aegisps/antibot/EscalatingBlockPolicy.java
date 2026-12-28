@@ -2,27 +2,45 @@ package dev.aegisps.antibot;
 
 import dev.aegisps.config.Settings.AntiBotConfig;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 
 /**
- * In-memory escalation for repeated automatic IP blocks. The first auto-block
- * uses the configured base duration; each further offense from the same guard
- * key inside the memory window multiplies it, up to the configured cap. A manual
- * unban or a quiet memory window forgets the history.
+ * Escalation for repeated automatic IP blocks. The first auto-block uses the
+ * configured base duration; each further offense from the same guard key inside
+ * the memory window multiplies it, up to the configured cap. A manual unban or a
+ * quiet memory window forgets the history. History can be persisted through
+ * {@link EscalatingBlockStore} and is written only from maintenance/shutdown.
  */
 public final class EscalatingBlockPolicy {
     private static final int MAX_STRIKES = 31;
 
     private final LongSupplier millisecondClock;
     private final ConcurrentHashMap<String, StrikeState> strikes = new ConcurrentHashMap<>();
+    private final EscalatingBlockStore store;
+    private final AtomicBoolean dirty = new AtomicBoolean();
     private volatile AntiBotConfig config;
 
     public EscalatingBlockPolicy(AntiBotConfig config, LongSupplier millisecondClock) {
+        this(config, millisecondClock, null);
+    }
+
+    public EscalatingBlockPolicy(
+            AntiBotConfig config,
+            LongSupplier millisecondClock,
+            EscalatingBlockStore store
+    ) {
         this.config = Objects.requireNonNull(config, "config");
         this.millisecondClock = Objects.requireNonNull(millisecondClock, "millisecondClock");
+        this.store = store;
+        if (store != null) {
+            restore(store.load());
+        }
     }
 
     /** Swaps configuration while preserving recent per-IP offense history. */
@@ -53,6 +71,7 @@ public final class EscalatingBlockPolicy {
             }
             state.strikes = Math.min(MAX_STRIKES, state.strikes + 1);
             state.lastOffenseMillis = now;
+            dirty.set(true);
             if (state.strikes == 1 || current.escalationMultiplier() <= 1.0) {
                 return baseDurationSeconds;
             }
@@ -69,19 +88,75 @@ public final class EscalatingBlockPolicy {
 
     /** Forgets the offense history for one guard key, for example after a manual unban. */
     public void forget(String ipKey) {
-        if (ipKey != null) {
-            strikes.remove(ipKey);
+        if (ipKey != null && strikes.remove(ipKey) != null) {
+            dirty.set(true);
         }
     }
 
     /** Removes expired strike history; safe to call from the maintenance task. */
     public void maintenance(long nowMillis) {
         long memoryMillis = config.blockMemorySeconds() * 1000L;
+        boolean changed = false;
         for (Map.Entry<String, StrikeState> entry : strikes.entrySet()) {
             StrikeState state = entry.getValue();
             if (nowMillis - state.lastOffenseMillis >= memoryMillis) {
-                strikes.remove(entry.getKey(), state);
+                changed |= strikes.remove(entry.getKey(), state);
             }
+        }
+        if (changed) {
+            dirty.set(true);
+        }
+        saveIfDirty(nowMillis);
+    }
+
+    /** Persists recent strike history, normally called from shutdown. */
+    public void flush() {
+        saveIfDirty(millisecondClock.getAsLong());
+    }
+
+    private void restore(Map<String, EscalatingBlockStore.SavedStrike> saved) {
+        if (saved.isEmpty()) {
+            return;
+        }
+        long now = millisecondClock.getAsLong();
+        long memoryMillis = config.blockMemorySeconds() * 1000L;
+        int restored = 0;
+        for (EscalatingBlockStore.SavedStrike entry : saved.values()) {
+            if (entry.strikes() < 1 || entry.strikes() > MAX_STRIKES
+                    || entry.lastOffenseMillis() <= 0L
+                    || now - entry.lastOffenseMillis() >= memoryMillis) {
+                continue;
+            }
+            StrikeState state = new StrikeState();
+            state.strikes = entry.strikes();
+            state.lastOffenseMillis = entry.lastOffenseMillis();
+            strikes.put(entry.ipKey(), state);
+            restored++;
+        }
+        if (restored != saved.size()) {
+            dirty.set(true);
+        }
+    }
+
+    private void saveIfDirty(long nowMillis) {
+        if (store == null || !dirty.getAndSet(false)) {
+            return;
+        }
+        long memoryMillis = config.blockMemorySeconds() * 1000L;
+        List<EscalatingBlockStore.SavedStrike> snapshot = new ArrayList<>();
+        for (Map.Entry<String, StrikeState> entry : strikes.entrySet()) {
+            StrikeState state = entry.getValue();
+            synchronized (state) {
+                if (state.lastOffenseMillis == Long.MIN_VALUE
+                        || nowMillis - state.lastOffenseMillis >= memoryMillis) {
+                    continue;
+                }
+                snapshot.add(new EscalatingBlockStore.SavedStrike(
+                        entry.getKey(), state.strikes, state.lastOffenseMillis));
+            }
+        }
+        if (!store.save(snapshot)) {
+            dirty.set(true);
         }
     }
 

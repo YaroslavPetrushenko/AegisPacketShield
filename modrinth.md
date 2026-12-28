@@ -26,7 +26,7 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 ## Features
 
 - **Connection guard:** per-IP and global handshake buckets, per-IP/global concurrent limits, IPv6 `/64` grouping, persistent blocklist/whitelist, automatic temporary IP blocks, overload-triggered attack mode and manual panic.
-- **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake and per-session frame/byte/packet budgets in 5% steps down to a configurable floor, then recovers after calm. Repeat auto-blocks for the same IP escalate by a configured multiplier up to `max-block-seconds`; a manual unban forgets the strike history.
+- **Adaptive anti-bot:** global-bucket pressure tightens per-IP handshake and per-session frame/byte/packet budgets in 5% steps down to a configurable floor, then recovers after calm. Repeat auto-blocks for the same IP escalate by a configured multiplier up to `max-block-seconds`; strike history persists in `block-strikes.yml` across restarts, and a manual unban forgets it.
 - **Proxy-aware client IPs:** behind Velocity modern/legacy forwarding or BungeeCord forwarding, logged-in players use the server-forwarded real IP for the blocklist, per-IP session limit, packet auto-blocks, eviction and logs. Optional `proxy.trusted-proxies` IP/CIDR rules restrict which TCP peers may supply forwarded addresses.
 - **Packet/frame guard:** both runtimes reject oversized compressed/declared frames before zlib, then enforce max decompressed size, per-session frame and byte rate, server-wide budget, and an immediate overload signal. Native Paper/Folia runs the frame guard before packet decoding; the compatibility runtime runs it through PacketEvents.
 - **Packet guard:** 34 configurable packet-family limits plus payload validation for chat, commands, tab-complete, custom payloads, client brand, container clicks, books, signs, command blocks and more.
@@ -72,14 +72,14 @@ Set `runtime-mode` in `config.yml`: `auto` (default), `native` or `packetevents`
 ### Paper/Folia 1.21.x and 26.x (zero dependencies)
 
 1. Install Java 21 for 1.21.x or Java 25 for 26.x, and Paper/Folia 1.21.x/26.x.
-2. Put `AegisPacketShield-2.10.1.jar` into `plugins/`.
+2. Put `AegisPacketShield-2.11.0.jar` into `plugins/`.
 3. Restart. Check the console for `enabled in native-netty mode`.
 
 ### Spigot/Purpur/Bukkit-based 1.21.x and 26.x with PacketEvents
 
 1. Install Java 21 (1.21.x) or Java 25 (26.x) and your server core.
 2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) into `plugins/`.
-3. Put `AegisPacketShield-2.10.1.jar` into `plugins/` and restart.
+3. Put `AegisPacketShield-2.11.0.jar` into `plugins/` and restart.
 4. Confirm the console reports `enabled in packetevents-compat mode`.
 
 If PacketEvents is absent on a server that needs it, AegisPacketShield disables itself and prints the exact requirement.
@@ -127,7 +127,7 @@ All methods are thread-safe for async/Folia use. `antiBotStatus()` reports the c
 - max decompressed frame `512 KiB`, max compressed payload `512 KiB` checked before zlib; frames `100/s`, burst `200`; bytes `512 KiB/s`, burst `2 MiB`;
 - total packets `150/s`, burst `300`;
 - IP auto-block after `8` violations in `60s`, lasting `300s` (`block-on-packet-violation` is off by default);
-- adaptive anti-bot tightens per-IP/per-session budgets in 5% steps down to `25%` under global pressure and recovers over `30s`; repeat auto-blocks grow by `2x` per offense, from the `300s` base up to `24h`, with strike history forgotten after `24h` or a manual unban;
+- adaptive anti-bot tightens per-IP/per-session budgets in 5% steps down to `25%` under global pressure and recovers over `30s`; repeat auto-blocks grow by `2x` per offense, from the `300s` base up to `24h`, with strike history persisted in `block-strikes.yml` until it expires after `24h` or a manual unban;
 - `proxy.use-forwarded-address` is `true` for configs created before 2.6.0 as well; it takes effect only with `connection-guard.behind-proxy: true`, and `proxy.trusted-proxies` starts empty (any peer; set an explicit list on exposed backends);
 - IP blocklist/whitelist and messages are stored in `plugins/AegisPacketShield/`.
 
@@ -177,6 +177,8 @@ Version 2.10.0 adds compatibility-core validation without changing the protectio
 
 Version 2.10.1 adds live pre-zlib guard validation without changing the runtime from 2.10.0: **65 unit tests**; **4 fresh runs**, each **12/12** (**48/48** checks) on Paper 26.4.1, Folia 26.3, Purpur 26.4 and Spigot 26.3. The raw-frame suite covered a 10,000,000-byte decompression bomb compressed to 9,738 bytes, a 600,000-byte compressed body and a malformed compression header, with expected API violations and clean shutdown.
 
+Version 2.11.0 adds persistent escalating-block strike history in `block-strikes.yml`: **67 unit tests** and **30/30** live restart checks — **15/15** on Paper 26.4.1 native and **15/15** on Purpur 26.4 with PacketEvents 2.15.1. Real packet exploits produced 1 s then 2 s auto-blocks; after a clean server restart the next offense produced a 4 s block, continuing from the persisted strike count. The file recorded 2 strikes after the first shutdown and 3 after the second; manual unban still clears the history. A hard crash before the 30-second maintenance flush can lose the newest strike update.
+
 Read the [full validation and setup guide](https://github.com/YaroslavPetrushenko/AegisPacketShield#security-validation).
 
 ## Honest scope: what this plugin does not do
@@ -184,7 +186,7 @@ Read the [full validation and setup guide](https://github.com/YaroslavPetrushenk
 - **It is not an L3/L4 DDoS mitigation appliance.** It cannot stop UDP floods, SYN floods or link saturation. Use host firewall/scrubbing or a protected proxy for volumetric attacks.
 - **PacketEvents mode is application-layer and post-decode.** Connections are admitted on the first handshake packet, and packets have already passed through Netty/Minecraft decoding; rejected clients received a minimal pipeline. Both runtimes check compressed/declared sizes before zlib; native Paper/Folia additionally rejects connections before a decoder exists and runs its frame guard before packet decoding. On compatibility runtimes pre-zlib detection depends on the Paper compression event or PacketEvents' outbound `SET_COMPRESSION` event; if a custom fork changes either path, the post-decompression guard remains active.
 - **Payload checks on future versions are best-effort** until PacketEvents supports those protocol changes; a wrapper failure passes the packet through with a warning while rate and size limits remain active.
-- **Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector.** A burst of legitimate reconnects can temporarily tighten limits for everyone, while a distributed low-and-slow botnet below global thresholds can still look like normal traffic. Tune `anti-bot` thresholds on staging; escalation memory is in-memory and resets on restart or manual unban.
+- **Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector.** A burst of legitimate reconnects can temporarily tighten limits for everyone, while a distributed low-and-slow botnet below global thresholds can still look like normal traffic. Tune `anti-bot` thresholds on staging; escalation strikes are persisted in `block-strikes.yml` and expire after the memory window, while a manual unban clears them. A hard crash before the next maintenance/shutdown flush can lose the newest strike update.
 - **Proxy support relies on the server's forwarding implementation and starts at login.** The plugin does not parse Velocity/BungeeCord handshakes itself; behind-proxy pre-login admission, handshake limits and attack mode are skipped, so keep connection-flood protection on the proxy/host. Velocity modern forwarding is HMAC-verified by Paper, while BungeeCord legacy forwarding is unsigned: firewall the backend and set `proxy.trusted-proxies`. An empty list trusts any peer; if forwarding is misconfigured or the client address equals the proxy peer, per-client IP checks stay disabled and `/aps status` reports zero resolved sessions.
 - **A distributed low-and-slow attack below thresholds** looks like legitimate traffic to counters. Tune limits and keep upstream protection.
 - **Not an anti-cheat** and not a replacement for item/NBT exploit audits or server permission reviews.

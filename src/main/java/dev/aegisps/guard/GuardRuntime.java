@@ -5,6 +5,7 @@ import dev.aegisps.alert.AlertService;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ProxyStatus;
+import dev.aegisps.antibot.EscalatingBlockStore;
 import dev.aegisps.config.MessageService;
 import dev.aegisps.config.Settings;
 import dev.aegisps.log.PacketDebugLogger;
@@ -74,7 +75,9 @@ public final class GuardRuntime {
         this.alerts = new AlertService(plugin, () -> this.messages);
         this.blockStore = new IpBlockStore(new File(plugin.getDataFolder(), "blocked-ips.yml"), plugin.getLogger());
         this.blockStore.load();
-        this.guard = new ConnectionGuard(settings, blockStore, metrics, alerts, System::nanoTime);
+        EscalatingBlockStore escalationStore = new EscalatingBlockStore(
+                new File(plugin.getDataFolder(), "block-strikes.yml"), plugin.getLogger());
+        this.guard = new ConnectionGuard(settings, blockStore, escalationStore, metrics, alerts, System::nanoTime);
     }
 
     public boolean isActive() {

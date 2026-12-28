@@ -2,8 +2,15 @@ package dev.aegisps.antibot;
 
 import dev.aegisps.config.Settings.AntiBotConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EscalatingBlockPolicyTest {
     private static AntiBotConfig config(boolean enabled, boolean escalating, double multiplier,
@@ -84,5 +91,72 @@ class EscalatingBlockPolicyTest {
                 config(true, true, 2.0, 50, 60), () -> clock[0]);
         assertEquals(100L, policy.durationSeconds("192.0.2.20", 100L));
         assertEquals(100L, policy.durationSeconds("192.0.2.20", 100L));
+    }
+
+    @Test
+    void strikeHistoryPersistsAcrossRestartAndForget(@TempDir Path tempDir) throws Exception {
+        File file = tempDir.resolve("block-strikes.yml").toFile();
+        Logger logger = Logger.getLogger("aegis-strike-test");
+        long[] clock = {1_000L};
+        AntiBotConfig config = config(true, true, 2.0, 1_000, 3_600);
+
+        EscalatingBlockPolicy first = new EscalatingBlockPolicy(
+                config, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertEquals(100L, first.durationSeconds("203.0.113.50", 100L));
+        assertEquals(200L, first.durationSeconds("203.0.113.50", 100L));
+        first.maintenance(clock[0]);
+        assertTrue(file.isFile(), "maintenance must persist strike history");
+
+        EscalatingBlockPolicy second = new EscalatingBlockPolicy(
+                config, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertEquals(400L, second.durationSeconds("203.0.113.50", 100L),
+                "the third offense must continue from two persisted strikes");
+        second.forget("203.0.113.50");
+        second.flush();
+
+        EscalatingBlockPolicy third = new EscalatingBlockPolicy(
+                config, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertEquals(100L, third.durationSeconds("203.0.113.50", 100L),
+                "a persisted manual forget must reset the strike count");
+    }
+
+    @Test
+    void expiredPersistedStrikesAndMalformedEntriesAreIgnored(@TempDir Path tempDir) throws Exception {
+        File file = tempDir.resolve("block-strikes.yml").toFile();
+        Logger logger = Logger.getLogger("aegis-strike-test");
+        long[] clock = {1_000L};
+        AntiBotConfig config = config(true, true, 2.0, 1_000, 60);
+
+        EscalatingBlockPolicy first = new EscalatingBlockPolicy(
+                config, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertEquals(100L, first.durationSeconds("198.51.100.7", 100L));
+        first.flush();
+
+        clock[0] += 60_000L;
+        EscalatingBlockPolicy expired = new EscalatingBlockPolicy(
+                config, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertEquals(100L, expired.durationSeconds("198.51.100.7", 100L),
+                "strikes outside the memory window must not be restored");
+
+        Files.writeString(file.toPath(), """
+                strikes:
+                - ip: '192.0.2.44'
+                  strikes: 2
+                  last-offense-at: 61000
+                - ip: ''
+                  strikes: 9
+                  last-offense-at: 61000
+                - ip: '192.0.2.45'
+                  strikes: not-a-number
+                  last-offense-at: 61000
+                """);
+        EscalatingBlockPolicy restored = new EscalatingBlockPolicy(
+                config, () -> clock[0], new EscalatingBlockStore(file, logger));
+        assertEquals(400L, restored.durationSeconds("192.0.2.44", 100L),
+                "a valid persisted entry must continue escalating");
+        assertEquals(100L, restored.durationSeconds("192.0.2.45", 100L),
+                "malformed persisted entries must be ignored");
+        assertEquals(100L, restored.durationSeconds("192.0.2.46", 100L),
+                "missing entries must start fresh");
     }
 }

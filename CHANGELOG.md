@@ -4,6 +4,51 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.11.0] - 2026-12-28
+
+### Added
+
+- **Persistent escalating-block strike history.** Escalating auto-block strikes are saved to
+  `plugins/AegisPacketShield/block-strikes.yml` and restored at runtime startup, so repeat offenders
+  keep their escalated block durations across server restarts.
+  - Writes use an atomic temp-file replace, run only from the maintenance task (every 30 seconds)
+    and clean shutdown, never from a Netty packet thread.
+  - Only strikes inside `anti-bot.block-memory-seconds` are persisted; stale entries are ignored on
+    load and rewritten during maintenance. Manual `/aps unbanip` / `api.unblockIp(...)` still forgets
+    the strike history.
+  - The file stores IP guard keys and strike timestamps, not player names, chat, commands or other
+    player content.
+  - Both the native Netty runtime and the PacketEvents compatibility runtime use the same persistent
+    policy implementation.
+
+### Changed
+
+- **67 unit tests** now cover strike persistence, expiry and malformed-file handling in addition to
+  the existing escalation, throttling and protocol checks.
+- README, Modrinth copy, security policy and 26.x validation notes describe the persistent file and
+  its flush/crash semantics.
+
+### Notes
+
+- **No packet, frame, pre-zlib, proxy, API or adaptive-rate logic changed from 2.10.1.** The
+  earlier 255-check payload/rate and 48-check pre-zlib results remain applicable to the unchanged
+  protection paths.
+- A hard crash before the next maintenance or clean-shutdown flush can lose the newest strike
+  update; a clean restart preserves it.
+- LPX AntiPacketExploit remains unrun (paid resource, no licensed jar); the benchmark baseline
+  remains the 2.7.0 Paper 1.21.11 report.
+
+### Validation
+
+- **67 unit tests** pass on the final 2.11.0 build.
+- **30/30 live restart checks** on Java 25.0.5.1 — **15/15** on Paper 26.4.1 native and **15/15**
+  on Purpur 26.4 with PacketEvents 2.15.1.
+- With a 1-second base auto-block and `block-on-packet-violation: true`, real
+  `rename-item-length` exploits produced **1 s → 2 s** auto-blocks; after a clean server restart the
+  next exploit produced **4 s**, continuing from the persisted strike count. `block-strikes.yml`
+  contained 2 strikes after the first shutdown and 3 after the second; both servers stopped cleanly
+  with no plugin exceptions.
+
 ## [2.10.1] - 2026-12-28
 
 ### Changed
@@ -588,6 +633,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.11.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.11.0
 [2.10.1]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.10.1
 [2.10.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.10.0
 [2.9.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.9.0

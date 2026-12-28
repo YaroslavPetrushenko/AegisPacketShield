@@ -3,6 +3,7 @@ package dev.aegisps.guard;
 import dev.aegisps.alert.AlertService;
 import dev.aegisps.antibot.AdaptiveRateController;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
+import dev.aegisps.antibot.EscalatingBlockStore;
 import dev.aegisps.config.Settings;
 import dev.aegisps.config.Settings.AntiBotConfig;
 import dev.aegisps.config.Settings.AttackMode;
@@ -25,7 +26,8 @@ import java.util.function.LongSupplier;
  *
  * <p>This class does not parse Minecraft packets and does not perform any I/O on
  * the event loop except lock-free counters and in-memory map operations. File
- * persistence is batched in {@link IpBlockStore}.</p>
+ * persistence is batched in {@link IpBlockStore} and
+ * {@link EscalatingBlockStore}.</p>
  */
 public final class ConnectionGuard {
     private final IpBlockStore blocks;
@@ -53,6 +55,7 @@ public final class ConnectionGuard {
     public ConnectionGuard(
             Settings settings,
             IpBlockStore blocks,
+            EscalatingBlockStore escalationStore,
             GuardMetrics metrics,
             AlertService alerts,
             LongSupplier nanoClock
@@ -62,7 +65,8 @@ public final class ConnectionGuard {
         this.alerts = Objects.requireNonNull(alerts, "alerts");
         this.nanoClock = Objects.requireNonNull(nanoClock, "nanoClock");
         this.adaptive = new AdaptiveRateController(settings.antiBot(), nanoClock);
-        this.escalation = new EscalatingBlockPolicy(settings.antiBot(), System::currentTimeMillis);
+        this.escalation = new EscalatingBlockPolicy(
+                settings.antiBot(), System::currentTimeMillis, escalationStore);
         reload(settings);
     }
 
@@ -393,6 +397,7 @@ public final class ConnectionGuard {
 
     public void flush() {
         blocks.saveIfDirty();
+        escalation.flush();
     }
 
     public int activeConnections() {
