@@ -64,7 +64,9 @@ All notable changes to AegisPacketShield are documented here. The format follows
   P0 gaps are G1 item/NBT/Netty decode protection and G2 per-check VL/punish
   policy.
 - Per operator instruction, no generated images were uploaded to Modrinth for
-  this release.
+  this release. A follow-up text-only sync also removed the README banner
+  embed from the Modrinth description; `modrinth.md` now contains no image
+  embeds.
 
 ## [2.28.0] - 2027-01-01
 

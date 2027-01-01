@@ -51,13 +51,13 @@ This file is the durable resume checklist. The full evidence, comparison matrix 
 2. Pick one P0 gap, implement with strict config validation, tests and docs, bump the version, and run `mvn clean verify`.
 3. For behavior changes, run live smoke on Paper native and forced PacketEvents (and Purpur/26.x when the feature changes those paths); record exactly what was and was not retested.
 4. Update this file, [CHANGELOG.md](CHANGELOG.md), [README.md](README.md), [SECURITY.md](SECURITY.md), [modrinth.md](modrinth.md) and [LPX_COMPARISON.md](LPX_COMPARISON.md).
-5. Commit, tag, push, publish the GitHub release and the Modrinth version; verify CI. Do **not** upload assistant-generated images (banner/icon/gallery) to Modrinth.
+5. Commit, tag, push, publish the GitHub release and the Modrinth version; verify CI. Do **not** upload assistant-generated images (banner/icon/gallery) to Modrinth, and keep `modrinth.md` free of Markdown/HTML image embeds (including remote GitHub raw images) because the whole file is synced into the description.
 6. Ask the operator to resume the host goal in the UI if automatic goal rounds should continue; model-side resume is rejected while the goal is paused. Do not mark it complete while G1, G2 and legacy/platform work remain.
 
 ## Guardrails
 
 - Never use a leaked or unauthorized LPX jar. A licensed official jar is optional and only for a reproducible benchmark when supplied.
-- Never upload assistant-generated images to Modrinth (banner, icon, gallery, status screenshots). Text-only description/summary/version metadata is fine; only upload image assets explicitly supplied and approved by the operator.
+- Never upload assistant-generated images to Modrinth (banner, icon, gallery, status screenshots) and never embed images in the Modrinth description (no `![...]`, `<img>`, or raw image URLs). Text-only description/summary/version metadata is fine; only use image assets explicitly supplied and approved by the operator.
 - Do not regress the 2.25.0 episode-based VL (one VL per `episode-seconds`), the 2.26.0 alert/webhook privacy controls, or the 2.27.0 command/tab content-free details.
 - Prefer conservative defaults; flag broad rules as false-positive risks. Store no chat/command/book content in logs or alert history.
 - Keep public claims evidence-based. Performance/security superiority over LPX remains unproven without a licensed head-to-head test.

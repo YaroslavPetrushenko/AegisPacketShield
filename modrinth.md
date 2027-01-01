@@ -2,8 +2,6 @@
 
 **Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.x on Paper, Purpur, Folia, Spigot and Bukkit-based servers.**
 
-![AegisPacketShield banner](https://raw.githubusercontent.com/YaroslavPetrushenko/AegisPacketShield/main/assets/banner.png)
-
 AegisPacketShield blocks connection floods, packet spam and malformed payloads before they can hurt your server. Both runtimes enforce pre-zlib frame caps. On **Paper and Folia** it runs a fast, zero-dependency native Netty runtime. On **Spigot, Purpur and Bukkit-based servers** it uses a version-independent **PacketEvents** runtime. Install PacketEvents 2.15.1+ alongside it for those cores; Paper/Folia can also force compatibility mode or fall back to it when PacketEvents is installed.
 
 Behind **Velocity or BungeeCord**, it can use the server-forwarded real client IP for blocklists, per-IP session limits, packet auto-blocks and eviction instead of treating all players as the proxy address.
