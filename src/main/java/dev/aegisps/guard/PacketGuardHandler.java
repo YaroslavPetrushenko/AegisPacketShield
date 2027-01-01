@@ -56,11 +56,12 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
         metrics.packetsTotal.increment();
         ConnectionSession.Budgets budgets = session.budgets(settings, runtime.guard().generation());
         double adaptiveScale = runtime.guard().adaptiveScale();
-        budgets.applyAdaptiveScale(settings, adaptiveScale);
+        double budgetScale = adaptiveScale * session.bedrockMultiplier(settings);
+        budgets.applyAdaptiveScale(settings, budgetScale);
         if (!budgets.packets.tryAcquire()) {
             metrics.packetRateViolations.increment();
             String detail = "total packet limit exceeded ("
-                    + trim(settings.packetGuard().total().rate() * adaptiveScale) + "/s)";
+                    + trim(settings.packetGuard().total().rate() * budgetScale) + "/s)";
             if (shouldKickOnRateViolation(settings)) {
                 fail(msg, "packet-rate-total", detail);
             } else {
@@ -94,8 +95,8 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
                 metrics.packetRateViolations.increment();
                 Settings.BucketSpec spec = settings.packetGuard().rateLimits().get(limitKey);
                 double effectiveScale = builderLimit
-                        ? adaptiveScale * builder.rateMultiplier()
-                        : adaptiveScale;
+                        ? budgetScale * builder.rateMultiplier()
+                        : budgetScale;
                 String effectiveKey = builderLimit ? "builder-place" : limitKey;
                 String detail = effectiveKey + " limit exceeded ("
                         + trim(spec.rate() * effectiveScale) + "/s, burst "

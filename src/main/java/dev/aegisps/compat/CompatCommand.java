@@ -6,6 +6,7 @@ import dev.aegisps.alert.AlertRecord;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BedrockStatus;
 import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
@@ -167,6 +168,13 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
                 "auto", messages.component(builder.autoDetect() ? "enabled-word" : "disabled-word"),
                 "active", Integer.toString(builder.activeSessions()),
                 "multiplier", Integer.toString((int) Math.round(builder.rateMultiplier() * 100.0)));
+        BedrockStatus bedrock = runtime.bedrockStatus();
+        sendPlain(sender, "status-bedrock",
+                "state", messages.component(bedrock.enabled() ? "enabled-word" : "disabled-word"),
+                "detect", messages.component(bedrock.floodgateDetection() ? "enabled-word" : "disabled-word"),
+                "api", messages.component(bedrock.floodgateAvailable() ? "bedrock-available" : "bedrock-unavailable"),
+                "multiplier", Integer.toString((int) Math.round(bedrock.rateMultiplier() * 100.0)),
+                "active", Integer.toString(bedrock.activeSessions()));
         sendPlain(sender, "status-strikes",
                 "tracked", Integer.toString(runtime.trackedStrikeEntries()),
                 "max", Integer.toString(settings.antiBot().maxStrikeEntries()),

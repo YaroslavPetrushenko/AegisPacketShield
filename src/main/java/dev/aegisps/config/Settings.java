@@ -74,6 +74,13 @@ public record Settings(
             4.0
     );
 
+    private static final BedrockProfileConfig DEFAULT_BEDROCK_PROFILE = new BedrockProfileConfig(
+            true,
+            true,
+            Set.of(),
+            2.0
+    );
+
     public Settings {
         connectionGuard = java.util.Objects.requireNonNull(connectionGuard, "connectionGuard");
         proxy = java.util.Objects.requireNonNull(proxy, "proxy");
@@ -295,6 +302,18 @@ public record Settings(
         } else {
             builderMode = DEFAULT_BUILDER_MODE;
         }
+        BedrockProfileConfig bedrockProfile;
+        if (root.contains("packet-guard.bedrock-profile")) {
+            Reader bedrock = root.section("packet-guard.bedrock-profile");
+            bedrockProfile = new BedrockProfileConfig(
+                    bedrock.bool("enabled"),
+                    bedrock.bool("detect-floodgate"),
+                    normalizeLowerSet(bedrock.stringList("players")),
+                    bedrock.positiveDouble("rate-multiplier", 5.0, 1.0)
+            );
+        } else {
+            bedrockProfile = DEFAULT_BEDROCK_PROFILE;
+        }
         PacketGuardConfig packets = new PacketGuardConfig(
                 root.bool("packet-guard.enabled"),
                 bypassPermission,
@@ -305,7 +324,8 @@ public record Settings(
                 payloadLimits,
                 rateViolation,
                 commandRules,
-                builderMode
+                builderMode,
+                bedrockProfile
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
@@ -520,7 +540,8 @@ public record Settings(
             PayloadLimits payloadLimits,
             RateViolationConfig rateViolation,
             CommandRulesConfig commandRules,
-            BuilderModeConfig builderMode
+            BuilderModeConfig builderMode,
+            BedrockProfileConfig bedrockProfile
     ) {
     }
 
@@ -547,6 +568,14 @@ public record Settings(
             int placeThreshold,
             int windowSeconds,
             int idleSeconds,
+            double rateMultiplier
+    ) {
+    }
+
+    public record BedrockProfileConfig(
+            boolean enabled,
+            boolean detectFloodgate,
+            Set<String> players,
             double rateMultiplier
     ) {
     }

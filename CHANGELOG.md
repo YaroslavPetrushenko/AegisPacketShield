@@ -4,6 +4,68 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.29.0] - 2027-01-01
+
+### Added
+
+- **Geyser/Floodgate Bedrock profile (`packet-guard.bedrock-profile`)** closing
+  comparison gap G4:
+  - optional Floodgate API lookup via reflection (`detect-floodgate: true`);
+    Floodgate is not a build or runtime dependency and lookup fails closed to
+    the normal Java profile when its API is absent or unavailable;
+  - explicit case-insensitive `players` name list for Bedrock users when
+    Floodgate detection is unavailable or disabled;
+  - `rate-multiplier: 2.0` (range 1.0–5.0) scales only per-session frame, byte,
+    total-packet and packet-family budgets, including the builder bucket;
+    payload/command/hard-size checks, pre-login admission, IP/global limits,
+    attack mode and adaptive pressure semantics remain active;
+  - Floodgate-aware session classification on join and `/aps reload`;
+  - `/aps status` adds `Bedrock profile`, `Floodgate detection`, `API`
+    (available/unavailable), `Rate scale` and `Active sessions`;
+  - public API adds `bedrockStatus()` and `BedrockStatus`.
+- New `BedrockDetector` reflection helper and shared session profile flag;
+  both native and PacketEvents runtimes apply the multiplier to frame and
+  packet budgets.
+
+### Validation
+
+- **120 unit tests** pass (5 new): Bedrock-profile defaults, legacy fallback,
+  explicit-player normalization, multiplier range and list type rejection, plus
+  `BedrockStatus` active/inactive snapshots and invalid values.
+- **28/28 live checks** pass on the final 2.29.0 candidate:
+  - **14/14** on Paper 1.21.1 native Netty;
+  - **14/14** on Paper 1.21.1 forced onto PacketEvents 2.15.1.
+- Live config listed `AegisBedrock`, disabled builder mode, set `use-item` to
+  burst 2 with effective rate 0.0001/s and set the profile multiplier to 4.0.
+  Each run verified:
+  - initial status: profile enabled, Floodgate detection enabled, API
+    unavailable (no Floodgate plugin installed), 400% rate scale and zero
+    active sessions;
+  - a regular Java client's six `block_place` packets produced 4 rate
+    violations against the normal burst of 2 and stayed connected;
+  - the listed Bedrock client showed one active profiled session, sent eight
+    placements with no additional rate violations against the scaled burst of
+    8, then ten more placements produced ten additional violations (14 total)
+    while the client stayed connected in one VL episode;
+  - the active-session count returned to zero on disconnect;
+  - clean shutdowns with no plugin errors.
+- The explicit `players` list path was live-tested; Floodgate-compatible API
+  detection was compiled, and correctly failed closed to unavailable without
+  the plugin. No real Geyser/Floodgate client was available. This profile-only
+  release did not re-run 26.x or Purpur; other semantics are unchanged from
+  2.28.0.
+
+### Notes
+
+- Bedrock profile is a bounded rate relaxation, not a bypass. Detection via
+  Floodgate or names is best-effort and fails closed; names in `players` apply
+  to any player using that name. `rate-multiplier: 1.0` removes the relaxation.
+- This closes **G4** in [LPX_COMPARISON.md](LPX_COMPARISON.md). Remaining open
+  P0 gaps are G1 item/NBT/Netty decode protection and G2 per-check VL/punish
+  policy.
+- Per operator instruction, no generated images were uploaded to Modrinth for
+  this release.
+
 ## [2.28.0] - 2027-01-01
 
 ### Added
@@ -1461,6 +1523,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.29.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.29.0
 [2.28.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.28.0
 [2.27.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.27.0
 [2.26.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.26.0

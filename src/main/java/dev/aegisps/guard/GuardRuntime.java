@@ -5,6 +5,7 @@ import dev.aegisps.alert.AlertService;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BedrockStatus;
 import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
@@ -16,6 +17,7 @@ import dev.aegisps.proxy.ProxyAddressResolver;
 import dev.aegisps.util.ServerScheduling;
 import dev.aegisps.util.Reflect;
 import dev.aegisps.util.TimeFormat;
+import dev.aegisps.util.BedrockDetector;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelPipeline;
 import net.kyori.adventure.text.Component;
@@ -130,6 +132,26 @@ public final class GuardRuntime {
                 builder.windowSeconds(),
                 builder.idleSeconds(),
                 builder.rateMultiplier(),
+                active
+        );
+    }
+
+    public BedrockStatus bedrockStatus() {
+        Settings current = guard.settings();
+        Settings.BedrockProfileConfig bedrock = current.packetGuard().bedrockProfile();
+        int active = 0;
+        if (bedrock.enabled()) {
+            for (ConnectionSession session : sessions) {
+                if (!session.isClosing() && session.isBedrockProfile()) {
+                    active++;
+                }
+            }
+        }
+        return new BedrockStatus(
+                bedrock.enabled(),
+                bedrock.detectFloodgate(),
+                BedrockDetector.available(),
+                bedrock.rateMultiplier(),
                 active
         );
     }

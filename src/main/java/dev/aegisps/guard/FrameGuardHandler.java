@@ -63,8 +63,9 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
         metrics.frameBytesTotal.add(Math.max(0, bytes));
 
         double adaptiveScale = runtime.guard().adaptiveScale();
+        double budgetScale = adaptiveScale * session.bedrockMultiplier(settings);
         ConnectionSession.FrameVerdict verdict = session.tryFrame(
-                bytes, settings, runtime.guard().generation(), adaptiveScale);
+                bytes, settings, runtime.guard().generation(), budgetScale);
         switch (verdict) {
             case ALLOW -> ctx.fireChannelRead(msg);
             case TOO_LARGE -> {
@@ -78,7 +79,7 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
                 ReferenceCountUtil.release(msg);
                 metrics.frameViolations.increment();
                 String detail = "frame rate exceeded ("
-                        + trim(settings.frameGuard().framesPerSecond() * adaptiveScale) + "/s)";
+                        + trim(settings.frameGuard().framesPerSecond() * budgetScale) + "/s)";
                 if (shouldKickOnRateViolation(settings)) {
                     fail("frame-rate", detail);
                 }
@@ -87,7 +88,7 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
                 ReferenceCountUtil.release(msg);
                 metrics.frameViolations.increment();
                 String detail = "receive speed exceeded ("
-                        + trim(settings.frameGuard().bytesPerSecond() * adaptiveScale) + " B/s)";
+                        + trim(settings.frameGuard().bytesPerSecond() * budgetScale) + " B/s)";
                 if (shouldKickOnRateViolation(settings)) {
                     fail("frame-bytes", detail);
                 }

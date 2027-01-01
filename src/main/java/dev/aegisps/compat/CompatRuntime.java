@@ -14,6 +14,7 @@ import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.antibot.EscalatingBlockStore;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BedrockStatus;
 import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
@@ -26,6 +27,7 @@ import dev.aegisps.log.PacketDebugLogger;
 import dev.aegisps.proxy.ProxyAddressResolver;
 import dev.aegisps.util.IpUtils;
 import dev.aegisps.util.ServerScheduling;
+import dev.aegisps.util.BedrockDetector;
 import dev.aegisps.util.TimeFormat;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -447,6 +449,26 @@ public final class CompatRuntime {
         );
     }
 
+    public BedrockStatus bedrockStatus() {
+        Settings current = settings;
+        Settings.BedrockProfileConfig bedrock = current.packetGuard().bedrockProfile();
+        int active = 0;
+        if (bedrock.enabled()) {
+            for (CompatSession session : sessions) {
+                if (!session.isClosing() && session.isBedrockProfile()) {
+                    active++;
+                }
+            }
+        }
+        return new BedrockStatus(
+                bedrock.enabled(),
+                bedrock.detectFloodgate(),
+                BedrockDetector.available(),
+                bedrock.rateMultiplier(),
+                active
+        );
+    }
+
     public List<EscalatingBlockPolicy.StrikeEntry> strikeEntries() {
         return escalation.snapshot(System.currentTimeMillis());
     }
@@ -597,8 +619,8 @@ public final class CompatRuntime {
             if (current.frameGuard().enabled()) {
                 metrics.framesTotal.increment();
                 metrics.frameBytesTotal.add(Math.max(0, size));
-                double adaptiveScale = adaptive.scale();
-                CompatSession.FrameVerdict verdict = session.tryFrame(size, current, generation, adaptiveScale);
+                double budgetScale = adaptive.scale() * session.bedrockMultiplier(current);
+                CompatSession.FrameVerdict verdict = session.tryFrame(size, current, generation, budgetScale);
                 switch (verdict) {
                     case TOO_LARGE -> {
                         metrics.frameViolations.increment();
@@ -611,7 +633,7 @@ public final class CompatRuntime {
                     case FRAME_RATE -> {
                         metrics.frameViolations.increment();
                         String detail = "frame rate exceeded ("
-                                + trim(current.frameGuard().framesPerSecond() * adaptiveScale) + "/s)";
+                                + trim(current.frameGuard().framesPerSecond() * budgetScale) + "/s)";
                         if (!shouldKickOnRateViolation(session, current)) {
                             event.setCancelled(true);
                             return;
@@ -622,7 +644,7 @@ public final class CompatRuntime {
                     case BYTE_RATE -> {
                         metrics.frameViolations.increment();
                         String detail = "receive speed exceeded ("
-                                + trim(current.frameGuard().bytesPerSecond() * adaptiveScale) + " B/s)";
+                                + trim(current.frameGuard().bytesPerSecond() * budgetScale) + " B/s)";
                         if (!shouldKickOnRateViolation(session, current)) {
                             event.setCancelled(true);
                             return;
@@ -652,12 +674,12 @@ public final class CompatRuntime {
             }
             metrics.packetsTotal.increment();
             CompatSession.Budgets budgets = session.budgets(current, generation);
-            double adaptiveScale = adaptive.scale();
-            budgets.applyAdaptiveScale(current, adaptiveScale);
+            double budgetScale = adaptive.scale() * session.bedrockMultiplier(current);
+            budgets.applyAdaptiveScale(current, budgetScale);
             if (!budgets.packets.tryAcquire()) {
                 metrics.packetRateViolations.increment();
                 String detail = "total packet limit exceeded ("
-                        + trim(current.packetGuard().total().rate() * adaptiveScale) + "/s)";
+                        + trim(current.packetGuard().total().rate() * budgetScale) + "/s)";
                 if (!shouldKickOnRateViolation(session, current)) {
                     event.setCancelled(true);
                     return;
@@ -690,8 +712,8 @@ public final class CompatRuntime {
                     metrics.packetRateViolations.increment();
                     Settings.BucketSpec spec = current.packetGuard().rateLimits().get(limitKey);
                     double effectiveScale = builderLimit
-                            ? adaptiveScale * builder.rateMultiplier()
-                            : adaptiveScale;
+                            ? budgetScale * builder.rateMultiplier()
+                            : budgetScale;
                     String effectiveKey = builderLimit ? "builder-place" : limitKey;
                     String detail = effectiveKey + " limit exceeded ("
                             + trim(spec.rate() * effectiveScale) + "/s, burst "

@@ -4,11 +4,12 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.28.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds builder/printer mode with manual permission, bounded auto-detection and use-item cap multiplier; live-tested on Paper 1.21.1 native |
-| 2.28.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; builder mode live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
-| 2.27.0 | Same supported cores as 2.28.0 | Superseded; command/tab content rules, but no builder/printer mode |
-| 2.26.0 | Same supported cores as 2.28.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
-| 2.25.0 | Same supported cores as 2.28.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
+| 2.29.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds Geyser/Floodgate Bedrock profile with optional Floodgate detection, explicit names and per-session rate multiplier; live-tested on Paper 1.21.1 native |
+| 2.29.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; Bedrock profile live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
+| 2.28.0 | Same supported cores as 2.29.0 | Superseded; builder/printer mode, but no Geyser/Floodgate Bedrock profile |
+| 2.27.0 | Same supported cores as 2.29.0 | Superseded; command/tab content rules, but no builder/printer mode |
+| 2.26.0 | Same supported cores as 2.29.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
+| 2.25.0 | Same supported cores as 2.29.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
 | 2.24.0 | Same supported cores as 2.25.0 | Superseded; packet-count VL let a lag burst add several VL and cause a false kick |
 | 2.23.0 | Same supported cores as 2.24.0 | Superseded; rate violations kick on first excess packet/frame |
 | 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
@@ -402,6 +403,31 @@ not change other semantics from 2.27.0. Builder mode is a bounded relaxation,
 not a bypass; auto-detection can be triggered by a malicious builder and the
 multiplier is configurable.
 
+Version 2.29.0 adds the optional Geyser/Floodgate Bedrock profile under
+`packet-guard.bedrock-profile`. Floodgate API detection is loaded by reflection
+and fails closed to the normal Java profile when the plugin/API is absent;
+explicit case-insensitive `players` names work without Floodgate. A profiled
+session receives a per-session frame, byte, total-packet and packet-family rate
+multiplier (default 2.0, range 1.0–5.0), including the builder bucket; payload,
+command, hard size, pre-login admission, IP/global and attack-mode controls are
+not scaled. `/aps status` and `bedrockStatus()` expose Floodgate availability
+and active profiled sessions.
+
+**120 unit tests** pass (5 new). **28/28 live checks** pass on the final build:
+14/14 on Paper 1.21.1 native and 14/14 on Paper 1.21.1 forced onto PacketEvents
+2.15.1. The live config explicitly listed the test Bedrock player, disabled
+builder mode, used `use-item` burst 2 and a 4.0 profile multiplier. Each run
+verified initial status (profile enabled, detection enabled, Floodgate API
+unavailable, 400% rate scale, zero active sessions), a regular Java client's
+six placements yielding 4 rate violations while it stayed connected, the listed
+Bedrock client showing one active profiled session, eight placements with no
+additional violations against the scaled burst of 8, ten more placements adding
+ten violations (14 total) while the client stayed connected in one VL episode,
+the session count clearing on disconnect, clean shutdown and no plugin errors.
+The explicit-list path was live-tested; no real Geyser/Floodgate client was
+available. This profile-only release did not re-run 26.x or Purpur and did not
+change other semantics from 2.28.0.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
@@ -474,3 +500,7 @@ coordinated release before public disclosure.
   `window-seconds` and `idle-seconds` before enabling auto-detection broadly; a malicious builder
   can trigger auto mode, gaining the configured multiplier on `use-item` during the idle window
   while all other limits stay active. Set `auto-detect: false` to require the permission only.
+- Keep `packet-guard.bedrock-profile.rate-multiplier` modest (the default is 2.0) and review the
+  explicit `players` list: any player using a listed name gets the per-session scaling. Floodgate
+  detection fails closed to normal Java limits if its API is missing or unavailable; no pre-login
+  or IP/global protection is relaxed by this profile.

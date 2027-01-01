@@ -73,6 +73,10 @@ class SettingsTest {
         assertEquals(2, settings.packetGuard().builderMode().windowSeconds());
         assertEquals(30, settings.packetGuard().builderMode().idleSeconds());
         assertEquals(4.0, settings.packetGuard().builderMode().rateMultiplier());
+        assertTrue(settings.packetGuard().bedrockProfile().enabled());
+        assertTrue(settings.packetGuard().bedrockProfile().detectFloodgate());
+        assertTrue(settings.packetGuard().bedrockProfile().players().isEmpty());
+        assertEquals(2.0, settings.packetGuard().bedrockProfile().rateMultiplier());
         assertEquals(5.0, settings.alerts().cooldownSeconds());
         assertEquals("", settings.alerts().webhookUrl());
         assertTrue(settings.alerts().historyEnabled());
@@ -260,6 +264,52 @@ class SettingsTest {
                 () -> Settings.load(yaml(config.replace(
                         "    permission: \"aegisps.builder\"", "    permission: \"\""))));
         assertTrue(permission.getMessage().contains("packet-guard.builder-mode.permission"));
+    }
+
+    @Test
+    void legacyBedrockProfileUsesDefaults() throws Exception {
+        String legacy = bundledConfig()
+                .replaceAll("(?ms)^  bedrock-profile:\\s*\\n.*?(?=^  # Format: check_name)", "");
+        assertFalse(legacy.contains("bedrock-profile:"));
+        Settings settings = Settings.load(yaml(legacy));
+        Settings.BedrockProfileConfig bedrock = settings.packetGuard().bedrockProfile();
+        assertTrue(bedrock.enabled());
+        assertTrue(bedrock.detectFloodgate());
+        assertTrue(bedrock.players().isEmpty());
+        assertEquals(2.0, bedrock.rateMultiplier());
+    }
+
+    @Test
+    void parsesAndNormalizesBedrockProfile() throws Exception {
+        String config = bundledConfig().replaceAll(
+                "(?ms)^  bedrock-profile:\\s*\\n.*?(?=^  # Format: check_name)",
+                "  bedrock-profile:\n"
+                        + "    enabled: false\n"
+                        + "    detect-floodgate: false\n"
+                        + "    players:\n"
+                        + "      - AegisBedrock\n"
+                        + "      - \"  AegisJava  \"\n"
+                        + "    rate-multiplier: 3.5\n");
+        Settings settings = Settings.load(yaml(config));
+        Settings.BedrockProfileConfig bedrock = settings.packetGuard().bedrockProfile();
+        assertFalse(bedrock.enabled());
+        assertFalse(bedrock.detectFloodgate());
+        assertEquals(java.util.Set.of("aegisbedrock", "aegisjava"), bedrock.players());
+        assertEquals(3.5, bedrock.rateMultiplier());
+    }
+
+    @Test
+    void rejectsInvalidBedrockProfileValues() throws Exception {
+        String config = bundledConfig();
+        Settings.SettingsException multiplier = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    rate-multiplier: 2.0", "    rate-multiplier: 6.0"))));
+        assertTrue(multiplier.getMessage().contains("packet-guard.bedrock-profile.rate-multiplier"));
+
+        Settings.SettingsException playerType = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    players: []", "    players:\n      - 123"))));
+        assertTrue(playerType.getMessage().contains("packet-guard.bedrock-profile.players"));
     }
 
     @Test

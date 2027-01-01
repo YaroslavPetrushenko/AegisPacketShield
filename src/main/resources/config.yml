@@ -1,4 +1,4 @@
-# AegisPacketShield 2.28.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.29.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -192,6 +192,17 @@ packet-guard:
     window-seconds: 2
     idle-seconds: 30
     rate-multiplier: 4.0
+  # Geyser/Floodgate Bedrock profile. Detected Bedrock players (through the
+  # Floodgate API when its plugin is installed) and names listed here receive a
+  # per-session frame/byte/packet rate multiplier. Payload, command and size
+  # limits still apply; pre-login/IP admission cannot identify Bedrock clients.
+  bedrock-profile:
+    enabled: true
+    detect-floodgate: true
+    # Exact player names, case-insensitive, for Bedrock users when Floodgate
+    # detection is unavailable or disabled.
+    players: []
+    rate-multiplier: 2.0
   # Format: check_name: { rate: packets/sec, burst: bucket capacity }
   # burst is the maximum immediate spike; it must be at least 1.
   rate-limits:

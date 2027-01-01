@@ -71,6 +71,14 @@ public interface AegisPacketShieldApi {
     }
 
     /**
+     * Geyser/Floodgate Bedrock profile configuration, Floodgate API availability
+     * and currently connected Bedrock-profiled sessions. Added in 2.29.0.
+     */
+    default BedrockStatus bedrockStatus() {
+        return BedrockStatus.inactive();
+    }
+
+    /**
      * Active escalating-block strike entries, ordered by strike count (highest
      * first) and then by last-offense recency. Expired entries are excluded.
      * Added in 2.15.0.

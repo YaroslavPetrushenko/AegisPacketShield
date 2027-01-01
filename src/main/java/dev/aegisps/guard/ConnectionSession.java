@@ -2,6 +2,7 @@ package dev.aegisps.guard;
 
 import dev.aegisps.config.Settings;
 import dev.aegisps.config.Settings.FrameGuardConfig;
+import dev.aegisps.util.BedrockDetector;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import org.bukkit.entity.Player;
@@ -36,6 +37,7 @@ public final class ConnectionSession {
     private volatile String playerName;
     private volatile boolean bypass;
     private volatile boolean builderAllowed;
+    private volatile boolean bedrockProfile;
 
     private volatile long debugUntilNanos;
     private final AtomicInteger debugBudget = new AtomicInteger();
@@ -128,6 +130,12 @@ public final class ConnectionSession {
         this.builderAllowed = builder.enabled()
                 && !builder.permission().isBlank()
                 && player.hasPermission(builder.permission());
+        Settings.BedrockProfileConfig bedrock = packet.bedrockProfile();
+        boolean bedrockListed = bedrock.players().contains(player.getName().toLowerCase(Locale.ROOT));
+        this.bedrockProfile = bedrock.enabled()
+                && (bedrockListed
+                || (bedrock.detectFloodgate()
+                && BedrockDetector.isBedrock(player.getUniqueId())));
     }
 
     public boolean isClosing() {
@@ -181,6 +189,15 @@ public final class ConnectionSession {
     boolean builderActive(Settings settings, long nowNanos) {
         return builderMode.isActive(
                 builderAllowed, settings.packetGuard().builderMode(), nowNanos);
+    }
+
+    boolean isBedrockProfile() {
+        return bedrockProfile;
+    }
+
+    double bedrockMultiplier(Settings settings) {
+        Settings.BedrockProfileConfig profile = settings.packetGuard().bedrockProfile();
+        return bedrockProfile && profile.enabled() ? profile.rateMultiplier() : 1.0;
     }
 
     /**

@@ -42,6 +42,7 @@ before use.
 | `unblockIp(String ipOrGuardKey)` | Removes a block, clears that key's strike history and flushes immediately. Returns `true` when an active entry existed. |
 | `antiBotStatus()` | Returns an `AntiBotStatus` snapshot: enabled flag, current adaptive rate scale in `(0, 1]`, tightenings and escalated blocks. Added in 2.5.0. |
 | `builderStatus()` | Returns a `BuilderStatus` snapshot: enabled/auto-detect flags, placement threshold, window/idle seconds, use-item rate multiplier and currently active builder sessions. Added in 2.28.0. |
+| `bedrockStatus()` | Returns a `BedrockStatus` snapshot: enabled/Floodgate-detection flags, whether the optional Floodgate API is available, the per-session rate multiplier and currently connected Bedrock-profiled sessions. Added in 2.29.0. |
 | `strikes(int limit)` | Up to `limit` active `StrikeInfo` entries ordered by strike count (highest first) then last-offense recency; non-positive returns an empty list. Added in 2.15.0. |
 | `strikeStatus()` | Returns a `StrikeStatus` summary: tracked entries, configured `anti-bot.max-strike-entries` and cap evictions since runtime start. Added in 2.15.0. |
 | `clearStrikeHistory()` | Clears all active escalating-block strike entries without changing IP blocks, flushes immediately and returns the number removed. Added in 2.19.0. |
@@ -61,7 +62,8 @@ reports its current pressure-derived scale without exposing mutable state.
 `strikes()` and `strikeStatus()` read the bounded in-memory strike policy under
 short per-entry locks and never perform file I/O; they are safe from async and
 Folia threads. `builderStatus()` counts active session flags with a short
-per-session lock and performs no file I/O. `blocklistStatus()` is a single in-memory pass over the active
+per-session lock and performs no file I/O. `bedrockStatus()` reads session profile
+flags and performs no file I/O. `blocklistStatus()` is a single in-memory pass over the active
 blocklist and likewise performs no file I/O. `clearStrikeHistory(...)` clears
 the in-memory strike map and synchronously flushes dirty blocklist/strike YAML
 state; it never changes active blocks and never kicks players. Read-only
@@ -95,6 +97,11 @@ on disk I/O and are safe to call from async/Folia threads.
   and automatically detected builders are both counted while their session is
   active. The rate relaxation applies only to the per-session `use-item` bucket;
   total-packet, frame, byte, payload and command limits remain enforced.
+- `BedrockStatus` — `enabled`, `floodgateDetection`, `floodgateAvailable`,
+  `rateMultiplier` and `activeSessions`. Detected Floodgate players and explicit
+  `players` names are counted. The multiplier scales per-session frame, byte and
+  packet-family budgets (including the builder bucket), not hard payload/command
+  limits or pre-login/IP/global admission.
 - `StrikeInfo` — `ipGuardKey`, `strikes` (at least 1) and `lastOffense`
   (`Instant`). Only active, unexpired entries are returned.
 - `StrikeStatus` — `trackedEntries`, `maxEntries` and `evictions`. `trackedEntries`
@@ -165,7 +172,8 @@ added in 2.5.0; `proxyStatus()` and `ProxyStatus` were added in 2.6.0;
 `strikes(int)`, `strikeStatus()`, `StrikeInfo` and `StrikeStatus` were added in
 2.15.0; `blocklistStatus()` and `BlocklistStatus` were added in 2.17.0;
 `clearStrikeHistory()` and `clearStrikeHistory(String)` were added in 2.19.0;
-`builderStatus()` and `BuilderStatus` were added in 2.28.0,
+`builderStatus()` and `BuilderStatus` were added in 2.28.0;
+`bedrockStatus()` and `BedrockStatus` were added in 2.29.0,
 with default methods to keep existing implementers source-compatible. The API
 follows the plugin's semantic version: additions may appear in minor releases,
 and incompatible changes will only be made in a major release.

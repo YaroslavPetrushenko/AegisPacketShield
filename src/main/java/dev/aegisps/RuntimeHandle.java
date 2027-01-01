@@ -3,6 +3,7 @@ package dev.aegisps;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BedrockStatus;
 import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
@@ -38,6 +39,8 @@ public interface RuntimeHandle {
     AntiBotStatus antiBotStatus();
 
     BuilderStatus builderStatus();
+
+    BedrockStatus bedrockStatus();
 
     List<EscalatingBlockPolicy.StrikeEntry> strikeEntries();
 

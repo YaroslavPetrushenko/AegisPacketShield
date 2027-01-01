@@ -6,6 +6,7 @@ import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.BlockedIp;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BedrockStatus;
 import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.StrikeInfo;
 import dev.aegisps.api.StrikeStatus;
@@ -163,6 +164,12 @@ final class AegisApiImpl implements AegisPacketShieldApi {
     public BuilderStatus builderStatus() {
         RuntimeHandle runtime = runtime();
         return runtime == null ? BuilderStatus.inactive() : runtime.builderStatus();
+    }
+
+    @Override
+    public BedrockStatus bedrockStatus() {
+        RuntimeHandle runtime = runtime();
+        return runtime == null ? BedrockStatus.inactive() : runtime.bedrockStatus();
     }
 
     @Override

@@ -3,6 +3,7 @@ package dev.aegisps;
 import dev.aegisps.command.AegisCommand;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BedrockStatus;
 import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
@@ -174,6 +175,11 @@ public final class NativeBootstrap implements RuntimeHandle {
     @Override
     public BuilderStatus builderStatus() {
         return runtime.builderStatus();
+    }
+
+    @Override
+    public BedrockStatus bedrockStatus() {
+        return runtime.bedrockStatus();
     }
 
     @Override
