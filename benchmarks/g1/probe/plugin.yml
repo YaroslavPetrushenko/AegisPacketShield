@@ -1,0 +1,9 @@
+name: G1LatencyProbe
+version: 1.0.0
+main: dev.aegisps.g1probe.G1LatencyProbe
+api-version: '1.21'
+description: Test-only event-loop latency probe for the G1 item/NBT decode corpus.
+commands:
+  g1probe:
+    description: Start or stop latency sampling.
+    usage: /g1probe <start|stop> [label]

@@ -127,6 +127,9 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
         }
         if (violation != null) {
             metrics.payloadViolations.increment();
+            if (violation.check().startsWith("item-")) {
+                metrics.itemViolations.increment();
+            }
             fail(msg, violation.check(), violation.detail());
             return;
         }

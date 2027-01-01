@@ -146,6 +146,12 @@ public final class CompatCommand implements CommandExecutor, TabCompleter {
                 "packets", Long.toString(metrics.packetsTotal.sum()),
                 "packet_rate", Long.toString(metrics.packetRateViolations.sum()),
                 "payload", Long.toString(metrics.payloadViolations.sum()));
+        Settings.ItemGuardConfig itemGuard = settings.packetGuard().itemGuard();
+        sendPlain(sender, "status-items",
+                "state", messages.component(itemGuard.enabled() ? "enabled-word" : "disabled-word"),
+                "policy", itemGuard.decodingPolicy().name().toLowerCase(java.util.Locale.ROOT),
+                "violations", Long.toString(metrics.itemViolations.sum()),
+                "denied", Long.toString(metrics.itemDecodeDenials.sum()));
         sendPlain(sender, "status-blocks",
                 "blocked_ips", Long.toString(runtime.blocks().count(System.currentTimeMillis())),
                 "tracked_ips", Long.toString(runtime.trackedIpStates()),

@@ -3,6 +3,7 @@ package dev.aegisps.network;
 import dev.aegisps.guard.ConnectionSession;
 import dev.aegisps.guard.FrameGuardHandler;
 import dev.aegisps.guard.GuardRuntime;
+import dev.aegisps.guard.ItemDecodeGuardHandler;
 import dev.aegisps.guard.PacketGuardHandler;
 import dev.aegisps.guard.PreDecompressGuardHandler;
 import io.netty.channel.Channel;
@@ -57,7 +58,12 @@ final class GuardChannelInitializer extends ChannelInitializer<Channel> {
                 throw new IllegalStateException("Expected Paper/Folia pipeline handlers are missing "
                         + "(splitter/packet_handler)");
             }
+            if (pipeline.get("decoder") == null) {
+                throw new IllegalStateException("Expected Paper/Folia pipeline handler is missing (decoder)");
+            }
             pipeline.addAfter("splitter", GuardRuntime.FRAME_HANDLER, new FrameGuardHandler(session, runtime));
+            pipeline.addBefore("decoder", GuardRuntime.ITEM_DECODE_GUARD,
+                    new ItemDecodeGuardHandler(session, runtime));
             pipeline.addBefore("packet_handler", GuardRuntime.PACKET_HANDLER, new PacketGuardHandler(session, runtime));
             if (pipeline.get("decompress") != null
                     && pipeline.get(GuardRuntime.PRE_DECOMPRESS_HANDLER) == null) {
@@ -69,6 +75,9 @@ final class GuardChannelInitializer extends ChannelInitializer<Channel> {
                     pipeline.remove(GuardRuntime.PRE_DECOMPRESS_HANDLER);
                 }
                 pipeline.remove(GuardRuntime.FRAME_HANDLER);
+                if (pipeline.get(GuardRuntime.ITEM_DECODE_GUARD) != null) {
+                    pipeline.remove(GuardRuntime.ITEM_DECODE_GUARD);
+                }
                 pipeline.remove(GuardRuntime.PACKET_HANDLER);
                 session.closeNow();
             }

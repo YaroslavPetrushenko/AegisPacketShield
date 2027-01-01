@@ -160,6 +160,12 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
                 "packets", Long.toString(metrics.packetsTotal.sum()),
                 "packet_rate", Long.toString(metrics.packetRateViolations.sum()),
                 "payload", Long.toString(metrics.payloadViolations.sum()));
+        Settings.ItemGuardConfig itemGuard = settings.packetGuard().itemGuard();
+        sendPlain(sender, "status-items",
+                "state", messages.raw(itemGuard.enabled() ? "enabled-word" : "disabled-word"),
+                "policy", itemGuard.decodingPolicy().name().toLowerCase(Locale.ROOT),
+                "violations", Long.toString(metrics.itemViolations.sum()),
+                "denied", Long.toString(metrics.itemDecodeDenials.sum()));
         sendPlain(sender, "status-blocks",
                 "blocked_ips", Integer.toString(guard.blockedIpCount()),
                 "tracked_ips", Integer.toString(guard.trackedIpStates()),

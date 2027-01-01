@@ -73,8 +73,10 @@ on disk I/O and are safe to call from async/Folia threads.
 ### Data types
 
 - `AegisMetrics` — immutable snapshot of accepted/rejected connections, frame
-  and packet counters, payload/rate violations, auto-blocks and attack-mode
-  starts.
+  and packet counters, payload/rate violations, item-guard violations and
+  decode-policy denials (`itemViolations`, `itemDecodeDenials`, added in
+  2.31.0), auto-blocks and attack-mode starts. The pre-2.31.0 16-argument
+  constructor remains available with zero values for the two new counters.
 - `ViolationRecord` — `timestamp`, `player`, `ipGuardKey`, `check`, `detail`.
   Details are content-free (lengths, counts and check names only).
 - `BlockedIp` — `ipGuardKey`, `reason`, `createdAt`, `expiresAt` (null for a

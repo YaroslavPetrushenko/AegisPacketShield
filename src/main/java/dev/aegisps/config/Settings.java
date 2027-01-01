@@ -91,6 +91,20 @@ public record Settings(
             2.0
     );
 
+    private static final ItemGuardConfig DEFAULT_ITEM_GUARD = new ItemGuardConfig(
+            true,
+            ItemDecodePolicy.STRUCTURAL,
+            4,
+            1458,
+            64,
+            1800,
+            256,
+            16,
+            8192,
+            128,
+            65536
+    );
+
     public Settings {
         connectionGuard = java.util.Objects.requireNonNull(connectionGuard, "connectionGuard");
         proxy = java.util.Objects.requireNonNull(proxy, "proxy");
@@ -328,6 +342,25 @@ public record Settings(
         } else {
             bedrockProfile = DEFAULT_BEDROCK_PROFILE;
         }
+        ItemGuardConfig itemGuard;
+        if (root.contains("packet-guard.item-guard")) {
+            Reader item = root.section("packet-guard.item-guard");
+            itemGuard = new ItemGuardConfig(
+                    item.bool("enabled"),
+                    itemDecodePolicy(item),
+                    item.integerRange("max-item-depth", 1, 64),
+                    item.integerRange("max-items-per-packet", 1, 100_000),
+                    item.integerRange("max-nbt-depth", 1, 512),
+                    item.integerRange("max-nbt-elements-per-packet", 1, 1_000_000),
+                    item.integerRange("max-list-array-elements", 1, 100_000),
+                    item.integerRange("max-profile-properties", 0, 1_000),
+                    item.integerRange("max-profile-bytes", 0, 1_048_576),
+                    item.integerRange("max-components-per-item", 0, 1_000),
+                    item.integerRange("max-item-packet-bytes", 64, 2_097_152)
+            );
+        } else {
+            itemGuard = DEFAULT_ITEM_GUARD;
+        }
         PacketGuardConfig packets = new PacketGuardConfig(
                 root.bool("packet-guard.enabled"),
                 bypassPermission,
@@ -339,7 +372,8 @@ public record Settings(
                 rateViolation,
                 commandRules,
                 builderMode,
-                bedrockProfile
+                bedrockProfile,
+                itemGuard
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
@@ -381,6 +415,16 @@ public record Settings(
             return uri.getHost() != null && !uri.getHost().isBlank();
         } catch (URISyntaxException e) {
             return false;
+        }
+    }
+
+    private static ItemDecodePolicy itemDecodePolicy(Reader item) {
+        String raw = item.nonEmptyString("item-decoding-policy");
+        try {
+            return ItemDecodePolicy.valueOf(raw.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new SettingsException("Configuration error: "
+                    + "packet-guard.item-guard.item-decoding-policy: expected structural, creative or all");
         }
     }
 
@@ -654,7 +698,29 @@ public record Settings(
             RateViolationConfig rateViolation,
             CommandRulesConfig commandRules,
             BuilderModeConfig builderMode,
-            BedrockProfileConfig bedrockProfile
+            BedrockProfileConfig bedrockProfile,
+            ItemGuardConfig itemGuard
+    ) {
+    }
+
+    public enum ItemDecodePolicy {
+        STRUCTURAL,
+        CREATIVE,
+        ALL
+    }
+
+    public record ItemGuardConfig(
+            boolean enabled,
+            ItemDecodePolicy decodingPolicy,
+            int maxItemDepth,
+            int maxItemsPerPacket,
+            int maxNbtDepth,
+            int maxNbtElementsPerPacket,
+            int maxListArrayElements,
+            int maxProfileProperties,
+            int maxProfileBytes,
+            int maxComponentsPerItem,
+            int maxItemPacketBytes
     ) {
     }
 

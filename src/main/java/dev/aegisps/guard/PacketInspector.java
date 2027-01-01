@@ -8,6 +8,7 @@ import io.netty.buffer.Unpooled;
 import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -126,7 +127,8 @@ public final class PacketInspector {
                             limits.recipeIdChars());
             case "ServerboundCookieResponsePacket" -> validateCookie(packet, limits);
             case "ServerboundEditBookPacket" -> validateBook(packet, limits);
-            case "ServerboundContainerClickPacket" -> validateContainerClick(packet, limits);
+            case "ServerboundContainerClickPacket" -> validateContainerClick(packet, limits, settings);
+            case "ServerboundSetCreativeModeSlotPacket" -> validateCreativeSlot(packet, settings);
             case "ServerboundCustomPayloadPacket" -> validateCustomPayload(packet, limits);
             default -> null;
         };
@@ -247,7 +249,11 @@ public final class PacketInspector {
         return null;
     }
 
-    private static Violation validateContainerClick(Object packet, Settings.PayloadLimits limits) {
+    private static Violation validateContainerClick(
+            Object packet,
+            Settings.PayloadLimits limits,
+            Settings settings
+    ) {
         Object changed = Reflect.callAny(packet, "getChangedSlots", "changedSlots");
         int slots = -1;
         if (changed instanceof Map<?, ?> map) {
@@ -261,7 +267,42 @@ public final class PacketInspector {
             return new Violation("container-click-slots",
                     "changed slots " + slots + " > " + limits.containerClickSlots());
         }
-        return null;
+        List<Object> items = new ArrayList<>();
+        Object carried = tryCallAny(packet, "getCarriedItem", "carriedItem",
+                "getCarriedItemStack", "carriedItemStack");
+        if (carried != null && carried != MISSING) {
+            items.add(carried);
+        }
+        if (changed instanceof Map<?, ?> map) {
+            for (Object item : map.values()) {
+                if (item != null) {
+                    items.add(item);
+                }
+            }
+        } else if (changed instanceof java.util.Collection<?> collection) {
+            for (Object item : collection) {
+                if (item != null) {
+                    items.add(item);
+                }
+            }
+        }
+        return itemViolation(ItemStructureGuard.validate(
+                items, settings.packetGuard().itemGuard()));
+    }
+
+    private static Violation validateCreativeSlot(Object packet, Settings settings) {
+        Object item = tryCallAny(packet, "getItemStack", "itemStack", "getItem", "item");
+        if (item == null || item == MISSING) {
+            return null;
+        }
+        return itemViolation(ItemStructureGuard.validateItem(
+                item, settings.packetGuard().itemGuard()));
+    }
+
+    private static Violation itemViolation(ItemStructureGuard.Violation violation) {
+        return violation == null
+                ? null
+                : new Violation(violation.check(), violation.detail());
     }
 
     private static Violation validateCustomPayload(Object packet, Settings.PayloadLimits limits) {
@@ -475,6 +516,22 @@ public final class PacketInspector {
     private static String stringAny(Object target, String... methods) {
         Object value = Reflect.callAny(target, methods);
         return value == null ? null : value.toString();
+    }
+
+    private static final Object MISSING = new Object();
+
+    private static Object tryCallAny(Object target, String... methods) {
+        for (String method : methods) {
+            try {
+                return Reflect.call(target, method);
+            } catch (IllegalStateException missing) {
+                if (missing.getMessage() == null
+                        || !missing.getMessage().startsWith("Method not found: ")) {
+                    throw missing;
+                }
+            }
+        }
+        return MISSING;
     }
 
     private static String[] lines(Object packet) {

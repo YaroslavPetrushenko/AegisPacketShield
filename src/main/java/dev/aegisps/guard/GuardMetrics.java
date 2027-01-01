@@ -21,6 +21,8 @@ public final class GuardMetrics {
     public final LongAdder packetsTotal = new LongAdder();
     public final LongAdder packetRateViolations = new LongAdder();
     public final LongAdder payloadViolations = new LongAdder();
+    public final LongAdder itemViolations = new LongAdder();
+    public final LongAdder itemDecodeDenials = new LongAdder();
 
     public final LongAdder attackStarts = new LongAdder();
     public final LongAdder adaptiveTightenings = new LongAdder();

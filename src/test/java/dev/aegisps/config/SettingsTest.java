@@ -626,4 +626,84 @@ class SettingsTest {
         assertTrue(violation.familyPolicies().get("movement").enabled());
         assertEquals(Settings.RateAction.DROP, violation.familyPolicies().get("movement").action());
     }
+
+    @Test
+    void bundledItemGuardDefaultsToSafeStructuralPolicy() throws Exception {
+        Settings settings = Settings.load(yaml(bundledConfig()));
+        Settings.ItemGuardConfig itemGuard = settings.packetGuard().itemGuard();
+        assertTrue(itemGuard.enabled());
+        assertEquals(Settings.ItemDecodePolicy.STRUCTURAL, itemGuard.decodingPolicy());
+        assertEquals(4, itemGuard.maxItemDepth());
+        assertEquals(1458, itemGuard.maxItemsPerPacket());
+        assertEquals(64, itemGuard.maxNbtDepth());
+        assertEquals(1800, itemGuard.maxNbtElementsPerPacket());
+        assertEquals(256, itemGuard.maxListArrayElements());
+        assertEquals(16, itemGuard.maxProfileProperties());
+        assertEquals(8192, itemGuard.maxProfileBytes());
+        assertEquals(128, itemGuard.maxComponentsPerItem());
+        assertEquals(65536, itemGuard.maxItemPacketBytes());
+    }
+
+    @Test
+    void itemGuardPolicyAndLimitsCanBeOverridden() throws Exception {
+        String config = bundledConfig()
+                .replace("    item-decoding-policy: structural", "    item-decoding-policy: CREATIVE")
+                .replace("    max-item-depth: 4", "    max-item-depth: 2")
+                .replace("    max-components-per-item: 128", "    max-components-per-item: 8");
+        Settings.ItemGuardConfig itemGuard = Settings.load(yaml(config))
+                .packetGuard().itemGuard();
+        assertEquals(Settings.ItemDecodePolicy.CREATIVE, itemGuard.decodingPolicy());
+        assertEquals(2, itemGuard.maxItemDepth());
+        assertEquals(8, itemGuard.maxComponentsPerItem());
+        assertEquals(Settings.ItemDecodePolicy.ALL, Settings.load(yaml(bundledConfig()
+                .replace("    item-decoding-policy: structural", "    item-decoding-policy: all")))
+                .packetGuard().itemGuard().decodingPolicy());
+    }
+
+    @Test
+    void legacyConfigWithoutItemGuardUsesSafeDefaults() throws Exception {
+        String legacy = bundledConfig().replaceAll(
+                "(?ms)^  item-guard:\\R.*?(?=^alerts:)", "");
+        assertFalse(legacy.contains("item-guard:"));
+        Settings.ItemGuardConfig itemGuard = Settings.load(yaml(legacy))
+                .packetGuard().itemGuard();
+        assertTrue(itemGuard.enabled());
+        assertEquals(Settings.ItemDecodePolicy.STRUCTURAL, itemGuard.decodingPolicy());
+        assertEquals(4, itemGuard.maxItemDepth());
+        assertEquals(64, itemGuard.maxNbtDepth());
+        assertEquals(65536, itemGuard.maxItemPacketBytes());
+    }
+
+    @Test
+    void invalidItemGuardConfigFailsClosedWithPath() throws Exception {
+        Settings.SettingsException policy = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(bundledConfig().replace(
+                        "    item-decoding-policy: structural",
+                        "    item-decoding-policy: disable-everything"))));
+        assertTrue(policy.getMessage().contains(
+                "packet-guard.item-guard.item-decoding-policy"));
+
+        Settings.SettingsException depth = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(bundledConfig().replace(
+                        "    max-item-depth: 4", "    max-item-depth: 0"))));
+        assertTrue(depth.getMessage().contains("packet-guard.item-guard.max-item-depth"));
+
+        Settings.SettingsException nbtDepth = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(bundledConfig().replace(
+                        "    max-nbt-depth: 64", "    max-nbt-depth: 513"))));
+        assertTrue(nbtDepth.getMessage().contains("packet-guard.item-guard.max-nbt-depth"));
+
+        Settings.SettingsException packetBytes = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(bundledConfig().replace(
+                        "    max-item-packet-bytes: 65536",
+                        "    max-item-packet-bytes: 32"))));
+        assertTrue(packetBytes.getMessage().contains(
+                "packet-guard.item-guard.max-item-packet-bytes"));
+
+        Settings.SettingsException missing = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(bundledConfig().replace(
+                        "    max-list-array-elements: 256\n", ""))));
+        assertTrue(missing.getMessage().contains(
+                "packet-guard.item-guard.max-list-array-elements"));
+    }
 }

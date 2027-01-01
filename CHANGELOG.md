@@ -4,6 +4,103 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.31.0] - 2027-01-01
+
+### Added
+
+- **Item/NBT decode guard (`packet-guard.item-guard`)**, closing comparison gap
+  G1 — bounded item/NBT/component structure protection for serverbound
+  creative-slot and container-click packets:
+  - **Pre-decode raw item-packet cap and decode policy** on both runtimes.
+    Native mode installs a guard after decompression and immediately before
+    Paper/Folia's packet decoder; PacketEvents mode applies the same cap/policy
+    before Aegis constructs any item wrapper. Target packet ids are resolved
+    from the live decoder dispatch table (no hardcoded version ids).
+  - `item-decoding-policy`: `structural` (default; no stripping/rewriting,
+    no deliberate ghosting), `creative` (reject every creative-slot packet
+    before decode; creative updates may ghost), `all` (reject every
+    creative-slot and container-click packet before decode; inventory clicks
+    may ghost and stop applying — emergency use only).
+  - **Recursive post-decode item/NBT/component budgets:** `max-item-depth: 4`,
+    `max-items-per-packet: 1458`, `max-nbt-depth: 64`,
+    `max-nbt-elements-per-packet: 1800`, `max-list-array-elements: 256`,
+    `max-profile-properties: 16`, `max-profile-bytes: 8192`,
+    `max-components-per-item: 128` and `max-item-packet-bytes: 65536`.
+    Checks are `item-packet-bytes`, `item-decode-policy`, `item-depth`,
+    `item-count`, `item-components`, `item-nbt-depth`, `item-nbt-elements`,
+    `item-list-elements`, `item-profile-properties`, `item-profile-bytes` and
+    `item-malformed` (cyclic/unreadable graphs fail closed).
+  - Handles native `ItemStack`/`DataComponentPatch`, PacketEvents
+    `ItemStack`/NBT, authlib record accessors, and Paper 1.21.11/26.x
+    component map/field, `ItemStackTemplate` and partial-profile shapes.
+  - All item-guard keys are strictly validated with exact YAML paths; invalid
+    policies/ranges/missing fields fail closed, and legacy configs without the
+    section use the safe `structural` defaults.
+- **Item-guard observability:** `itemViolations` and `itemDecodeDenials`
+  counters in `AegisMetrics`, a `Item guard:` line in `/aps status`, and
+  `item-*` entries in `/aps violations`/recent history. The pre-2.31.0
+  16-argument `AegisMetrics` constructor remains available with zero new
+  counters.
+- **G1 decoder corpus and latency probe** under `benchmarks/g1/`: a test-only
+  event-loop latency probe, a reproducible two-wave hostile-item corpus
+  (predecode raw-byte cap and structural NBT-depth), guard-on/guard-off
+  comparison on Paper 1.21.1 native and forced PacketEvents 2.15.1, and
+  committed JSON/report results.
+
+### Changed
+
+- Native pipeline now includes `aegisps_item_decode` before the decoder; it is
+  repositioned after Paper's decompressor when compression is negotiated.
+- Native `packet-guard` item-packet validation now recursively inspects
+  creative-slot and container-click items after decode.
+- PacketEvents runtime applies the item raw cap/policy before item wrapper
+  decode and recursively checks PacketEvents item stacks.
+- Version 2.31.0 build; banner text regenerated locally (not uploaded to
+  Modrinth).
+
+### Validation
+
+- **148 unit tests** pass (`mvn clean verify`), 18 new for G1: item/NBT/
+  component budgets and boundaries (depth, elements, list/array, profile
+  properties/bytes, nested items, component count), empty/cyclic/unreadable
+  handling, native record-accessor profile shapes, 26.x patch/template
+  shapes, opaque Iterable chat components, `PacketInspector` integration and
+  strict item-guard config validation.
+- **46/46 live checks** on the final 2.31.0 build: **23/23** on Paper 1.21.1
+  native Netty and **23/23** on Paper 1.21.1 forced onto PacketEvents 2.15.1.
+  Each run verified legitimate creative-slot and window-click packets stayed
+  connected; real oversized/depth/element/list/profile/components/nested-item
+  payloads kicked with the expected `item-*` check; `/aps status` reported 9
+  structural violations and `/aps violations` listed the checks; reload to
+  `creative` denied creative-slot but accepted a click; reload to `all` denied
+  both; `itemViolations=12` and `itemDecodeDenials=3`; clean shutdown and no
+  Aegis plugin errors (an external PacketEvents update-check 403 is not an
+  Aegis error).
+- **G1 corpus** ran on the final jar in both runtimes; see
+  [benchmarks/results/2027-01-01-g1/report.md](benchmarks/results/2027-01-01-g1/report.md)
+  for host-specific latency and guard-on/guard-off results. Guard-on runs
+  reject all 24 predecode-bytes clients and all 12 structural-depth clients
+  with the expected checks. Guard-on native p99/max was 0.29/0.57 ms
+  (predecode) and 9.58/27.58 ms (structural); PacketEvents was 0.63/1.13 ms
+  and 0.31/12.87 ms — all within the agreed p99 <= 50 ms and max <= 250 ms
+  budget. The guard-off predecode baseline reached native p99/max
+  103.48/121.28 ms and PacketEvents 62.42/79.13 ms.
+- This item/network-policy release did not re-run 26.x or Purpur live; 26.4.1
+  decoder/component class shapes were inspected and their reflection paths
+  unit-tested. The remaining open comparison gaps are P1/P2 (G7–G17).
+
+### Notes
+
+- No generated images were uploaded to Modrinth for this release;
+  `modrinth.md` remains text-only and the gallery/icon are untouched.
+- `item-decoding-policy: creative|all` intentionally blocks item packets before
+  decode and can cause item ghosting for affected players; the default
+  `structural` policy is the safe, non-stripping mode. Keep
+  `max-item-packet-bytes` tuned with the G1 latency corpus.
+- This closes **G1** in [LPX_COMPARISON.md](LPX_COMPARISON.md). No open P0
+  comparison gap remains; P1/P2 work remains for overall feature/evidence
+  superiority.
+
 ## [2.30.0] - 2027-01-01
 
 ### Added
@@ -1592,6 +1689,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
 [2.30.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.30.0
+[2.31.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.31.0
 [2.29.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.29.0
 [2.28.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.28.0
 [2.27.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.27.0

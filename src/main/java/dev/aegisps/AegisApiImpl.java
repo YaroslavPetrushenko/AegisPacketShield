@@ -69,6 +69,8 @@ final class AegisApiImpl implements AegisPacketShieldApi {
                 source.packetsTotal.sum(),
                 source.packetRateViolations.sum(),
                 source.payloadViolations.sum(),
+                source.itemViolations.sum(),
+                source.itemDecodeDenials.sum(),
                 source.attackStarts.sum()
         );
     }

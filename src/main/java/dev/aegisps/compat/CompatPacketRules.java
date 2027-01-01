@@ -8,6 +8,7 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCh
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientClickWindow;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCookieResponse;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCraftRecipeRequest;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCreativeInventoryAction;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientEditBook;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientNameItem;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPluginMessage;
@@ -19,9 +20,12 @@ import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUp
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateJigsawBlock;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientUpdateSign;
 import dev.aegisps.guard.CommandRuleMatcher;
+import dev.aegisps.guard.ItemStructureGuard;
 import dev.aegisps.config.Settings;
+import com.github.retrooper.packetevents.protocol.item.ItemStack;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -140,7 +144,9 @@ final class CompatPacketRules {
                 yield validateCookie(resourceString(wrapper.getKey()), wrapper.getPayload(), limits);
             }
             case "EDIT_BOOK" -> validateBook(new WrapperPlayClientEditBook(event), limits);
-            case "CLICK_WINDOW" -> validateClickWindow(new WrapperPlayClientClickWindow(event), limits);
+            case "CLICK_WINDOW" -> validateClickWindow(new WrapperPlayClientClickWindow(event), settings);
+            case "CREATIVE_INVENTORY_ACTION" -> validateCreativeInventoryAction(
+                    new WrapperPlayClientCreativeInventoryAction(event), settings);
             case "PLUGIN_MESSAGE" -> validatePluginMessage(new WrapperPlayClientPluginMessage(event), limits);
             default -> null;
         };
@@ -268,14 +274,41 @@ final class CompatPacketRules {
         return null;
     }
 
-    private static Violation validateClickWindow(WrapperPlayClientClickWindow wrapper, Settings.PayloadLimits limits) {
-        Optional<Map<Integer, ?>> changed = wrapper.getSlots().map(slots -> (Map<Integer, ?>) slots);
-        int slots = changed.map(Map::size).orElse(0);
+    private static Violation validateClickWindow(WrapperPlayClientClickWindow wrapper, Settings settings) {
+        Settings.PayloadLimits limits = settings.packetGuard().payloadLimits();
+        int slots = wrapper.getSlots().map(Map::size).orElse(0);
         if (slots > limits.containerClickSlots()) {
             return new Violation("container-click-slots",
                     "changed slots " + slots + " > " + limits.containerClickSlots());
         }
-        return null;
+        List<ItemStack> items = new ArrayList<>();
+        wrapper.getSlots().ifPresent(map -> {
+            for (ItemStack item : map.values()) {
+                if (item != null) {
+                    items.add(item);
+                }
+            }
+        });
+        ItemStack carried = wrapper.getCarriedItemStack();
+        if (carried != null) {
+            items.add(carried);
+        }
+        return itemViolation(ItemStructureGuard.validate(
+                items, settings.packetGuard().itemGuard()));
+    }
+
+    private static Violation validateCreativeInventoryAction(
+            WrapperPlayClientCreativeInventoryAction wrapper,
+            Settings settings
+    ) {
+        return itemViolation(ItemStructureGuard.validateItem(
+                wrapper.getItemStack(), settings.packetGuard().itemGuard()));
+    }
+
+    private static Violation itemViolation(ItemStructureGuard.Violation violation) {
+        return violation == null
+                ? null
+                : new Violation(violation.check(), violation.detail());
     }
 
     private static Violation validatePluginMessage(WrapperPlayClientPluginMessage wrapper, Settings.PayloadLimits limits) {

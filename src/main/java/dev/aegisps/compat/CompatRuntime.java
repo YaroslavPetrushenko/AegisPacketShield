@@ -679,6 +679,37 @@ public final class CompatRuntime {
                 return;
             }
             metrics.packetsTotal.increment();
+            Settings.ItemGuardConfig itemGuard = current.packetGuard().itemGuard();
+            if (itemGuard.enabled()) {
+                String itemKind = switch (event.getPacketName()) {
+                    case "CLICK_WINDOW" -> "container-click";
+                    case "CREATIVE_INVENTORY_ACTION" -> "creative-slot";
+                    default -> null;
+                };
+                if (itemKind != null) {
+                    boolean denied = itemGuard.decodingPolicy() == Settings.ItemDecodePolicy.ALL
+                            || (itemGuard.decodingPolicy() == Settings.ItemDecodePolicy.CREATIVE
+                            && "creative-slot".equals(itemKind));
+                    if (denied) {
+                        metrics.itemViolations.increment();
+                        metrics.itemDecodeDenials.increment();
+                        failPacket(session, event, "item-decode-policy",
+                                "item decoding denied by "
+                                        + itemGuard.decodingPolicy().name().toLowerCase(Locale.ROOT)
+                                        + " policy for " + itemKind,
+                                true);
+                        return;
+                    }
+                    if (size > itemGuard.maxItemPacketBytes()) {
+                        metrics.itemViolations.increment();
+                        failPacket(session, event, "item-packet-bytes",
+                                itemKind + " packet " + size + " B > "
+                                        + itemGuard.maxItemPacketBytes() + " B",
+                                true);
+                        return;
+                    }
+                }
+            }
             CompatSession.Budgets budgets = session.budgets(current, generation);
             double budgetScale = adaptive.scale() * session.bedrockMultiplier(current);
             budgets.applyAdaptiveScale(current, budgetScale);
@@ -747,6 +778,9 @@ public final class CompatRuntime {
             }
             if (violation != null) {
                 metrics.payloadViolations.increment();
+                if (violation.check().startsWith("item-")) {
+                    metrics.itemViolations.increment();
+                }
                 failPacket(session, event, violation.check(), violation.detail(), true);
             }
         } catch (Throwable failure) {

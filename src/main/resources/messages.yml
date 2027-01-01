@@ -95,6 +95,7 @@ status-protect: "  <gray>Protection:</gray> <state> <dark_gray>|</dark_gray> <gr
 status-connections: "  <gray>Connections:</gray> <white><accepted></white> accepted, <white><rejected></white> rejected <dark_gray>(IP: <blocked>, rate: <rate>, attack: <attack>, capacity: <capacity>)</dark_gray>"
 status-frames: "  <gray>Frames:</gray> <white><frames></white> processed, <white><frame_violations></white> limit violations, <white><global_drops></white> dropped by the global limit"
 status-packets: "  <gray>Packets:</gray> <white><packets></white> inspected, <white><packet_rate></white> rate violations, <white><payload></white> payload violations"
+status-items: "  <gray>Item guard:</gray> <state> <dark_gray>|</dark_gray> <gray>Policy:</gray> <white><policy></white> <dark_gray>|</dark_gray> <gray>Items:</gray> <white><violations></white> violations, <white><denied></white> decode denials"
 status-blocks: "  <gray>IP blocks:</gray> <white><blocked_ips></white> listed, <white><tracked_ips></white> tracked, <white><auto_blocks></white> auto-blocks"
 status-blocklist: "  <gray>Auto-block cap:</gray> <white><automatic></white>/<white><max></white> automatic entries, <white><manual></white> manual, <white><evictions></white> evicted since startup"
 status-antibot: "  <gray>Anti-bot:</gray> <state> <dark_gray>|</dark_gray> <gray>Rate scale:</gray> <white><scale>%</white> <dark_gray>|</dark_gray> <gray>Tightenings:</gray> <white><tightenings></white> <dark_gray>|</dark_gray> <gray>Escalated blocks:</gray> <white><escalated></white>"

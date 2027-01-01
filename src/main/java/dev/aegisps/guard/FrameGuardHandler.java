@@ -3,6 +3,7 @@ package dev.aegisps.guard;
 import dev.aegisps.config.Settings;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelPipeline;
 import io.netty.util.ReferenceCountUtil;
@@ -37,8 +38,34 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
                     && pipeline.get(GuardRuntime.PRE_DECOMPRESS_HANDLER) != null) {
                 pipeline.remove(GuardRuntime.PRE_DECOMPRESS_HANDLER);
             }
+            repositionItemGuard(pipeline);
         }
         super.userEventTriggered(ctx, evt);
+    }
+
+    /**
+     * Paper inserts the decompressor immediately before the decoder after
+     * compression is negotiated. Keep the item guard after decompression and
+     * immediately before the decoder so it never inspects compressed bytes.
+     */
+    private void repositionItemGuard(ChannelPipeline pipeline) {
+        ChannelHandler guard = pipeline.get(GuardRuntime.ITEM_DECODE_GUARD);
+        ChannelHandler decoder = pipeline.get("decoder");
+        if (guard == null || decoder == null) {
+            return;
+        }
+        java.util.List<String> names = pipeline.names();
+        int guardIndex = names.indexOf(GuardRuntime.ITEM_DECODE_GUARD);
+        int decoderIndex = names.indexOf("decoder");
+        if (guardIndex >= 0 && decoderIndex == guardIndex + 1) {
+            return;
+        }
+        pipeline.remove(guard);
+        // Netty forbids re-adding a non-@Sharable handler instance. Install a
+        // fresh per-channel guard after the decompressor instead of moving the
+        // original handler object.
+        pipeline.addBefore("decoder", GuardRuntime.ITEM_DECODE_GUARD,
+                new ItemDecodeGuardHandler(session, runtime));
     }
 
     @Override

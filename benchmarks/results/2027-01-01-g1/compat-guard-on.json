@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "createdAt": "2027-01-01T09:29:23.605Z",
+  "runtime": "compat",
+  "mode": "guard-on",
+  "guardEnabled": true,
+  "server": {
+    "paperSha256": "39bd8c00b9e18de91dcabd3cc3dcfa5328685a53b7187a2f63280c22e2d287b9",
+    "aegisSha256": "753a0034218125f0a5f2195a47b0038b83659f34b4a7f13291c1896ee60ce11c",
+    "probeSha256": "20e3a3e94f5b0a136a081da2fef5e5c5dc23c35dcdd3794af04b05d5bc3c000c",
+    "packetEventsSha256": "7574f06ce5bbe2fc6c342c220465eeba4bae95b1aa9765d7ae2c636f370ddd53",
+    "java": "C:/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot/bin/java.exe"
+  },
+  "config": {
+    "itemGuardEnabled": true,
+    "policy": "structural",
+    "maxItemPacketBytes": 1024,
+    "maxNbtDepth": 4
+  },
+  "waves": [
+    {
+      "wave": "predecode",
+      "packetBytes": 15021,
+      "clients": 24,
+      "expectedCheck": "item-packet-bytes",
+      "kicked": 24,
+      "kickedWithExpectedCheck": 24,
+      "elapsedMs": 1952,
+      "latency": {
+        "samples": 965,
+        "p50_us": 50.3,
+        "p95_us": 200.3,
+        "p99_us": 625.8,
+        "max_us": 1130.7,
+        "mean_us": 74.8,
+        "over_50ms": 0,
+        "over_100ms": 0
+      }
+    },
+    {
+      "wave": "structural",
+      "packetBytes": 420,
+      "clients": 12,
+      "expectedCheck": "item-nbt-depth",
+      "kicked": 12,
+      "kickedWithExpectedCheck": 12,
+      "elapsedMs": 1931,
+      "latency": {
+        "samples": 948,
+        "p50_us": 32.5,
+        "p95_us": 112.1,
+        "p99_us": 307,
+        "max_us": 12873.2,
+        "mean_us": 99.4,
+        "over_50ms": 0,
+        "over_100ms": 0
+      }
+    }
+  ],
+  "exitCode": 0
+}

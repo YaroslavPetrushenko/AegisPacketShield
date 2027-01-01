@@ -4,13 +4,14 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.30.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; per-family VL policies with enabled/action/weight/min-max/episode/decay/punish overrides; live-tested on Paper 1.21.1 native |
-| 2.30.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; per-family VL policies live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
-| 2.29.0 | Same supported cores as 2.30.0 | Superseded; shared session VL, Bedrock profile only |
-| 2.28.0 | Same supported cores as 2.30.0 | Superseded; builder/printer mode, but no Geyser/Floodgate Bedrock profile |
-| 2.27.0 | Same supported cores as 2.30.0 | Superseded; command/tab content rules, but no builder/printer mode |
-| 2.26.0 | Same supported cores as 2.30.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
-| 2.25.0 | Same supported cores as 2.30.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
+| 2.31.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; item/NBT decode guard with pre-decode raw cap/policy and recursive post-decode budgets; live-tested on Paper 1.21.1 native |
+| 2.31.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; item/NBT decode guard and decode policy live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
+| 2.30.0 | Same supported cores as 2.31.0 | Superseded; per-family VL policies, but no item/NBT decode guard |
+| 2.29.0 | Same supported cores as 2.31.0 | Superseded; shared session VL, Bedrock profile only |
+| 2.28.0 | Same supported cores as 2.31.0 | Superseded; builder/printer mode, but no Geyser/Floodgate Bedrock profile |
+| 2.27.0 | Same supported cores as 2.31.0 | Superseded; command/tab content rules, but no builder/printer mode |
+| 2.26.0 | Same supported cores as 2.31.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
+| 2.25.0 | Same supported cores as 2.31.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
 | 2.24.0 | Same supported cores as 2.25.0 | Superseded; packet-count VL let a lag burst add several VL and cause a false kick |
 | 2.23.0 | Same supported cores as 2.24.0 | Superseded; rate violations kick on first excess packet/frame |
 | 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
@@ -457,6 +458,45 @@ Purpur and changes VL aggregation from the shared 2.29.0 session counter to
 independent per-family counters by design. No generated images were uploaded to
 Modrinth; the description remains text-only.
 
+Version 2.31.0 adds the `packet-guard.item-guard` item/NBT decode guard
+(closing G1). Native mode installs a pre-decode handler after decompression and
+immediately before Paper/Folia's packet decoder; PacketEvents mode applies the
+same raw cap/policy before Aegis constructs an item wrapper. `max-item-packet-bytes`
+(default 65536) bounds raw creative-slot and container-click packets before
+decode. The default `item-decoding-policy: structural` then recursively checks
+decoded items for depth (4), count (1458), components per item (128), NBT depth
+(64), NBT elements per packet (1800), list/array entries (256), profile
+properties (16) and profile bytes (8192), plus fail-closed malformed/cyclic
+graphs. `creative` additionally denies every creative-slot packet before
+decode; `all` denies creative-slot and container-click packets. Those opt-in
+policies can cause item ghosting; `structural` is the no-stripping default.
+Strict config validation rejects unknown policies/ranges/missing keys with
+exact YAML paths; legacy configs without the section use the safe defaults.
+`itemViolations`/`itemDecodeDenials` are exposed in `AegisMetrics` and
+`/aps status` (`Item guard:`); checks are recorded in `/aps violations`.
+
+**148 unit tests** pass (18 new). **46/46 live checks** pass on the final
+2.31.0 build: 23/23 on Paper 1.21.1 native Netty and 23/23 on Paper 1.21.1
+forced onto PacketEvents 2.15.1. Each run verified legitimate creative-slot
+and window-click packets remained connected; real oversized/depth/element/
+list/profile/components/nested-item payloads kicked with the expected
+`item-*` checks (`item-packet-bytes`, `item-nbt-depth`, `item-nbt-elements`,
+`item-list-elements`, `item-profile-properties`, `item-profile-bytes`,
+`item-components`, `item-depth`); `/aps status` reported 9 structural
+violations and `/aps violations` listed them; reload to `creative` denied a
+creative-slot packet but accepted a click; reload to `all` denied both;
+`itemViolations=12`, `itemDecodeDenials=3`; shutdowns were clean with no Aegis
+plugin errors. The G1 corpus on the final jar is documented in
+`benchmarks/results/2027-01-01-g1/report.md`; guard-on stayed within the
+documented p99 <= 50 ms and max <= 250 ms latency budget (native p99/max
+0.29/0.57 ms predecode and 9.58/27.58 ms structural; PacketEvents
+0.63/1.13 ms and 0.31/12.87 ms) while rejecting every corpus client with its
+expected check; guard-off predecode reached native p99/max 103.48/121.28 ms
+and PacketEvents 62.42/79.13 ms. 26.x/Purpur were not live-rerun for
+this release; Paper 26.4.1 decoder/component class shapes were inspected and
+their reflection paths unit-tested. No generated images were uploaded to
+Modrinth; the description remains text-only.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
@@ -537,3 +577,8 @@ coordinated release before public disclosure.
   rate limit, `action: kick` disconnects on first excess, and `punish-command` executes as the
   console with only `%player%`/`%check%` expanded. Treat these policies as privileged configuration:
   a careless punish command or disabled family weakens protection for every player.
+- Review `packet-guard.item-guard` on staging. `item-decoding-policy: creative` or `all` deliberately
+  denies item packets before decode and can cause item ghosting; the default `structural` mode does
+  not strip items but still decodes packets under `max-item-packet-bytes` before recursive checks.
+  Raise that cap only after measuring latency, and remember the whole packet-guard (including the
+  item guard) is bypassed by `aegisps.bypass`/`bypass-players`.

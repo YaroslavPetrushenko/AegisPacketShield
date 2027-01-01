@@ -49,6 +49,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class GuardRuntime {
     public static final String FRAME_HANDLER = "aegisps_frame";
+    public static final String ITEM_DECODE_GUARD = "aegisps_item_decode";
     public static final String PACKET_HANDLER = "aegisps_packets";
     public static final String PRE_DECOMPRESS_HANDLER = "aegisps_pre_decompress";
 
@@ -631,6 +632,9 @@ public final class GuardRuntime {
                         }
                         if (pipeline.get(FRAME_HANDLER) != null) {
                             pipeline.remove(FRAME_HANDLER);
+                        }
+                        if (pipeline.get(ITEM_DECODE_GUARD) != null) {
+                            pipeline.remove(ITEM_DECODE_GUARD);
                         }
                         if (pipeline.get(PACKET_HANDLER) != null) {
                             pipeline.remove(PACKET_HANDLER);

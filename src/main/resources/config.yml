@@ -1,4 +1,4 @@
-# AegisPacketShield 2.30.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.31.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -280,6 +280,39 @@ packet-guard:
     custom-payload-brand-chars: 128
     # Exact channel IDs, for example "minecraft:brand" or "mod:channel".
     blocked-custom-channels: []
+  # Recursive item/NBT/component protection for serverbound inventory packets.
+  # The structural guard is the safe default: over-budget packets are rejected
+  # before the vanilla handler and normal items are not stripped or rewritten.
+  #
+  # item-decoding-policy:
+  #   structural - bound raw item packets before decoding, then recursively
+  #                inspect items/NBT/components after decoding. No ghosting.
+  #   creative   - structural, plus reject every creative-slot packet before
+  #                decoding. Creative-slot updates may ghost until resync.
+  #   all        - structural, plus reject every container-click and
+  #                creative-slot packet before decoding. Inventory clicks may
+  #                ghost and stop applying; use only as an emergency policy.
+  item-guard:
+    enabled: true
+    item-decoding-policy: structural
+    # Maximum nested item depth: top-level packets count as depth 1, items
+    # nested in components (container, bundle, charged projectiles) add 1.
+    max-item-depth: 4
+    # Total non-empty item stacks per packet, including nested items.
+    max-items-per-packet: 1458
+    # Recursive native/PacketEvents NBT tag limits per packet.
+    max-nbt-depth: 64
+    max-nbt-elements-per-packet: 1800
+    # Maximum entries in any single NBT list/array or component list/map.
+    max-list-array-elements: 256
+    # Profile component limits.
+    max-profile-properties: 16
+    max-profile-bytes: 8192
+    # Maximum patched components on one item.
+    max-components-per-item: 128
+    # Pre-decode raw byte cap for container-click and creative-slot packets.
+    # It bounds decoder work before recursive budgets run.
+    max-item-packet-bytes: 65536
 
 alerts:
   # Minimum interval between alerts of the same category (seconds).

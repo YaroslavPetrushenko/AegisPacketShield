@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -135,6 +136,38 @@ class PacketInspectorTest {
         PacketInspector.Violation record = PacketInspector.validate(
                 "ServerboundContainerClickPacket", new RecordContainerClick(changed), settings);
         assertEquals("container-click-slots", record.check());
+    }
+
+    @Test
+    void containerClickAndCreativeSlotRunRecursiveItemGuard() throws Exception {
+        Settings settings = defaultSettings();
+        ProbeItemStack root = nestedItems(5);
+        PacketInspector.Violation click = PacketInspector.validate(
+                "ServerboundContainerClickPacket",
+                new FakeItemClick(Map.of(0, root), new ProbeItemStack()), settings);
+        assertNotNull(click);
+        assertEquals("item-depth", click.check());
+
+        PacketInspector.Violation creative = PacketInspector.validate(
+                "ServerboundSetCreativeModeSlotPacket",
+                new FakeCreativeSlot(36, root), settings);
+        assertNotNull(creative);
+        assertEquals("item-depth", creative.check());
+
+        assertNull(PacketInspector.validate(
+                "ServerboundSetCreativeModeSlotPacket",
+                new FakeCreativeSlot(36, nestedItems(4)), settings));
+    }
+
+    private static ProbeItemStack nestedItems(int depth) {
+        ProbeItemStack root = new ProbeItemStack();
+        ProbeItemStack current = root;
+        for (int i = 1; i < depth; i++) {
+            ProbeItemStack child = new ProbeItemStack();
+            current.component("minecraft:container", child);
+            current = child;
+        }
+        return root;
     }
 
     @Test
@@ -322,6 +355,35 @@ class PacketInspectorTest {
     }
 
     private record RecordCookie(String key, byte[] payload) {
+    }
+
+    private record FakeItemClick(Map<Integer, Object> changed, Object carried) {
+        public Map<Integer, Object> getChangedSlots() {
+            return changed;
+        }
+
+        public Object getCarriedItem() {
+            return carried;
+        }
+    }
+
+    private record FakeCreativeSlot(int slot, Object itemStack) {
+    }
+
+    private static final class ProbeItemStack {
+        private final Map<Object, Optional<Object>> components = new HashMap<>();
+
+        public boolean isEmpty() {
+            return false;
+        }
+
+        public Map<Object, Optional<Object>> getComponentsPatch() {
+            return components;
+        }
+
+        void component(String name, Object value) {
+            components.put(name, Optional.of(value));
+        }
     }
 
     private static ByteBuf encodedBrand(String brand) {
