@@ -4,6 +4,66 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.28.0] - 2027-01-01
+
+### Added
+
+- **Builder/printer mode (`packet-guard.builder-mode`)** closing comparison gap
+  G3:
+  - new `aegisps.builder` permission for explicit manual mode, default `false`
+    and deliberately not a child of `aegisps.admin`;
+  - optional auto-detection after `place-threshold` block-placement packets
+    within `window-seconds` (default 10 placements in 2 s), active for
+    `idle-seconds` after the last placement (default 30 s, refreshed while
+    placing);
+  - while active, only the per-session `use-item` token bucket is scaled by
+    `rate-multiplier` (default `4.0`, allowed `1.0`–`20.0`). Total-packet,
+    frame, byte, payload and command/tab limits remain unchanged, and adaptive
+    pressure still scales the builder bucket down;
+  - automatic activation emits one content-free `builder` alert per activation;
+  - `/aps status` adds `Builder mode`, `Auto-detect`, `Active sessions` and
+    `Use-item cap`; the public API adds `builderStatus()` and `BuilderStatus`.
+- **Shared `BuilderModeTracker`:** pure per-session threshold/window/idle state
+  used by both runtimes. Native mode recognizes `ServerboundUseItemOnPacket`;
+  PacketEvents compatibility recognizes `PLAYER_BLOCK_PLACEMENT`. Budgets add a
+  separate `builderPlaces` bucket built from `use-item` × multiplier and scaled
+  by adaptive pressure.
+
+### Validation
+
+- **115 unit tests** pass (8 new): tracker threshold/window/refresh/idle/reset
+  behavior, manual permission and auto-off/disabled modes, builder bucket burst
+  and adaptive scaling, `BuilderStatus` validation, builder config defaults,
+  legacy fallback, custom values and range/blank-permission rejection.
+- **24/24 live checks** pass on the final 2.28.0 candidate:
+  - **12/12** on Paper 1.21.1 native Netty;
+  - **12/12** on Paper 1.21.1 forced onto PacketEvents 2.15.1.
+- Live config used a 3-placement threshold, 2 s idle expiry and
+  `use-item: { rate: 0.0001, burst: 2 }` with `rate-multiplier: 4.0`:
+  - initial `/aps status` showed builder enabled/auto-detect enabled, zero
+    active sessions and a 400% use-item cap;
+  - six real `block_place` packets left the client connected with zero rate
+    violations; status showed one active builder session;
+  - the next 20 placements produced exactly 16 rate violations (bounded builder
+    bucket) while the client stayed connected because they fell in one VL
+    episode;
+  - `alerts-history.log` recorded one `builder` activation alert with the
+    player's real name and the automatic placement text;
+  - after 2.2 s idle, `/aps status` reported zero active builder sessions and
+    the client was still connected; shutdowns were clean with no plugin errors.
+- This builder-mode-only release did not re-run 26.x or Purpur; packet, frame,
+  VL, adaptive-rate, strike, proxy, alert-journal and command/tab semantics are
+  unchanged from 2.27.0.
+
+### Notes
+
+- Builder mode is a bounded relaxation, not a bypass. Auto-detection can be
+  triggered by a malicious builder, so the multiplier is capped and can be
+  disabled with `auto-detect: false` plus explicit permission grants.
+- This closes **G3** in [LPX_COMPARISON.md](LPX_COMPARISON.md). Remaining open
+  P0 gaps are G1 item/NBT/Netty decode protection, G2 per-check VL/punish
+  policy, and G4 Geyser/Bedrock.
+
 ## [2.27.0] - 2026-12-28
 
 ### Added
@@ -1401,6 +1461,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.28.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.28.0
 [2.27.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.27.0
 [2.26.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.26.0
 [2.25.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.25.0

@@ -45,3 +45,6 @@ permissions:
   aegisps.bypass:
     description: 'Bypass packet-guard checks (connection and frame limits still apply).'
     default: false
+  aegisps.builder:
+    description: 'Enter builder/printer mode: relax only the per-session use-item rate bucket by the configured multiplier.'
+    default: false

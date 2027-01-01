@@ -86,6 +86,7 @@ alert-packet: "<prefix><red><bold>Blocked:</bold></red> <white><player></white> 
 alert-ipban: "<prefix><yellow><bold>Auto-blocked IP:</bold></yellow> <white><ip></white> <dark_gray>—</dark_gray> <gray><reason></gray> <dark_gray>(for <white><duration></white>)</dark_gray>"
 alert-attack: "<prefix><red><bold>Overload detected:</bold></red> <gray><reason></gray>. <white>Attack mode enabled for <duration>s.</white>"
 alert-adaptive: "<prefix><yellow><bold>Adaptive anti-bot:</bold></yellow> <gray>Under load, per-IP and per-session budgets tighten to a floor of <white><scale>%</white> and recover after <white><recovery>s</white> of calm.</gray>"
+alert-builder: "<prefix><yellow><bold>Builder mode:</bold></yellow> <white><player></white> <gray>(<ip>)</gray> <dark_gray>—</dark_gray> <gray>automatic placement burst; use-item cap relaxed for <white><seconds>s</white>.</gray>"
 alert-suppressed: "<dark_gray>(suppressed: <count>)</dark_gray>"
 
 status-header: "<prefix><gray>Protection status</gray>"
@@ -97,6 +98,7 @@ status-packets: "  <gray>Packets:</gray> <white><packets></white> inspected, <wh
 status-blocks: "  <gray>IP blocks:</gray> <white><blocked_ips></white> listed, <white><tracked_ips></white> tracked, <white><auto_blocks></white> auto-blocks"
 status-blocklist: "  <gray>Auto-block cap:</gray> <white><automatic></white>/<white><max></white> automatic entries, <white><manual></white> manual, <white><evictions></white> evicted since startup"
 status-antibot: "  <gray>Anti-bot:</gray> <state> <dark_gray>|</dark_gray> <gray>Rate scale:</gray> <white><scale>%</white> <dark_gray>|</dark_gray> <gray>Tightenings:</gray> <white><tightenings></white> <dark_gray>|</dark_gray> <gray>Escalated blocks:</gray> <white><escalated></white>"
+status-builder: "  <gray>Builder mode:</gray> <state> <dark_gray>|</dark_gray> <gray>Auto-detect:</gray> <auto> <dark_gray>|</dark_gray> <gray>Active sessions:</gray> <white><active></white> <dark_gray>|</dark_gray> <gray>Use-item cap:</gray> <white><multiplier>%</white>"
 status-strikes: "  <gray>Strike history:</gray> <white><tracked></white>/<white><max></white> guard keys, <white><evictions></white> evicted since startup"
 status-proxy: "  <gray>Proxy:</gray> <behind> <dark_gray>|</dark_gray> <gray>Forwarded client IPs:</gray> <forwarded> <dark_gray>|</dark_gray> <gray>Trusted proxy rules:</gray> <white><trusted></white> <dark_gray>|</dark_gray> <gray>Resolved:</gray> <white><resolved></white> <dark_gray>|</dark_gray> <gray>Join denials:</gray> <white><denials></white>"
 status-end: "<dark_gray>Config generation: <generation>.</dark_gray>"

@@ -14,6 +14,7 @@ import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.antibot.EscalatingBlockStore;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.Settings;
@@ -423,6 +424,29 @@ public final class CompatRuntime {
                 metrics.adaptiveTightenings.sum(), metrics.escalatedBlocks.sum());
     }
 
+    public BuilderStatus builderStatus() {
+        Settings current = settings;
+        Settings.BuilderModeConfig builder = current.packetGuard().builderMode();
+        int active = 0;
+        if (builder.enabled()) {
+            long now = System.nanoTime();
+            for (CompatSession session : sessions) {
+                if (!session.isClosing() && session.builderActive(current, now)) {
+                    active++;
+                }
+            }
+        }
+        return new BuilderStatus(
+                builder.enabled(),
+                builder.autoDetect(),
+                builder.placeThreshold(),
+                builder.windowSeconds(),
+                builder.idleSeconds(),
+                builder.rateMultiplier(),
+                active
+        );
+    }
+
     public List<EscalatingBlockPolicy.StrikeEntry> strikeEntries() {
         return escalation.snapshot(System.currentTimeMillis());
     }
@@ -641,20 +665,42 @@ public final class CompatRuntime {
                 failPacket(session, event, "packet-rate-total", detail, true);
                 return;
             }
+            Settings.BuilderModeConfig builder = current.packetGuard().builderMode();
+            boolean placement = builder.enabled()
+                    && "PLAYER_BLOCK_PLACEMENT".equals(event.getPacketName());
+            boolean builderActive = false;
+            if (placement) {
+                long builderNow = System.nanoTime();
+                if (session.recordBuilderPlacement(current, builderNow)) {
+                    alerts.alert("builder", "alert-builder",
+                            "player", session.playerName(),
+                            "ip", session.ipKey(),
+                            "seconds", Integer.toString(builder.idleSeconds()));
+                }
+                builderActive = session.builderActive(current, builderNow);
+            }
+
             String limitKey = CompatPacketRules.rateLimitKey(event.getPacketName());
             if (limitKey != null) {
-                TokenBucket bucket = budgets.limits.get(limitKey);
+                boolean builderLimit = placement && builderActive && "use-item".equals(limitKey);
+                TokenBucket bucket = builderLimit
+                        ? budgets.builderPlaces
+                        : budgets.limits.get(limitKey);
                 if (bucket != null && !bucket.tryAcquire()) {
                     metrics.packetRateViolations.increment();
                     Settings.BucketSpec spec = current.packetGuard().rateLimits().get(limitKey);
-                    String detail = limitKey + " limit exceeded ("
-                            + trim(spec.rate() * adaptiveScale) + "/s, burst "
-                            + trim(Math.max(1.0, spec.burst() * adaptiveScale)) + ")";
+                    double effectiveScale = builderLimit
+                            ? adaptiveScale * builder.rateMultiplier()
+                            : adaptiveScale;
+                    String effectiveKey = builderLimit ? "builder-place" : limitKey;
+                    String detail = effectiveKey + " limit exceeded ("
+                            + trim(spec.rate() * effectiveScale) + "/s, burst "
+                            + trim(Math.max(1.0, spec.burst() * effectiveScale)) + ")";
                     if (!shouldKickOnRateViolation(session, current)) {
                         event.setCancelled(true);
                         return;
                     }
-                    failPacket(session, event, "packet-rate:" + limitKey, detail, true);
+                    failPacket(session, event, "packet-rate:" + effectiveKey, detail, true);
                     return;
                 }
             }

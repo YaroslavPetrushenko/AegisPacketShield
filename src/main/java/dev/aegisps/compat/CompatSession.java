@@ -1,6 +1,7 @@
 package dev.aegisps.compat;
 
 import dev.aegisps.config.Settings;
+import dev.aegisps.guard.BuilderModeTracker;
 import dev.aegisps.guard.RateViolationLevel;
 import dev.aegisps.guard.TokenBucket;
 import io.netty.channel.Channel;
@@ -31,12 +32,14 @@ final class CompatSession {
     private volatile UUID playerId;
     private volatile String playerName;
     private volatile boolean bypass;
+    private volatile boolean builderAllowed;
 
     private volatile long debugUntilNanos;
     private final AtomicInteger debugBudget = new AtomicInteger();
     private volatile Budgets budgets;
     private final Object budgetLock = new Object();
     private final RateViolationLevel rateViolationLevel = new RateViolationLevel();
+    private final BuilderModeTracker builderMode = new BuilderModeTracker();
 
     CompatSession(Channel channel, String ipKey, CompatRuntime.IpState state, CompatRuntime runtime, boolean tracked) {
         this.channel = channel;
@@ -103,6 +106,10 @@ final class CompatSession {
         boolean permitted = !packet.bypassPermission().isBlank()
                 && player.hasPermission(packet.bypassPermission());
         bypass = listed || permitted;
+        Settings.BuilderModeConfig builder = packet.builderMode();
+        builderAllowed = builder.enabled()
+                && !builder.permission().isBlank()
+                && player.hasPermission(builder.permission());
     }
 
     boolean isClosing() {
@@ -149,6 +156,16 @@ final class CompatSession {
         return rateViolationLevel.add(1, config.kickAt(),
                 config.episodeSeconds() * 1_000_000_000L,
                 config.decaySeconds() * 1_000_000_000L, nowNanos);
+    }
+
+    boolean recordBuilderPlacement(Settings settings, long nowNanos) {
+        return builderMode.recordPlacement(
+                builderAllowed, settings.packetGuard().builderMode(), nowNanos);
+    }
+
+    boolean builderActive(Settings settings, long nowNanos) {
+        return builderMode.isActive(
+                builderAllowed, settings.packetGuard().builderMode(), nowNanos);
     }
 
     FrameVerdict tryFrame(int bytes, Settings settings, long generation, double rateScale) {
@@ -198,6 +215,7 @@ final class CompatSession {
         final TokenBucket frames;
         final TokenBucket bytes;
         final TokenBucket packets;
+        final TokenBucket builderPlaces;
         final Map<String, TokenBucket> limits;
         private double appliedRateScale = 1.0;
 
@@ -208,6 +226,16 @@ final class CompatSession {
             bytes = new TokenBucket(frame.bytesPerSecond(), frame.byteBurst(), System::nanoTime);
             Settings.BucketSpec total = settings.packetGuard().total();
             packets = new TokenBucket(total.rate(), total.burst(), System::nanoTime);
+            Settings.BucketSpec useItem = settings.packetGuard().rateLimits().get("use-item");
+            if (useItem == null) {
+                useItem = new Settings.BucketSpec(1.0, 1.0);
+            }
+            double builderScale = settings.packetGuard().builderMode().rateMultiplier();
+            builderPlaces = new TokenBucket(
+                    useItem.rate() * builderScale,
+                    Math.max(1.0, useItem.burst() * builderScale),
+                    System::nanoTime
+            );
             Map<String, TokenBucket> built = new HashMap<>();
             for (Map.Entry<String, Settings.BucketSpec> entry : settings.packetGuard().rateLimits().entrySet()) {
                 Settings.BucketSpec spec = entry.getValue();
@@ -229,6 +257,13 @@ final class CompatSession {
             Settings.BucketSpec total = settings.packetGuard().total();
             packets.reconfigure(total.rate() * rateScale,
                     Math.max(1.0, total.burst() * rateScale));
+            Settings.BucketSpec useItem = settings.packetGuard().rateLimits().get("use-item");
+            if (useItem != null) {
+                double builderScale = rateScale
+                        * settings.packetGuard().builderMode().rateMultiplier();
+                builderPlaces.reconfigure(useItem.rate() * builderScale,
+                        Math.max(1.0, useItem.burst() * builderScale));
+            }
             for (Map.Entry<String, TokenBucket> entry : limits.entrySet()) {
                 Settings.BucketSpec spec = settings.packetGuard().rateLimits().get(entry.getKey());
                 if (spec != null) {

@@ -4,10 +4,11 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.27.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds command and tab-completion content rules; live-tested on Paper 1.21.1 native |
-| 2.27.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; command/tab rules live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
-| 2.26.0 | Same supported cores as 2.27.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
-| 2.25.0 | Same supported cores as 2.27.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
+| 2.28.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds builder/printer mode with manual permission, bounded auto-detection and use-item cap multiplier; live-tested on Paper 1.21.1 native |
+| 2.28.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; builder mode live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
+| 2.27.0 | Same supported cores as 2.28.0 | Superseded; command/tab content rules, but no builder/printer mode |
+| 2.26.0 | Same supported cores as 2.28.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
+| 2.25.0 | Same supported cores as 2.28.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
 | 2.24.0 | Same supported cores as 2.25.0 | Superseded; packet-count VL let a lag burst add several VL and cause a false kick |
 | 2.23.0 | Same supported cores as 2.24.0 | Superseded; rate violations kick on first excess packet/frame |
 | 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
@@ -376,6 +377,31 @@ command-rule-only release did not re-run 26.x or Purpur and does not change
 packet, frame, VL, adaptive-rate, strike, proxy or alert-journal semantics from
 2.26.0.
 
+Version 2.28.0 adds builder/printer mode under `packet-guard.builder-mode`.
+Manual mode requires the new `aegisps.builder` permission (default false, not
+inherited from `aegisps.admin`). Auto-detection activates after
+`place-threshold` block-placement packets inside `window-seconds` and stays
+active for `idle-seconds` after the last placement. While active, only the
+per-session `use-item` token bucket is multiplied by `rate-multiplier`
+(default 4.0, range 1.0–20.0); total-packet, frame, byte, payload and
+command/tab limits stay enforced, and adaptive pressure still scales the
+builder bucket down. Automatic activation emits one `builder` alert;
+`/aps status` and `builderStatus()` expose active session counts.
+
+**115 unit tests** pass (8 new). **24/24 live checks** pass on the final build:
+12/12 on Paper 1.21.1 native and 12/12 on Paper 1.21.1 forced onto PacketEvents
+2.15.1. Live tests used a 3-placement threshold, 2 s idle expiry and
+`use-item: { rate: 0.0001, burst: 2 }` with `rate-multiplier: 4.0` to prove both
+relaxation and the cap. Each run verified zero active sessions initially, auto
+activation after six real `block_place` packets with zero rate violations and an
+active-session count of 1, a bounded overflow producing 16 rate violations while
+the client stayed connected in one VL episode, one `builder` alert with the real
+player name, idle expiry to zero active sessions, clean shutdown and no plugin
+errors. This builder-mode-only release did not re-run 26.x or Purpur and does
+not change other semantics from 2.27.0. Builder mode is a bounded relaxation,
+not a bypass; auto-detection can be triggered by a malicious builder and the
+multiplier is configurable.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
@@ -444,3 +470,7 @@ coordinated release before public disclosure.
   kick-on-match rules, not an anti-cheat; broad prefixes/substrings can affect legitimate commands
   or tab completion. Keep `aegisps.bypass`/`bypass-players` limited to trusted operators, and do not
   add `/execute` or short generic patterns unless your server's command policy requires them.
+- Grant `aegisps.builder` only to trusted builders. Review `rate-multiplier`, `place-threshold`,
+  `window-seconds` and `idle-seconds` before enabling auto-detection broadly; a malicious builder
+  can trigger auto mode, gaining the configured multiplier on `use-item` during the idle window
+  while all other limits stay active. Set `auto-detect: false` to require the permission only.

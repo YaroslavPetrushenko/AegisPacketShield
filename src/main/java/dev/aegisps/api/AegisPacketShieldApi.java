@@ -62,6 +62,15 @@ public interface AegisPacketShieldApi {
     AntiBotStatus antiBotStatus();
 
     /**
+     * Builder/printer mode configuration and currently active session count.
+     * Manual permission holders and automatically detected builders are both
+     * counted. Added in 2.28.0.
+     */
+    default BuilderStatus builderStatus() {
+        return BuilderStatus.inactive();
+    }
+
+    /**
      * Active escalating-block strike entries, ordered by strike count (highest
      * first) and then by last-offense recency. Expired entries are excluded.
      * Added in 2.15.0.

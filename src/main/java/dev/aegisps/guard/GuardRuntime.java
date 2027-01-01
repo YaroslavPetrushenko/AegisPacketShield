@@ -5,6 +5,7 @@ import dev.aegisps.alert.AlertService;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.antibot.EscalatingBlockStore;
@@ -108,6 +109,29 @@ public final class GuardRuntime {
                 guard.adaptiveScale(),
                 metrics.adaptiveTightenings.sum(),
                 metrics.escalatedBlocks.sum());
+    }
+
+    public BuilderStatus builderStatus() {
+        Settings current = guard.settings();
+        Settings.BuilderModeConfig builder = current.packetGuard().builderMode();
+        int active = 0;
+        if (builder.enabled()) {
+            long now = System.nanoTime();
+            for (ConnectionSession session : sessions) {
+                if (!session.isClosing() && session.builderActive(current, now)) {
+                    active++;
+                }
+            }
+        }
+        return new BuilderStatus(
+                builder.enabled(),
+                builder.autoDetect(),
+                builder.placeThreshold(),
+                builder.windowSeconds(),
+                builder.idleSeconds(),
+                builder.rateMultiplier(),
+                active
+        );
     }
 
     public List<EscalatingBlockPolicy.StrikeEntry> strikeEntries() {

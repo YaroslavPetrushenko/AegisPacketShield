@@ -69,17 +69,39 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
             return;
         }
 
+        Settings.BuilderModeConfig builder = settings.packetGuard().builderMode();
+        boolean placement = builder.enabled()
+                && "ServerboundUseItemOnPacket".equals(PacketInspector.baseName(packetName));
+        boolean builderActive = false;
+        if (placement) {
+            long builderNow = System.nanoTime();
+            if (session.recordBuilderPlacement(settings, builderNow)) {
+                runtime.alerts().alert("builder", "alert-builder",
+                        "player", session.playerName(),
+                        "ip", session.ipKey(),
+                        "seconds", Integer.toString(builder.idleSeconds()));
+            }
+            builderActive = session.builderActive(settings, builderNow);
+        }
+
         String limitKey = PacketInspector.rateLimitKey(packetName);
         if (limitKey != null) {
-            TokenBucket bucket = budgets.limits.get(limitKey);
+            boolean builderLimit = placement && builderActive && "use-item".equals(limitKey);
+            TokenBucket bucket = builderLimit
+                    ? budgets.builderPlaces
+                    : budgets.limits.get(limitKey);
             if (bucket != null && !bucket.tryAcquire()) {
                 metrics.packetRateViolations.increment();
                 Settings.BucketSpec spec = settings.packetGuard().rateLimits().get(limitKey);
-                String detail = limitKey + " limit exceeded ("
-                        + trim(spec.rate() * adaptiveScale) + "/s, burst "
-                        + trim(Math.max(1.0, spec.burst() * adaptiveScale)) + ")";
+                double effectiveScale = builderLimit
+                        ? adaptiveScale * builder.rateMultiplier()
+                        : adaptiveScale;
+                String effectiveKey = builderLimit ? "builder-place" : limitKey;
+                String detail = effectiveKey + " limit exceeded ("
+                        + trim(spec.rate() * effectiveScale) + "/s, burst "
+                        + trim(Math.max(1.0, spec.burst() * effectiveScale)) + ")";
                 if (shouldKickOnRateViolation(settings)) {
-                    fail(msg, "packet-rate:" + limitKey, detail);
+                    fail(msg, "packet-rate:" + effectiveKey, detail);
                 } else {
                     ReferenceCountUtil.release(msg);
                 }

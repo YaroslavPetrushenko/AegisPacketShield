@@ -64,6 +64,16 @@ public record Settings(
             List.of("targetoffset", "for(", "^(")
     );
 
+    private static final BuilderModeConfig DEFAULT_BUILDER_MODE = new BuilderModeConfig(
+            true,
+            "aegisps.builder",
+            true,
+            10,
+            2,
+            30,
+            4.0
+    );
+
     public Settings {
         connectionGuard = java.util.Objects.requireNonNull(connectionGuard, "connectionGuard");
         proxy = java.util.Objects.requireNonNull(proxy, "proxy");
@@ -270,6 +280,21 @@ public record Settings(
         } else {
             commandRules = DEFAULT_COMMAND_RULES;
         }
+        BuilderModeConfig builderMode;
+        if (root.contains("packet-guard.builder-mode")) {
+            Reader builder = root.section("packet-guard.builder-mode");
+            builderMode = new BuilderModeConfig(
+                    builder.bool("enabled"),
+                    builder.nonEmptyString("permission"),
+                    builder.bool("auto-detect"),
+                    builder.integerRange("place-threshold", 1, 1000),
+                    builder.integerRange("window-seconds", 1, 3600),
+                    builder.integerRange("idle-seconds", 1, 3600),
+                    builder.positiveDouble("rate-multiplier", 20.0, 1.0)
+            );
+        } else {
+            builderMode = DEFAULT_BUILDER_MODE;
+        }
         PacketGuardConfig packets = new PacketGuardConfig(
                 root.bool("packet-guard.enabled"),
                 bypassPermission,
@@ -279,7 +304,8 @@ public record Settings(
                 Collections.unmodifiableMap(limits),
                 payloadLimits,
                 rateViolation,
-                commandRules
+                commandRules,
+                builderMode
         );
 
         double alertCooldown = root.decimalRange("alerts.cooldown-seconds", 0.0, 3_600.0);
@@ -493,7 +519,8 @@ public record Settings(
             Map<String, BucketSpec> rateLimits,
             PayloadLimits payloadLimits,
             RateViolationConfig rateViolation,
-            CommandRulesConfig commandRules
+            CommandRulesConfig commandRules,
+            BuilderModeConfig builderMode
     ) {
     }
 
@@ -510,6 +537,17 @@ public record Settings(
             List<String> blockedCommandPrefixes,
             List<String> blockedTabPrefixes,
             List<String> blockedTabSubstrings
+    ) {
+    }
+
+    public record BuilderModeConfig(
+            boolean enabled,
+            String permission,
+            boolean autoDetect,
+            int placeThreshold,
+            int windowSeconds,
+            int idleSeconds,
+            double rateMultiplier
     ) {
     }
 

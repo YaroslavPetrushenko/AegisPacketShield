@@ -1,4 +1,4 @@
-# AegisPacketShield 2.27.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
+# AegisPacketShield 2.28.0 - connection and packet protection for Minecraft 1.21.x and 26.x.
 # Every value is validated at load time. On error the plugin refuses to start
 # (or rejects /aps reload) instead of running with invalid limits.
 # See README.md for the full guide and limitations.
@@ -179,6 +179,19 @@ packet-guard:
       - "targetoffset"
       - "for("
       - "^("
+  # Builder/printer mode. The player gets a bounded higher use-item bucket
+  # (rate/burst multiplied by rate-multiplier) while total-packet, frame, byte,
+  # payload and command limits stay active. Manual mode comes from the
+  # permission; optional auto-detect activates after place-threshold block
+  # placements within window-seconds and ends after idle-seconds without one.
+  builder-mode:
+    enabled: true
+    permission: "aegisps.builder"
+    auto-detect: true
+    place-threshold: 10
+    window-seconds: 2
+    idle-seconds: 30
+    rate-multiplier: 4.0
   # Format: check_name: { rate: packets/sec, burst: bucket capacity }
   # burst is the maximum immediate spike; it must be at least 1.
   rate-limits:

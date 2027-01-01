@@ -51,5 +51,18 @@ class AdaptiveSessionBudgetTest {
             bytePermits++;
         }
         assertTrue(bytePermits < 10, "scaled byte bucket must reject a large burst");
+
+        ConnectionSession.Budgets fullBuilder = new ConnectionSession.Budgets(8L, settings);
+        int fullBuilderBurst = consume(fullBuilder.builderPlaces, 200);
+        assertTrue(fullBuilderBurst >= 90 && fullBuilderBurst <= 110,
+                "builder bucket burst should be use-item burst 25 x 4 = about 100, got "
+                        + fullBuilderBurst);
+
+        ConnectionSession.Budgets scaledBuilder = new ConnectionSession.Budgets(9L, settings);
+        scaledBuilder.applyAdaptiveScale(settings, 0.25);
+        int scaledBuilderBurst = consume(scaledBuilder.builderPlaces, 200);
+        assertTrue(scaledBuilderBurst >= 20 && scaledBuilderBurst <= 30,
+                "adaptive scale must also shrink the builder bucket to about 25, got "
+                        + scaledBuilderBurst);
     }
 }

@@ -3,6 +3,7 @@ package dev.aegisps;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.guard.GuardMetrics;
@@ -35,6 +36,8 @@ public interface RuntimeHandle {
     boolean unblockIp(String ipKey);
 
     AntiBotStatus antiBotStatus();
+
+    BuilderStatus builderStatus();
 
     List<EscalatingBlockPolicy.StrikeEntry> strikeEntries();
 

@@ -66,6 +66,13 @@ class SettingsTest {
         assertFalse(settings.packetGuard().commandRules().blockedCommandPrefixes().contains("/execute"));
         assertTrue(settings.packetGuard().commandRules().blockedTabPrefixes().contains("//to"));
         assertTrue(settings.packetGuard().commandRules().blockedTabSubstrings().contains("targetoffset"));
+        assertTrue(settings.packetGuard().builderMode().enabled());
+        assertEquals("aegisps.builder", settings.packetGuard().builderMode().permission());
+        assertTrue(settings.packetGuard().builderMode().autoDetect());
+        assertEquals(10, settings.packetGuard().builderMode().placeThreshold());
+        assertEquals(2, settings.packetGuard().builderMode().windowSeconds());
+        assertEquals(30, settings.packetGuard().builderMode().idleSeconds());
+        assertEquals(4.0, settings.packetGuard().builderMode().rateMultiplier());
         assertEquals(5.0, settings.alerts().cooldownSeconds());
         assertEquals("", settings.alerts().webhookUrl());
         assertTrue(settings.alerts().historyEnabled());
@@ -195,6 +202,64 @@ class SettingsTest {
                         "      - \"//to\"\n", "      - \"   \"\n"))));
         assertTrue(tab.getMessage().contains(
                 "packet-guard.command-rules.blocked-tab-prefixes"));
+    }
+
+    @Test
+    void legacyBuilderModeUsesDefaults() throws Exception {
+        String legacy = bundledConfig()
+                .replaceAll("(?ms)^  builder-mode:\\s*\\n.*?(?=^  # Format: check_name)", "");
+        assertFalse(legacy.contains("builder-mode:"));
+        Settings settings = Settings.load(yaml(legacy));
+        Settings.BuilderModeConfig builder = settings.packetGuard().builderMode();
+        assertTrue(builder.enabled());
+        assertEquals("aegisps.builder", builder.permission());
+        assertTrue(builder.autoDetect());
+        assertEquals(10, builder.placeThreshold());
+        assertEquals(2, builder.windowSeconds());
+        assertEquals(30, builder.idleSeconds());
+        assertEquals(4.0, builder.rateMultiplier());
+    }
+
+    @Test
+    void parsesBuilderModeValues() throws Exception {
+        String config = bundledConfig().replaceAll(
+                "(?ms)^  builder-mode:\\s*\\n.*?(?=^  # Format: check_name)",
+                "  builder-mode:\n"
+                        + "    enabled: false\n"
+                        + "    permission: \"custom.builder\"\n"
+                        + "    auto-detect: false\n"
+                        + "    place-threshold: 5\n"
+                        + "    window-seconds: 4\n"
+                        + "    idle-seconds: 12\n"
+                        + "    rate-multiplier: 2.5\n");
+        Settings settings = Settings.load(yaml(config));
+        Settings.BuilderModeConfig builder = settings.packetGuard().builderMode();
+        assertFalse(builder.enabled());
+        assertEquals("custom.builder", builder.permission());
+        assertFalse(builder.autoDetect());
+        assertEquals(5, builder.placeThreshold());
+        assertEquals(4, builder.windowSeconds());
+        assertEquals(12, builder.idleSeconds());
+        assertEquals(2.5, builder.rateMultiplier());
+    }
+
+    @Test
+    void rejectsInvalidBuilderModeValues() throws Exception {
+        String config = bundledConfig();
+        Settings.SettingsException threshold = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    place-threshold: 10", "    place-threshold: 0"))));
+        assertTrue(threshold.getMessage().contains("packet-guard.builder-mode.place-threshold"));
+
+        Settings.SettingsException multiplier = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    rate-multiplier: 4.0", "    rate-multiplier: 0.5"))));
+        assertTrue(multiplier.getMessage().contains("packet-guard.builder-mode.rate-multiplier"));
+
+        Settings.SettingsException permission = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace(
+                        "    permission: \"aegisps.builder\"", "    permission: \"\""))));
+        assertTrue(permission.getMessage().contains("packet-guard.builder-mode.permission"));
     }
 
     @Test

@@ -6,6 +6,7 @@ import dev.aegisps.alert.AlertRecord;
 import dev.aegisps.antibot.EscalatingBlockPolicy;
 import dev.aegisps.api.AntiBotStatus;
 import dev.aegisps.api.BlocklistStatus;
+import dev.aegisps.api.BuilderStatus;
 import dev.aegisps.api.ProxyStatus;
 import dev.aegisps.api.ViolationRecord;
 import dev.aegisps.config.MessageService;
@@ -174,6 +175,12 @@ public final class AegisCommand implements CommandExecutor, TabCompleter {
                 "scale", Integer.toString(antiBot.rateScalePercent()),
                 "tightenings", Long.toString(antiBot.adaptiveTightenings()),
                 "escalated", Long.toString(antiBot.escalatedBlocks()));
+        BuilderStatus builder = runtime.builderStatus();
+        sendPlain(sender, "status-builder",
+                "state", messages.raw(builder.enabled() ? "enabled-word" : "disabled-word"),
+                "auto", messages.raw(builder.autoDetect() ? "enabled-word" : "disabled-word"),
+                "active", Integer.toString(builder.activeSessions()),
+                "multiplier", Integer.toString((int) Math.round(builder.rateMultiplier() * 100.0)));
         sendPlain(sender, "status-strikes",
                 "tracked", Integer.toString(runtime.trackedStrikeEntries()),
                 "max", Integer.toString(settings.antiBot().maxStrikeEntries()),
