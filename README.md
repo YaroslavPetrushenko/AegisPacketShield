@@ -7,9 +7,9 @@
 
 ![AegisPacketShield banner](assets/banner.png)
 
-**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.x on Paper, Purpur, Folia, Spigot and Bukkit-based servers.**
+**Application-layer anti-DDoS and packet-exploit protection for Minecraft 1.21.x and 26.x on Paper, Purpur, Folia, Spigot, Bukkit-based servers and Arclight NeoForge hybrid servers.**
 
-AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. Both runtimes enforce pre-zlib frame caps. **Paper and Folia** use the zero-dependency native Netty runtime; **Spigot, Purpur and Bukkit-based servers** use the PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once. Paper/Folia can also use compatibility mode with `runtime-mode: packetevents` or fall back to it when PacketEvents is installed.
+AegisPacketShield rejects abusive connections, rate-limits packets, validates payloads and keeps a persistent IP blocklist. Both runtimes enforce pre-zlib frame caps. **Paper and Folia** use the zero-dependency native Netty runtime; **Spigot, Purpur, Bukkit-based servers and Arclight NeoForge hybrid** use the PacketEvents compatibility runtime — install the free [PacketEvents](https://modrinth.com/plugin/packetevents) plugin once. Paper/Folia can also use compatibility mode with `runtime-mode: packetevents` or fall back to it when PacketEvents is installed.
 
 An **adaptive anti-bot** layer reacts to global-bucket pressure by tightening per-IP handshake and per-session frame/byte/packet budgets, then recovers after calm; repeat auto-blocks for the same IP escalate up to a configurable cap.
 
@@ -21,7 +21,7 @@ It is an independent, modern alternative to classic packet guards such as LPX An
 
 | | Native runtime | PacketEvents compatibility runtime |
 |---|---|---|
-| Server | Paper/Folia 1.21.x and 26.x (native tested on 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and Paper 26.2–26.4.1 / Folia 26.2–26.3) | Spigot, Purpur and Bukkit-based servers on 1.21.x/26.x; optional fallback for Paper/Folia |
+| Server | Paper/Folia 1.21.x and 26.x (native tested on 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2 and Paper 26.2–26.4.1 / Folia 26.2–26.3) | Spigot, Purpur, Bukkit-based servers and Arclight NeoForge hybrid on 1.21.x/26.x; optional fallback for Paper/Folia |
 | Extra plugin | None | [PacketEvents](https://modrinth.com/plugin/packetevents) 2.15.1+ |
 | How selected | `runtime-mode: auto` on Paper/Folia, or `native` | `runtime-mode: auto` on other cores, native fallback, or `packetevents` |
 | Connection admission | Before Minecraft creates a decoder/player object | On the first inbound handshake packet, before login/authentication |
@@ -65,11 +65,18 @@ If native mode cannot install its hook on Paper/Folia, `auto` falls back to the 
 |---|---|---|---|---|---|---|
 | Paper | ✅ tested | ✅ tested | ✅ tested | ✅ tested | ✅ tested | Native Netty on all listed versions; no PacketEvents needed |
 | Spigot | ✅ tested | not in automated matrix | not in automated matrix | ✅ tested | ✅ tested | PacketEvents |
+| Arclight NeoForge hybrid | ✅ tested (11/11 smoke, real NeoForge client) | not tested | not tested | not tested | not tested | PacketEvents; install PacketEvents 2.15.1+; auto mode selects `packetevents-compat` |
 | Folia | not tested | not tested | not tested | ✅ tested | ✅ tested | Native Netty on tested versions; PacketEvents fallback |
 | Purpur | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
 | Bukkit-based forks | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | via PacketEvents | PacketEvents; not individually in the automated matrix |
 
 Historical 2.0.0 compatibility smoke coverage: startup, lifecycle, in-game join, payload violation kick, handshake-flood auto-block, `/aps unbanip`, `/aps status`, `/aps reload` on Paper 1.21.1 native (**11/11**), Paper 1.21.1 PacketEvents (**12/12**), Paper 1.21.4/1.21.8/1.21.11 (**12/12** each), Paper 26.1.2 with Java 25 (**12/12**), Spigot 1.21.1/1.21.11 (**12/12** each) and Spigot 26.1.2 with Java 25 (**12/12**). The dedicated PacketEvents payload suite passed **10/10** on Paper 1.21.11, Paper 26.1.2, Spigot 1.21.11 and Spigot 26.1.2.
+
+### Arclight NeoForge hybrid (Bukkit/Spigot API + NeoForge)
+
+Arclight **NeoForge 1.21.1-1.0.1** (`arclight-1.21.1-1.0.1-8ec9529`, NeoForge 21.1.192) is a supported hybrid core through the PacketEvents compatibility runtime. Install Java 21, [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) and `AegisPacketShield-2.31.0.jar`. Leave `runtime-mode: auto` (or set `packetevents`): Aegis selects `packetevents-compat` because Arclight is not Paper/Folia; do not force `native` on this core. Use a compatible NeoForge client.
+
+The 2.31.0 jar passed **11/11** Arclight smoke checks on a fresh instance with Create 6.0.6 loaded and third-party Bukkit plugins removed: Arclight/NeoForge banner and mod load; PacketEvents 2.15.1 enabled; Aegis initialized in `packetevents-compat` (not native) mode; `aps status` returned the `Item guard: enabled | Policy: structural` line; a real NeoForge client (`CreateAeronautical`, offline test account) joined and reached `joined the game`; Aegis bound the session (`Online: 1 | Active sessions: 1`); PacketEvents inspected play packets on the hybrid pipeline (28 → 31 packets, zero errors); shutdown exited 0; and the log had no Aegis/PacketEvents errors. The only ignored log noise was the unrelated PacketEvents update-check HTTP 403. This smoke covers startup, lifecycle, real client join, session binding, packet inspection and clean shutdown; it did not rerun the full hostile item/NBT payload matrix on Arclight. A vanilla-only protocol client did not complete NeoForge configuration in this test, so use a matching NeoForge client.
 
 Version 2.3.0 makes native Netty auto-selected on Paper/Folia without PacketEvents. Live smoke on this build passed **12/12** on native Paper 1.21.1, 1.21.4, 1.21.8, 1.21.11 and 26.1.2, and on native Folia 1.21.11 and 26.1.2. Native packet probes passed **12/12** on Folia 1.21.11 and 26.1.2 (command rate, edit-book pages, custom payload and client-brand checks). Folia 1.21.11 with PacketEvents installed passed **11/11** with native selected; Spigot 1.21.11 auto-selected compatibility and passed **11/11**. Version 2.1.0 smoke and 2.2.0 decompression-bomb coverage remain valid; 32 unit tests pass. Paper 26.4 with Java 25 passed that earlier startup/enable smoke; 2.8.0–2.10.1 later extended live coverage to 26.2–26.4.1 below.
 
@@ -136,6 +143,15 @@ Server jar hashes, test-client details, the full check list and scope limits are
 If PacketEvents is missing, the plugin disables itself and tells you to install it. `api-version: 1.21` and `softdepend: [packetevents]` are set in `plugin.yml`.
 
 Spigot 1.21.11 was validated with Java 21 and PacketEvents 2.15.1. Paper/Folia can force this runtime with `runtime-mode: packetevents`, or fall back to it if native startup fails. PacketEvents must support your exact server build.
+
+### Arclight NeoForge hybrid 1.21.1
+
+1. Install Java 21 and a matching NeoForge client; the tested server was Arclight NeoForge 1.21.1-1.0.1 with NeoForge 21.1.192.
+2. Put [PacketEvents 2.15.1+](https://modrinth.com/plugin/packetevents) and `AegisPacketShield-2.31.0.jar` into `plugins/`.
+3. Keep `runtime-mode: auto` (or set `packetevents`) and restart. The startup log must say `initialized the PacketEvents compatibility runtime on Arclight 1.21.1`; Aegis does not install its native Netty hook on Arclight.
+4. Confirm `aps status` shows `Online`/`Active sessions` for a joined player and `Item guard: enabled | Policy: structural` in the protection status.
+
+See the hybrid compatibility section above for the exact 11/11 smoke scope.
 
 ## Commands
 
@@ -421,6 +437,7 @@ Version 2.31.0 adds the item/NBT decode guard, closing comparison gap G1. On the
 - This is **application-layer (L7 / Minecraft) protection**. It cannot stop volumetric L3/L4 DDoS (UDP/SYN floods, link saturation). Use your host's firewall/scrubbing or a protected proxy for that.
 - **Native Paper/Folia** rejects connections before Minecraft creates a decoder, validates compressed and declared decompressed frame sizes before zlib, checks decompressed frames before packet decoding, and places the item-packet raw cap/policy guard after decompression and immediately before the packet decoder. **PacketEvents mode** admits connections on the first inbound handshake packet, validates zlib frames before decompression on the supported compression paths, and checks packets after decompression, so rejected clients have already received a minimal Netty/Minecraft pipeline; its item raw cap/policy runs before Aegis constructs any item wrapper. It is not equivalent to a network firewall.
 - **The item/NBT guard is a bounded structural defense, not a full NBT audit or item-content allowlist.** In the default `structural` policy, packets under `max-item-packet-bytes` still reach the vanilla/PacketEvents decoder before the recursive post-decode budgets run; raise the raw cap only after measuring latency, and use `creative`/`all` only when you accept their documented ghosting trade-offs. The guard inspects serverbound creative-slot and container-click item payloads; it does not inspect all outbound or plugin-defined item channels, and it is bypassed by `aegisps.bypass`/`bypass-players` like the rest of packet-guard. G1 live tests used Paper 1.21.1 native and forced PacketEvents 2.15.1; Paper 26.4.1 decoder/component class shapes were inspected and their accessor paths unit-tested, but 26.x and Purpur were not live-rerun for this release.
+- **Arclight NeoForge hybrid is supported through PacketEvents compatibility mode only.** Native Netty injection targets Paper/Folia and is not used on Arclight. The tested stack is Arclight NeoForge 1.21.1-1.0.1 + NeoForge 21.1.192 + PacketEvents 2.15.1 + Aegis 2.31.0 with Create 6.0.6; the 11/11 smoke covered startup, real NeoForge client join, session binding, play-packet inspection, status commands and clean shutdown. The full G1 hostile item/NBT matrix and 26.x Arclight were not rerun, and a vanilla-only protocol client did not complete NeoForge configuration in this test; use a matching NeoForge client. PacketEvents must support the exact Arclight/NeoForge build.
 - Packet payload checks in compatibility mode depend on PacketEvents wrappers and library support for that server version. A wrapper failure fails open with a rate-limited warning while packet-rate and packet-size limits stay active. Payload-check coverage on future server versions is best-effort until PacketEvents adds mappings.
 - A distributed low-and-slow attack below configured thresholds looks like normal traffic to counters. Tune thresholds and keep upstream protection.
 - Adaptive anti-bot is pressure-based, not a CAPTCHA or behavioural bot detector. A burst of legitimate reconnects can temporarily tighten limits for everyone; a botnet that stays below global thresholds can still look like normal traffic. Tune `min-rate-scale`, `saturation-points` and `recovery-seconds` on staging. Escalating-block history is persisted in `block-strikes.yml` and expires after `block-memory-seconds`; `max-strike-entries` evicts the oldest guard keys when the map/file is too large, and a manual unban clears a key. A hard crash before the next maintenance/shutdown flush can lose the newest strike update.

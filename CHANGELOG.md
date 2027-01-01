@@ -88,6 +88,15 @@ All notable changes to AegisPacketShield are documented here. The format follows
 - This item/network-policy release did not re-run 26.x or Purpur live; 26.4.1
   decoder/component class shapes were inspected and their reflection paths
   unit-tested. The remaining open comparison gaps are P1/P2 (G7–G17).
+- **Hybrid-core smoke on the released 2.31.0 jar:** Arclight NeoForge
+  1.21.1-1.0.1 (NeoForge 21.1.192, Create 6.0.6, PacketEvents 2.15.1) passed
+  11/11 checks with Aegis in `packetevents-compat` mode: real NeoForge client
+  join, session binding (`Online: 1`, `Active sessions: 1`), play packets
+  inspected (28 → 31), `Item guard:` status, clean shutdown and no
+  Aegis/PacketEvents errors. Scope: startup/lifecycle/play-pipeline only; the
+  full hostile G1 payload matrix was not rerun on Arclight, and a vanilla-only
+  protocol client did not complete NeoForge configuration (use a matching
+  NeoForge client).
 
 ### Notes
 

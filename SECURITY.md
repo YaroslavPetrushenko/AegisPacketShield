@@ -5,7 +5,7 @@
 | Version | Supported server | Status |
 |---|---|---|
 | 2.31.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; item/NBT decode guard with pre-decode raw cap/policy and recursive post-decode budgets; live-tested on Paper 1.21.1 native |
-| 2.31.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; item/NBT decode guard and decode policy live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
+| 2.31.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, Arclight NeoForge 1.21.1 hybrid (smoke-tested), plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; item/NBT decode guard and decode policy live-tested on Paper 1.21.1 with PacketEvents 2.15.1; Arclight hybrid smoke passed 11/11 with a real NeoForge client |
 | 2.30.0 | Same supported cores as 2.31.0 | Superseded; per-family VL policies, but no item/NBT decode guard |
 | 2.29.0 | Same supported cores as 2.31.0 | Superseded; shared session VL, Bedrock profile only |
 | 2.28.0 | Same supported cores as 2.31.0 | Superseded; builder/printer mode, but no Geyser/Floodgate Bedrock profile |
@@ -496,6 +496,21 @@ and PacketEvents 62.42/79.13 ms. 26.x/Purpur were not live-rerun for
 this release; Paper 26.4.1 decoder/component class shapes were inspected and
 their reflection paths unit-tested. No generated images were uploaded to
 Modrinth; the description remains text-only.
+
+**Arclight NeoForge hybrid smoke:** the released 2.31.0 jar was additionally
+checked on Arclight NeoForge 1.21.1-1.0.1 (`arclight-1.21.1-1.0.1-8ec9529`,
+NeoForge 21.1.192) with PacketEvents 2.15.1 and Create 6.0.6 loaded. Aegis
+auto-selected `packetevents-compat` (no native Netty hook) and passed **11/11**
+checks: Arclight/NeoForge load, PacketEvents load, compatibility mode, status
+`Item guard:` line, a real NeoForge client (`CreateAeronautical`) joined,
+session binding (`Online: 1 | Active sessions: 1`), play packets inspected
+(28 → 31), packet counter increase, clean shutdown exit 0, no Aegis/
+PacketEvents errors (unrelated PacketEvents update-check HTTP 403 ignored), and
+the server join log. This smoke covered startup/lifecycle, real client join,
+session binding, play-packet inspection and clean shutdown; it did not rerun
+the full hostile item/NBT payload matrix on Arclight. A vanilla-only protocol
+client did not complete NeoForge configuration in this test; use a compatible
+NeoForge client. Native injection is Paper/Folia-only.
 
 ## Reporting a vulnerability
 
