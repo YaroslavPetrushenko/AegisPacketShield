@@ -28,6 +28,7 @@ import dev.aegisps.proxy.ProxyAddressResolver;
 import dev.aegisps.util.IpUtils;
 import dev.aegisps.util.ServerScheduling;
 import dev.aegisps.util.BedrockDetector;
+import dev.aegisps.util.PunishCommands;
 import dev.aegisps.util.TimeFormat;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -614,6 +615,7 @@ public final class CompatRuntime {
             }
 
             Settings current = settings;
+            Settings.RateViolationConfig rateConfig = current.packetGuard().rateViolation();
             int size = event.getByteBuf() instanceof ByteBuf buffer ? buffer.readableBytes() : 0;
             long now = clock.getAsLong();
             if (current.frameGuard().enabled()) {
@@ -634,22 +636,26 @@ public final class CompatRuntime {
                         metrics.frameViolations.increment();
                         String detail = "frame rate exceeded ("
                                 + trim(current.frameGuard().framesPerSecond() * budgetScale) + "/s)";
-                        if (!shouldKickOnRateViolation(session, current)) {
+                        Settings.RateFamilyPolicy policy = rateConfig.familyPolicies().get("frame-rate");
+                        if (!shouldKickOnRateViolation(session, rateConfig, "frame-rate", policy)) {
                             event.setCancelled(true);
                             return;
                         }
-                        failPacket(session, event, "frame-rate", detail, false);
+                        failPacket(session, event, "frame-rate", detail, false,
+                                policy == null ? "" : policy.punishCommand());
                         return;
                     }
                     case BYTE_RATE -> {
                         metrics.frameViolations.increment();
                         String detail = "receive speed exceeded ("
                                 + trim(current.frameGuard().bytesPerSecond() * budgetScale) + " B/s)";
-                        if (!shouldKickOnRateViolation(session, current)) {
+                        Settings.RateFamilyPolicy policy = rateConfig.familyPolicies().get("frame-bytes");
+                        if (!shouldKickOnRateViolation(session, rateConfig, "frame-bytes", policy)) {
                             event.setCancelled(true);
                             return;
                         }
-                        failPacket(session, event, "frame-bytes", detail, false);
+                        failPacket(session, event, "frame-bytes", detail, false,
+                                policy == null ? "" : policy.punishCommand());
                         return;
                     }
                     case ALLOW -> {
@@ -676,15 +682,17 @@ public final class CompatRuntime {
             CompatSession.Budgets budgets = session.budgets(current, generation);
             double budgetScale = adaptive.scale() * session.bedrockMultiplier(current);
             budgets.applyAdaptiveScale(current, budgetScale);
-            if (!budgets.packets.tryAcquire()) {
+            Settings.RateFamilyPolicy totalPolicy = rateConfig.familyPolicies().get("total");
+            if ((totalPolicy == null || totalPolicy.enabled()) && !budgets.packets.tryAcquire()) {
                 metrics.packetRateViolations.increment();
                 String detail = "total packet limit exceeded ("
                         + trim(current.packetGuard().total().rate() * budgetScale) + "/s)";
-                if (!shouldKickOnRateViolation(session, current)) {
+                if (!shouldKickOnRateViolation(session, rateConfig, "total", totalPolicy)) {
                     event.setCancelled(true);
                     return;
                 }
-                failPacket(session, event, "packet-rate-total", detail, true);
+                failPacket(session, event, "packet-rate-total", detail, true,
+                        totalPolicy == null ? "" : totalPolicy.punishCommand());
                 return;
             }
             Settings.BuilderModeConfig builder = current.packetGuard().builderMode();
@@ -705,10 +713,13 @@ public final class CompatRuntime {
             String limitKey = CompatPacketRules.rateLimitKey(event.getPacketName());
             if (limitKey != null) {
                 boolean builderLimit = placement && builderActive && "use-item".equals(limitKey);
+                String policyFamily = builderLimit ? "use-item" : limitKey;
+                Settings.RateFamilyPolicy policy = rateConfig.familyPolicies().get(policyFamily);
                 TokenBucket bucket = builderLimit
                         ? budgets.builderPlaces
                         : budgets.limits.get(limitKey);
-                if (bucket != null && !bucket.tryAcquire()) {
+                if ((policy == null || policy.enabled())
+                        && bucket != null && !bucket.tryAcquire()) {
                     metrics.packetRateViolations.increment();
                     Settings.BucketSpec spec = current.packetGuard().rateLimits().get(limitKey);
                     double effectiveScale = builderLimit
@@ -718,11 +729,12 @@ public final class CompatRuntime {
                     String detail = effectiveKey + " limit exceeded ("
                             + trim(spec.rate() * effectiveScale) + "/s, burst "
                             + trim(Math.max(1.0, spec.burst() * effectiveScale)) + ")";
-                    if (!shouldKickOnRateViolation(session, current)) {
+                    if (!shouldKickOnRateViolation(session, rateConfig, policyFamily, policy)) {
                         event.setCancelled(true);
                         return;
                     }
-                    failPacket(session, event, "packet-rate:" + effectiveKey, detail, true);
+                    failPacket(session, event, "packet-rate:" + effectiveKey, detail, true,
+                            policy == null ? "" : policy.punishCommand());
                     return;
                 }
             }
@@ -744,18 +756,29 @@ public final class CompatRuntime {
 
     private void failPacket(CompatSession session, PacketReceiveEvent event, String check, String detail,
                             boolean kick) {
+        failPacket(session, event, check, detail, kick, "");
+    }
+
+    private void failPacket(CompatSession session, PacketReceiveEvent event, String check, String detail,
+                            boolean kick, String punishCommand) {
         event.setCancelled(true);
         if (session.beginClosing()) {
             handleViolation(session, check, detail, kick);
+            runPunishCommand(session, check, punishCommand);
         }
     }
 
-    private boolean shouldKickOnRateViolation(CompatSession session, Settings current) {
-        Settings.RateViolationConfig config = current.packetGuard().rateViolation();
-        if (!config.enabled()) {
+    private boolean shouldKickOnRateViolation(
+            CompatSession session,
+            Settings.RateViolationConfig config,
+            String family,
+            Settings.RateFamilyPolicy policy
+    ) {
+        if (policy == null) {
             return true;
         }
-        return session.recordRateViolation(config, System.nanoTime()) >= config.kickAt();
+        return session.recordRateViolation(
+                family, policy, config.enabled(), System.nanoTime()).kick();
     }
 
     private void handleViolation(CompatSession session, String check, String detail, boolean kick) {
@@ -810,6 +833,27 @@ public final class CompatRuntime {
         if (!ServerScheduling.runForPlayer(plugin, player, kickTask)) {
             session.closeNow();
         }
+    }
+
+    private void runPunishCommand(CompatSession session, String check, String template) {
+        if (!active || template == null || template.isBlank()) {
+            return;
+        }
+        String command = PunishCommands.expand(template, session.playerName(), check);
+        if (command.isEmpty()) {
+            return;
+        }
+        ServerScheduling.runGlobal(plugin, () -> {
+            if (!active) {
+                return;
+            }
+            try {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+            } catch (RuntimeException failure) {
+                plugin.getLogger().warning("AegisPacketShield: configured punish command failed ("
+                        + failure.getClass().getSimpleName() + ")");
+            }
+        });
     }
 
     private void reportInspectionFailure(String packetName, Throwable failure) {

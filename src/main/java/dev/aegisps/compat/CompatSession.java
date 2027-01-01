@@ -2,7 +2,7 @@ package dev.aegisps.compat;
 
 import dev.aegisps.config.Settings;
 import dev.aegisps.guard.BuilderModeTracker;
-import dev.aegisps.guard.RateViolationLevel;
+import dev.aegisps.guard.RateViolationState;
 import dev.aegisps.guard.TokenBucket;
 import dev.aegisps.util.BedrockDetector;
 import io.netty.channel.Channel;
@@ -40,7 +40,7 @@ final class CompatSession {
     private final AtomicInteger debugBudget = new AtomicInteger();
     private volatile Budgets budgets;
     private final Object budgetLock = new Object();
-    private final RateViolationLevel rateViolationLevel = new RateViolationLevel();
+    private final RateViolationState rateViolationState = new RateViolationState();
     private final BuilderModeTracker builderMode = new BuilderModeTracker();
 
     CompatSession(Channel channel, String ipKey, CompatRuntime.IpState state, CompatRuntime runtime, boolean tracked) {
@@ -160,10 +160,13 @@ final class CompatSession {
         return previous > 0;
     }
 
-    int recordRateViolation(Settings.RateViolationConfig config, long nowNanos) {
-        return rateViolationLevel.add(1, config.kickAt(),
-                config.episodeSeconds() * 1_000_000_000L,
-                config.decaySeconds() * 1_000_000_000L, nowNanos);
+    RateViolationState.Decision recordRateViolation(
+            String family,
+            Settings.RateFamilyPolicy policy,
+            boolean vlEnabled,
+            long nowNanos
+    ) {
+        return rateViolationState.record(family, policy, vlEnabled, nowNanos);
     }
 
     boolean recordBuilderPlacement(Settings settings, long nowNanos) {
@@ -191,10 +194,14 @@ final class CompatSession {
         if (bytes > settings.frameGuard().maxFrameBytes()) {
             return FrameVerdict.TOO_LARGE;
         }
-        if (!current.frames.tryAcquire()) {
+        Settings.RateViolationConfig violation = settings.packetGuard().rateViolation();
+        Settings.RateFamilyPolicy framePolicy = violation.familyPolicies().get("frame-rate");
+        if ((framePolicy == null || framePolicy.enabled()) && !current.frames.tryAcquire()) {
             return FrameVerdict.FRAME_RATE;
         }
-        if (!current.bytes.tryAcquire(Math.max(1, bytes))) {
+        Settings.RateFamilyPolicy bytePolicy = violation.familyPolicies().get("frame-bytes");
+        if ((bytePolicy == null || bytePolicy.enabled())
+                && !current.bytes.tryAcquire(Math.max(1, bytes))) {
             return FrameVerdict.BYTE_RATE;
         }
         return FrameVerdict.ALLOW;

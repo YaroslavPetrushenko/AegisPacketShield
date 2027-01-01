@@ -1,6 +1,6 @@
-# Next steps — after 2.29.0
+# Next steps — after 2.30.0
 
-**Latest work:** 2027-01-01, after completing **G4** (Geyser/Floodgate Bedrock profile) and releasing **2.29.0**.
+**Latest work:** 2027-01-01, after completing **G2** (per-family VL policy) and releasing **2.30.0**.
 
 **Goal automation note:** the host goal was paused at the operator's request on 2026-12-28. The operator said "продолжай делать" on 2027-01-01; work continued manually, but the goal API refused a model-side resume (`the user must resume it`). Resume the goal in the host UI when automatic goal rounds should continue.
 
@@ -8,11 +8,12 @@ This file is the durable resume checklist. The full evidence, comparison matrix 
 
 ## Current state
 
-- Latest release: **AegisPacketShield 2.29.0** — `AegisPacketShield-2.29.0.jar`; 120 unit tests; 28/28 Bedrock-profile live checks (14/14 Paper 1.21.1 native and 14/14 Paper 1.21.1 forced onto PacketEvents 2.15.1).
-- The 2.29.0 release did not re-run 26.x or Purpur. The last 26.x/Purpur checks belong to 2.25.0 (VL/live); command/tab, alert-journal and builder checks were on Paper 1.21.1 in both runtimes. See the release notes and README for exact scope.
+- Latest release: **AegisPacketShield 2.30.0** — `AegisPacketShield-2.30.0.jar`; 130 unit tests; 22/22 per-family-policy live checks (11/11 Paper 1.21.1 native and 11/11 Paper 1.21.1 forced onto PacketEvents 2.15.1).
+- The 2.30.0 release did not re-run 26.x or Purpur. The last 26.x/Purpur checks belong to 2.25.0 (VL/live); command/tab, alert-journal, builder and Bedrock checks were on Paper 1.21.1 in both runtimes. See the release notes and README for exact scope.
 - Delivered comparison gaps:
   - **G3** — builder/printer mode with manual `aegisps.builder`, bounded auto-detection, use-item-only multiplier, activation alert, status and API (2.28.0).
   - **G4** — Geyser/Floodgate Bedrock profile with reflected Floodgate detection, explicit `players` fallback, bounded per-session rate multiplier, `BedrockStatus` and status diagnostics (2.29.0).
+  - **G2** — independent per-family VL state, enabled/drop-or-kick action, weight, min/max VL, episode/decay, safe console punish commands and strict policy validation (2.30.0).
   - **G5** — persisted alert history, `/aps alerts history [page]`, Discord-compatible webhook, retention/caps and secret-safe logs (2.26.0).
   - **G6** — editable anchored command prefixes and tab-completion prefixes/substrings with bypass and content-free details (2.27.0).
 - Overall objective status: not complete. Remaining work is real and listed below.
@@ -24,10 +25,6 @@ This file is the durable resume checklist. The full evidence, comparison matrix 
    - Add an explicit item-decoding policy/mode with documented ghosting/creative trade-offs; default must be safe.
    - Build a decoder-cost exploit corpus and measure Netty event-loop latency on Paper and compatibility runtimes.
    - Do not claim NettyCrasher parity from pre-zlib/size limits alone.
-2. **G2 — per-check/per-family policy.**
-   - Per-family enabled/action, minimum/maximum VL, VL weight, decay/buffer policy, optional operator-configured punish command.
-   - Backward-compatible migration from 2.29.0; prove a lag burst still awards one episode.
-   - User specifically challenged packet-count VL and prefers episode-based counting or family weights; keep drops as protection and kick as hygiene.
 ## Remaining P1 work
 
 - **G7:** per-family byte-band/period/warning flood conditions and action choice.
@@ -52,7 +49,7 @@ This file is the durable resume checklist. The full evidence, comparison matrix 
 3. For behavior changes, run live smoke on Paper native and forced PacketEvents (and Purpur/26.x when the feature changes those paths); record exactly what was and was not retested.
 4. Update this file, [CHANGELOG.md](CHANGELOG.md), [README.md](README.md), [SECURITY.md](SECURITY.md), [modrinth.md](modrinth.md) and [LPX_COMPARISON.md](LPX_COMPARISON.md).
 5. Commit, tag, push, publish the GitHub release and the Modrinth version; verify CI. Do **not** upload assistant-generated images (banner/icon/gallery) to Modrinth, and keep `modrinth.md` free of Markdown/HTML image embeds (including remote GitHub raw images) because the whole file is synced into the description.
-6. Ask the operator to resume the host goal in the UI if automatic goal rounds should continue; model-side resume is rejected while the goal is paused. Do not mark it complete while G1, G2 and legacy/platform work remain.
+6. Ask the operator to resume the host goal in the UI if automatic goal rounds should continue; model-side resume is rejected while the goal is paused. Do not mark it complete while G1 and legacy/platform work remain.
 
 ## Guardrails
 

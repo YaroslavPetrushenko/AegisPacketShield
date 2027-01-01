@@ -4,12 +4,13 @@
 
 | Version | Supported server | Status |
 |---|---|---|
-| 2.29.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; adds Geyser/Floodgate Bedrock profile with optional Floodgate detection, explicit names and per-session rate multiplier; live-tested on Paper 1.21.1 native |
-| 2.29.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; Bedrock profile live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
-| 2.28.0 | Same supported cores as 2.29.0 | Superseded; builder/printer mode, but no Geyser/Floodgate Bedrock profile |
-| 2.27.0 | Same supported cores as 2.29.0 | Superseded; command/tab content rules, but no builder/printer mode |
-| 2.26.0 | Same supported cores as 2.29.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
-| 2.25.0 | Same supported cores as 2.29.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
+| 2.30.0 native | Paper 1.21.x/26.x (tested Paper 1.21.1/1.21.4/1.21.8/1.21.11/26.1.2/26.2/26.3/26.4/26.4.1) and Folia 1.21.x/26.x (tested Folia 1.21.11/26.1.2/26.2/26.3; no Folia 26.4 build); Java 21 for 1.21.x or Java 25 for 26.x | Supported; per-family VL policies with enabled/action/weight/min-max/episode/decay/punish overrides; live-tested on Paper 1.21.1 native |
+| 2.30.0 compatibility | Spigot 1.21.x/26.x (tested Spigot 1.21.1/1.21.11/26.1.2 and 26.2/26.3), Purpur 26.x (tested 26.2–26.4), other Bukkit-based 1.21.x/26.1.2, plus forced/fallback Paper/Folia, with PacketEvents 2.15.1+ (Java 21 or Java 25 for 26.x) | Supported; per-family VL policies live-tested on Paper 1.21.1 with PacketEvents 2.15.1 |
+| 2.29.0 | Same supported cores as 2.30.0 | Superseded; shared session VL, Bedrock profile only |
+| 2.28.0 | Same supported cores as 2.30.0 | Superseded; builder/printer mode, but no Geyser/Floodgate Bedrock profile |
+| 2.27.0 | Same supported cores as 2.30.0 | Superseded; command/tab content rules, but no builder/printer mode |
+| 2.26.0 | Same supported cores as 2.30.0 | Superseded; adds persisted alert history/webhook but no command/tab-completion content rules |
+| 2.25.0 | Same supported cores as 2.30.0 | Superseded; episode-based rate VL, but no persisted alert history or webhook |
 | 2.24.0 | Same supported cores as 2.25.0 | Superseded; packet-count VL let a lag burst add several VL and cause a false kick |
 | 2.23.0 | Same supported cores as 2.24.0 | Superseded; rate violations kick on first excess packet/frame |
 | 2.22.0 | Same supported cores as 2.23.0 | Superseded; no `/aps violations` history command |
@@ -428,6 +429,34 @@ The explicit-list path was live-tested; no real Geyser/Floodgate client was
 available. This profile-only release did not re-run 26.x or Purpur and did not
 change other semantics from 2.28.0.
 
+Version 2.30.0 adds per-family Violation Level policies under
+`packet-guard.violation-level.family-policies`. The 34 rate families plus
+`total`, `frame-rate` and `frame-bytes` now have independent episode-gated
+levels; optional overrides set `enabled`, `action` (`drop` or `kick`),
+`weight`, `min-vl`, `max-vl`, `episode-seconds`, `decay-seconds` and
+`punish-command`. `enabled: false` removes that family's rate bucket,
+`action: kick` disconnects on first excess, and a configured punish command
+runs as console after a policy kick with only `%player%` and `%check%`
+expanded in a single pass (no player detail/chat content, no placeholder
+re-expansion). Invalid/unknown families or fields, invalid actions, min>max,
+out-of-range values and multiline/super-long commands fail closed.
+
+**130 unit tests** pass (10 new). **22/22 live checks** pass on the final build:
+11/11 on Paper 1.21.1 native and 11/11 on Paper 1.21.1 forced onto PacketEvents
+2.15.1. Live config used `use-item` burst 2/rate 0.0001/s with a family override
+`weight: 2`, `min-vl: 2`, `max-vl: 4` and
+`punish-command: "say PUNISH %player% %check%"`. Each run verified six
+placements produced four violations while the family stayed below `max-vl` and
+the client stayed connected; a later episode reached `max-vl` and kicked with
+`packet-rate:use-item`; the punish command ran as
+`say PUNISH PolicyProbe packet-rate:use-item`; `/aps status` counted five rate
+violations; `/aps violations` recorded the family kick; shutdowns were clean
+with no plugin errors. `action: kick`, `enabled: false`, per-family decay and
+other families are unit-tested. This policy-only release did not re-run 26.x or
+Purpur and changes VL aggregation from the shared 2.29.0 session counter to
+independent per-family counters by design. No generated images were uploaded to
+Modrinth; the description remains text-only.
+
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem.
@@ -504,3 +533,7 @@ coordinated release before public disclosure.
   explicit `players` list: any player using a listed name gets the per-session scaling. Floodgate
   detection fails closed to normal Java limits if its API is missing or unavailable; no pre-login
   or IP/global protection is relaxed by this profile.
+- Review `packet-guard.violation-level.family-policies` on staging. `enabled: false` removes that
+  rate limit, `action: kick` disconnects on first excess, and `punish-command` executes as the
+  console with only `%player%`/`%check%` expanded. Treat these policies as privileged configuration:
+  a careless punish command or disabled family weakens protection for every player.

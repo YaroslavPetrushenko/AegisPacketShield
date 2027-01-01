@@ -64,6 +64,7 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
 
         double adaptiveScale = runtime.guard().adaptiveScale();
         double budgetScale = adaptiveScale * session.bedrockMultiplier(settings);
+        Settings.RateViolationConfig rateConfig = settings.packetGuard().rateViolation();
         ConnectionSession.FrameVerdict verdict = session.tryFrame(
                 bytes, settings, runtime.guard().generation(), budgetScale);
         switch (verdict) {
@@ -80,8 +81,9 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
                 metrics.frameViolations.increment();
                 String detail = "frame rate exceeded ("
                         + trim(settings.frameGuard().framesPerSecond() * budgetScale) + "/s)";
-                if (shouldKickOnRateViolation(settings)) {
-                    fail("frame-rate", detail);
+                Settings.RateFamilyPolicy policy = rateConfig.familyPolicies().get("frame-rate");
+                if (shouldKickOnRateViolation(rateConfig, "frame-rate", policy)) {
+                    fail("frame-rate", detail, policy == null ? "" : policy.punishCommand());
                 }
             }
             case BYTE_RATE -> {
@@ -89,8 +91,9 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
                 metrics.frameViolations.increment();
                 String detail = "receive speed exceeded ("
                         + trim(settings.frameGuard().bytesPerSecond() * budgetScale) + " B/s)";
-                if (shouldKickOnRateViolation(settings)) {
-                    fail("frame-bytes", detail);
+                Settings.RateFamilyPolicy policy = rateConfig.familyPolicies().get("frame-bytes");
+                if (shouldKickOnRateViolation(rateConfig, "frame-bytes", policy)) {
+                    fail("frame-bytes", detail, policy == null ? "" : policy.punishCommand());
                 }
             }
             case GLOBAL_RATE -> {
@@ -102,17 +105,26 @@ public final class FrameGuardHandler extends ChannelInboundHandlerAdapter {
     }
 
     private void fail(String check, String detail) {
+        fail(check, detail, "");
+    }
+
+    private void fail(String check, String detail, String punishCommand) {
         if (session.beginClosing()) {
             runtime.handleViolation(session, check, detail, false);
+            runtime.runPunishCommand(session, check, punishCommand);
         }
     }
 
-    private boolean shouldKickOnRateViolation(Settings settings) {
-        Settings.RateViolationConfig config = settings.packetGuard().rateViolation();
-        if (!config.enabled()) {
+    private boolean shouldKickOnRateViolation(
+            Settings.RateViolationConfig config,
+            String family,
+            Settings.RateFamilyPolicy policy
+    ) {
+        if (policy == null) {
             return true;
         }
-        return session.recordRateViolation(config, System.nanoTime()) >= config.kickAt();
+        return session.recordRateViolation(
+                family, policy, config.enabled(), System.nanoTime()).kick();
     }
 
     private static String trim(double value) {

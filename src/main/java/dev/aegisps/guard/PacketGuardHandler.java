@@ -58,12 +58,15 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
         double adaptiveScale = runtime.guard().adaptiveScale();
         double budgetScale = adaptiveScale * session.bedrockMultiplier(settings);
         budgets.applyAdaptiveScale(settings, budgetScale);
-        if (!budgets.packets.tryAcquire()) {
+        Settings.RateViolationConfig rateConfig = settings.packetGuard().rateViolation();
+        Settings.RateFamilyPolicy totalPolicy = rateConfig.familyPolicies().get("total");
+        if ((totalPolicy == null || totalPolicy.enabled()) && !budgets.packets.tryAcquire()) {
             metrics.packetRateViolations.increment();
             String detail = "total packet limit exceeded ("
                     + trim(settings.packetGuard().total().rate() * budgetScale) + "/s)";
-            if (shouldKickOnRateViolation(settings)) {
-                fail(msg, "packet-rate-total", detail);
+            if (shouldKickOnRateViolation(session, rateConfig, "total", totalPolicy)) {
+                fail(msg, "packet-rate-total", detail,
+                        totalPolicy == null ? "" : totalPolicy.punishCommand());
             } else {
                 ReferenceCountUtil.release(msg);
             }
@@ -88,10 +91,13 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
         String limitKey = PacketInspector.rateLimitKey(packetName);
         if (limitKey != null) {
             boolean builderLimit = placement && builderActive && "use-item".equals(limitKey);
+            String policyFamily = builderLimit ? "use-item" : limitKey;
+            Settings.RateFamilyPolicy policy = rateConfig.familyPolicies().get(policyFamily);
             TokenBucket bucket = builderLimit
                     ? budgets.builderPlaces
                     : budgets.limits.get(limitKey);
-            if (bucket != null && !bucket.tryAcquire()) {
+            if ((policy == null || policy.enabled())
+                    && bucket != null && !bucket.tryAcquire()) {
                 metrics.packetRateViolations.increment();
                 Settings.BucketSpec spec = settings.packetGuard().rateLimits().get(limitKey);
                 double effectiveScale = builderLimit
@@ -101,8 +107,9 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
                 String detail = effectiveKey + " limit exceeded ("
                         + trim(spec.rate() * effectiveScale) + "/s, burst "
                         + trim(Math.max(1.0, spec.burst() * effectiveScale)) + ")";
-                if (shouldKickOnRateViolation(settings)) {
-                    fail(msg, "packet-rate:" + effectiveKey, detail);
+                if (shouldKickOnRateViolation(session, rateConfig, policyFamily, policy)) {
+                    fail(msg, "packet-rate:" + effectiveKey, detail,
+                            policy == null ? "" : policy.punishCommand());
                 } else {
                     ReferenceCountUtil.release(msg);
                 }
@@ -127,18 +134,28 @@ public final class PacketGuardHandler extends ChannelInboundHandlerAdapter {
     }
 
     private void fail(Object msg, String check, String detail) {
+        fail(msg, check, detail, "");
+    }
+
+    private void fail(Object msg, String check, String detail, String punishCommand) {
         ReferenceCountUtil.release(msg);
         if (session.beginClosing()) {
             runtime.handleViolation(session, check, detail, true);
+            runtime.runPunishCommand(session, check, punishCommand);
         }
     }
 
-    private boolean shouldKickOnRateViolation(Settings settings) {
-        Settings.RateViolationConfig config = settings.packetGuard().rateViolation();
-        if (!config.enabled()) {
+    private boolean shouldKickOnRateViolation(
+            ConnectionSession target,
+            Settings.RateViolationConfig config,
+            String family,
+            Settings.RateFamilyPolicy policy
+    ) {
+        if (policy == null) {
             return true;
         }
-        return session.recordRateViolation(config, System.nanoTime()) >= config.kickAt();
+        return target.recordRateViolation(
+                family, policy, config.enabled(), System.nanoTime()).kick();
     }
 
     private static String trim(double value) {

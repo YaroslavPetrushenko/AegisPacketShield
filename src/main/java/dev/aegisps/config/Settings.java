@@ -49,6 +49,16 @@ public record Settings(
             "chat-session", "resource-pack", "cookie", "client-information", "custom-query"
     );
 
+    public static final Set<String> RATE_POLICY_KEYS;
+
+    static {
+        LinkedHashSet<String> keys = new LinkedHashSet<>(RATE_LIMIT_KEYS);
+        keys.add("total");
+        keys.add("frame-rate");
+        keys.add("frame-bytes");
+        RATE_POLICY_KEYS = Collections.unmodifiableSet(keys);
+    }
+
     private static final CommandRulesConfig DEFAULT_COMMAND_RULES = new CommandRulesConfig(
             true,
             List.of(
@@ -260,14 +270,18 @@ public record Settings(
             int episodeSeconds = violation.contains("episode-seconds")
                     ? violation.integerRange("episode-seconds", 1, 3600)
                     : 1;
+            int kickAt = violation.integerRange("kick-at", 1, 100);
+            int decaySeconds = violation.integerRange("decay-seconds", 1, 3600);
             rateViolation = new RateViolationConfig(
                     violation.bool("enabled"),
-                    violation.integerRange("kick-at", 1, 100),
+                    kickAt,
                     episodeSeconds,
-                    violation.integerRange("decay-seconds", 1, 3600)
+                    decaySeconds,
+                    rateFamilyPolicies(violation, kickAt, episodeSeconds, decaySeconds)
             );
         } else {
-            rateViolation = new RateViolationConfig(true, 5, 1, 30);
+            rateViolation = new RateViolationConfig(
+                    true, 5, 1, 30, defaultRatePolicies(5, 1, 30));
         }
         CommandRulesConfig commandRules;
         if (root.contains("packet-guard.command-rules")) {
@@ -368,6 +382,105 @@ public record Settings(
         } catch (URISyntaxException e) {
             return false;
         }
+    }
+
+    private static Map<String, RateFamilyPolicy> defaultRatePolicies(
+            int kickAt,
+            int episodeSeconds,
+            int decaySeconds
+    ) {
+        RateFamilyPolicy base = new RateFamilyPolicy(
+                true, RateAction.DROP, 1, 1, kickAt, episodeSeconds, decaySeconds, "");
+        LinkedHashMap<String, RateFamilyPolicy> policies = new LinkedHashMap<>();
+        for (String family : RATE_POLICY_KEYS) {
+            policies.put(family, base);
+        }
+        return Collections.unmodifiableMap(policies);
+    }
+
+    private static Map<String, RateFamilyPolicy> rateFamilyPolicies(
+            Reader violation,
+            int kickAt,
+            int episodeSeconds,
+            int decaySeconds
+    ) {
+        LinkedHashMap<String, RateFamilyPolicy> policies = new LinkedHashMap<>();
+        RateFamilyPolicy base = new RateFamilyPolicy(
+                true, RateAction.DROP, 1, 1, kickAt, episodeSeconds, decaySeconds, "");
+        for (String family : RATE_POLICY_KEYS) {
+            policies.put(family, base);
+        }
+        if (!violation.contains("family-policies")) {
+            return Collections.unmodifiableMap(policies);
+        }
+        Reader families = violation.section("family-policies");
+        for (String family : families.keys()) {
+            if (!RATE_POLICY_KEYS.contains(family)) {
+                throw new SettingsException("Configuration error: packet-guard.violation-level."
+                        + "family-policies." + family + ": unknown rate family");
+            }
+            Reader override = families.section(family);
+            RateFamilyPolicy inherited = policies.get(family);
+            String path = "packet-guard.violation-level.family-policies." + family;
+            Set<String> allowedFields = Set.of(
+                    "enabled", "action", "weight", "min-vl", "max-vl",
+                    "episode-seconds", "decay-seconds", "punish-command");
+            for (String field : override.keys()) {
+                if (!allowedFields.contains(field)) {
+                    throw new SettingsException("Configuration error: " + path + "." + field
+                            + ": unknown policy field");
+                }
+            }
+            boolean enabled = override.contains("enabled")
+                    ? override.bool("enabled") : inherited.enabled();
+            RateAction action = override.contains("action")
+                    ? parseRateAction(override.nonEmptyString("action"), path + ".action")
+                    : inherited.action();
+            int weight = override.contains("weight")
+                    ? override.integerRange("weight", 1, 100) : inherited.weight();
+            int minVl = override.contains("min-vl")
+                    ? override.integerRange("min-vl", 0, 100) : inherited.minVl();
+            int maxVl = override.contains("max-vl")
+                    ? override.integerRange("max-vl", 1, 100) : inherited.maxVl();
+            if (minVl > maxVl) {
+                throw new SettingsException("Configuration error: " + path
+                        + ": min-vl (" + minVl + ") must be <= max-vl (" + maxVl + ")");
+            }
+            int episode = override.contains("episode-seconds")
+                    ? override.integerRange("episode-seconds", 1, 3600)
+                    : inherited.episodeSeconds();
+            int decay = override.contains("decay-seconds")
+                    ? override.integerRange("decay-seconds", 1, 3600)
+                    : inherited.decaySeconds();
+            String punish = override.contains("punish-command")
+                    ? validatePunishCommand(override.text("punish-command"), path + ".punish-command")
+                    : inherited.punishCommand();
+            policies.put(family, new RateFamilyPolicy(
+                    enabled, action, weight, minVl, maxVl, episode, decay, punish));
+        }
+        return Collections.unmodifiableMap(policies);
+    }
+
+    private static RateAction parseRateAction(String value, String path) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
+            case "drop" -> RateAction.DROP;
+            case "kick" -> RateAction.KICK;
+            default -> throw new SettingsException("Configuration error: " + path
+                    + ": allowed values are drop or kick, got " + value);
+        };
+    }
+
+    private static String validatePunishCommand(String value, String path) {
+        String command = value == null ? "" : value.strip();
+        if (command.length() > 512) {
+            throw new SettingsException("Configuration error: " + path
+                    + ": command must be at most 512 characters");
+        }
+        if (command.indexOf('\n') >= 0 || command.indexOf('\r') >= 0) {
+            throw new SettingsException("Configuration error: " + path
+                    + ": command must be a single line");
+        }
+        return command;
     }
 
     private static List<String> normalizeCommandPrefixes(List<String> raw, String path) {
@@ -549,7 +662,25 @@ public record Settings(
             boolean enabled,
             int kickAt,
             int episodeSeconds,
-            int decaySeconds
+            int decaySeconds,
+            Map<String, RateFamilyPolicy> familyPolicies
+    ) {
+    }
+
+    public enum RateAction {
+        DROP,
+        KICK
+    }
+
+    public record RateFamilyPolicy(
+            boolean enabled,
+            RateAction action,
+            int weight,
+            int minVl,
+            int maxVl,
+            int episodeSeconds,
+            int decaySeconds,
+            String punishCommand
     ) {
     }
 
@@ -649,6 +780,10 @@ public record Settings(
 
         boolean contains(String key) {
             return section.contains(key);
+        }
+
+        Set<String> keys() {
+            return section.getKeys(false);
         }
 
         Reader section(String key) {

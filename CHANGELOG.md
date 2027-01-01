@@ -4,6 +4,72 @@ All notable changes to AegisPacketShield are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.30.0] - 2027-01-01
+
+### Added
+
+- **Per-family Violation Level policies (`packet-guard.violation-level.family-policies`)**
+  closing comparison gap G2:
+  - independent episode-gated VL state per rate family instead of one shared
+    session counter; keys are the 34 rate families plus `total`, `frame-rate`
+    and `frame-bytes` (`builder-place` uses the `use-item` policy and
+    `use-item: false` disables both);
+  - optional per-family `enabled`, `action` (`drop` or `kick`),
+    `weight` (1–100 VL per episode), `min-vl`/`max-vl` (floor and family kick
+    threshold), `episode-seconds`, `decay-seconds` and `punish-command`;
+  - omitted policy fields inherit global `kick-at`, episode/decay and defaults
+    `action: drop`, `weight: 1`, `min-vl: 1`, `max-vl: kick-at`, no punish
+    command; unknown families/fields, invalid actions, min>max, out-of-range
+    values and multiline/super-long punish commands fail closed;
+  - `enabled: false` removes that family's rate bucket while other checks stay
+    active; `action: kick` disconnects on first excess; `violation-level.enabled:
+    false` restores immediate kicks for all enabled policies;
+  - optional `punish-command` runs as console after a policy kick with only
+    server-controlled `%player%` and `%check%` placeholders expanded
+    (single-pass, no `%detail%`/player content, leading `/` removed).
+- Shared `RateViolationLevel` weighted/min-floor support, `RateViolationState`
+  per-family map, and `PunishCommands` expansion helper; native frame/packet
+  handlers and PacketEvents runtime apply policies to total, frame-rate,
+  frame-bytes and per-family buckets. A configured punish command only runs
+  when a rate policy actually kicks.
+
+### Changed
+
+- **Intentional VL aggregation change from 2.29.0:** one shared session VL is
+  replaced by independent per-family levels, so mixed-family events no longer
+  sum toward a single threshold. Within one family, a lag burst still awards
+  at most one weighted episode per `episode-seconds`.
+
+### Validation
+
+- **130 unit tests** pass (10 new): per-family defaults/overrides/inheritance,
+  unknown family/field rejection, action/weight/range/min-max validation,
+  independent episode-gated family levels, min-floor/weight/decay/reset,
+  `action: kick`/disabled/global-VL-off behavior, punish placeholder expansion
+  and injection resistance.
+- **22/22 live checks** pass on the final 2.30.0 build:
+  - **11/11** on Paper 1.21.1 native Netty;
+  - **11/11** on Paper 1.21.1 forced onto PacketEvents 2.15.1.
+- Live config set `use-item` burst 2/rate 0.0001/s with a family override
+  `weight: 2`, `min-vl: 2`, `max-vl: 4` and
+  `punish-command: "say PUNISH %player% %check%"`. Each run verified: six real
+  `block_place` packets produced 4 rate violations while the family stayed
+  below `max-vl` and the client stayed connected; a later episode reached
+  `max-vl` and kicked with `packet-rate:use-item`; the punish command ran as
+  `say PUNISH PolicyProbe packet-rate:use-item`; `/aps status` counted five
+  rate violations (the kick stopped further processing); `/aps violations`
+  recorded the family kick; shutdowns were clean with no plugin errors.
+  `action: kick`, `enabled: false`, per-family decay and other families are
+  unit-tested. This policy-only release did not re-run 26.x or Purpur; other
+  semantics are unchanged from 2.29.0.
+
+### Notes
+
+- No generated images were uploaded to Modrinth for this release; `modrinth.md`
+  remains text-only and the gallery is untouched.
+- This closes **G2** in [LPX_COMPARISON.md](LPX_COMPARISON.md). The only
+  remaining open P0 gap is G1 item/NBT/Netty decode protection.
+
 ## [2.29.0] - 2027-01-01
 
 ### Added
@@ -1525,6 +1591,7 @@ First public release, published as **AegisPacketShield** (the working title was 
 [2.0.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.0.0
 [2.2.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.2.0
 [2.3.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.3.0
+[2.30.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.30.0
 [2.29.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.29.0
 [2.28.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.28.0
 [2.27.0]: https://github.com/YaroslavPetrushenko/AegisPacketShield/releases/tag/v2.27.0

@@ -153,7 +153,8 @@ class SettingsTest {
     @Test
     void legacyViolationLevelWithoutEpisodeIntervalUsesOneSecond() throws Exception {
         String legacy = bundledConfig().replaceAll("(?m)^    episode-seconds: 1\\r?\\n", "");
-        assertFalse(legacy.contains("    episode-seconds: 1"), "fixture must omit the new key");
+        assertFalse(legacy.lines().anyMatch(line -> line.equals("    episode-seconds: 1")),
+                "fixture must omit the new key");
         Settings settings = Settings.load(yaml(legacy));
         assertEquals(1, settings.packetGuard().rateViolation().episodeSeconds());
         assertEquals(5, settings.packetGuard().rateViolation().kickAt());
@@ -515,5 +516,114 @@ class SettingsTest {
         Settings.SettingsException error = assertThrows(Settings.SettingsException.class,
                 () -> Settings.load(yaml(config)));
         assertTrue(error.getMessage().contains("connection-guard.whitelist"));
+    }
+
+    @Test
+    void bundedFamilyPoliciesDefaultToGlobalViolationValues() throws Exception {
+        Settings settings = Settings.load(yaml(bundledConfig()));
+        Settings.RateViolationConfig violation = settings.packetGuard().rateViolation();
+        assertEquals(Settings.RATE_POLICY_KEYS.size(), violation.familyPolicies().size());
+        Settings.RateFamilyPolicy movement = violation.familyPolicies().get("movement");
+        assertEquals(Settings.RateAction.DROP, movement.action());
+        assertTrue(movement.enabled());
+        assertEquals(1, movement.weight());
+        assertEquals(1, movement.minVl());
+        assertEquals(5, movement.maxVl());
+        assertEquals(1, movement.episodeSeconds());
+        assertEquals(30, movement.decaySeconds());
+        assertEquals("", movement.punishCommand());
+        assertEquals(movement, violation.familyPolicies().get("total"));
+        assertEquals(movement, violation.familyPolicies().get("frame-rate"));
+        assertEquals(movement, violation.familyPolicies().get("frame-bytes"));
+    }
+
+    @Test
+    void parsesPerFamilyViolationOverridesAndInheritsOmittedFields() throws Exception {
+        String config = bundledConfig().replace("    family-policies: {}",
+                "    family-policies:\n"
+                        + "      movement:\n"
+                        + "        action: kick\n"
+                        + "        weight: 2\n"
+                        + "        min-vl: 2\n"
+                        + "        max-vl: 4\n"
+                        + "        episode-seconds: 3\n"
+                        + "        decay-seconds: 12\n"
+                        + "        punish-command: \"/say %player% %check%\"\n"
+                        + "      use-item:\n"
+                        + "        enabled: false\n"
+                        + "        max-vl: 3\n");
+        Settings settings = Settings.load(yaml(config));
+        Settings.RateFamilyPolicy movement = settings.packetGuard().rateViolation()
+                .familyPolicies().get("movement");
+        assertEquals(Settings.RateAction.KICK, movement.action());
+        assertTrue(movement.enabled());
+        assertEquals(2, movement.weight());
+        assertEquals(2, movement.minVl());
+        assertEquals(4, movement.maxVl());
+        assertEquals(3, movement.episodeSeconds());
+        assertEquals(12, movement.decaySeconds());
+        assertEquals("/say %player% %check%", movement.punishCommand());
+
+        Settings.RateFamilyPolicy useItem = settings.packetGuard().rateViolation()
+                .familyPolicies().get("use-item");
+        assertFalse(useItem.enabled());
+        assertEquals(Settings.RateAction.DROP, useItem.action());
+        assertEquals(1, useItem.weight());
+        assertEquals(3, useItem.maxVl());
+        assertEquals(1, useItem.episodeSeconds());
+        assertEquals(30, useItem.decaySeconds());
+        assertEquals("", useItem.punishCommand());
+    }
+
+    @Test
+    void rejectsInvalidFamilyViolationPolicies() throws Exception {
+        String config = bundledConfig();
+        Settings.SettingsException unknownFamily = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    family-policies: {}",
+                        "    family-policies:\n      mystery:\n        weight: 2\n"))));
+        assertTrue(unknownFamily.getMessage().contains(
+                "packet-guard.violation-level.family-policies.mystery"));
+
+        Settings.SettingsException unknownField = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    family-policies: {}",
+                        "    family-policies:\n      movement:\n        typo: 2\n"))));
+        assertTrue(unknownField.getMessage().contains(
+                "packet-guard.violation-level.family-policies.movement.typo"));
+
+        Settings.SettingsException badAction = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    family-policies: {}",
+                        "    family-policies:\n      movement:\n        action: ban\n"))));
+        assertTrue(badAction.getMessage().contains(
+                "packet-guard.violation-level.family-policies.movement.action"));
+
+        Settings.SettingsException floorAboveCeiling = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    family-policies: {}",
+                        "    family-policies:\n      movement:\n        min-vl: 6\n        max-vl: 4\n"))));
+        assertTrue(floorAboveCeiling.getMessage().contains(
+                "packet-guard.violation-level.family-policies.movement"));
+
+        Settings.SettingsException zeroWeight = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    family-policies: {}",
+                        "    family-policies:\n      movement:\n        weight: 0\n"))));
+        assertTrue(zeroWeight.getMessage().contains(
+                "packet-guard.violation-level.family-policies.movement.weight"));
+
+        Settings.SettingsException multilinePunish = assertThrows(Settings.SettingsException.class,
+                () -> Settings.load(yaml(config.replace("    family-policies: {}",
+                        "    family-policies:\n      movement:\n        punish-command: \"say one\\nsay two\"\n"))));
+        assertTrue(multilinePunish.getMessage().contains(
+                "packet-guard.violation-level.family-policies.movement.punish-command"));
+    }
+
+    @Test
+    void legacyViolationLevelWithoutFamilyPoliciesUsesDefaults() throws Exception {
+        String legacy = bundledConfig().replace("    family-policies: {}\n", "");
+        assertFalse(legacy.contains("family-policies:"));
+        Settings settings = Settings.load(yaml(legacy));
+        Settings.RateViolationConfig violation = settings.packetGuard().rateViolation();
+        assertEquals(5, violation.kickAt());
+        assertEquals(Settings.RATE_POLICY_KEYS.size(), violation.familyPolicies().size());
+        assertTrue(violation.familyPolicies().get("movement").enabled());
+        assertEquals(Settings.RateAction.DROP, violation.familyPolicies().get("movement").action());
     }
 }

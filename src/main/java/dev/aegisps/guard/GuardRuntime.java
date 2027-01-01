@@ -18,6 +18,7 @@ import dev.aegisps.util.ServerScheduling;
 import dev.aegisps.util.Reflect;
 import dev.aegisps.util.TimeFormat;
 import dev.aegisps.util.BedrockDetector;
+import dev.aegisps.util.PunishCommands;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelPipeline;
 import net.kyori.adventure.text.Component;
@@ -318,6 +319,28 @@ public final class GuardRuntime {
         if (!ServerScheduling.runForPlayer(plugin, player, kickTask)) {
             session.closeNow();
         }
+    }
+
+    /** Runs one validated operator punish command after a rate-policy kick. */
+    public void runPunishCommand(ConnectionSession session, String check, String template) {
+        if (!active || template == null || template.isBlank()) {
+            return;
+        }
+        String command = PunishCommands.expand(template, session.playerName(), check);
+        if (command.isEmpty()) {
+            return;
+        }
+        ServerScheduling.runGlobal(plugin, () -> {
+            if (!active) {
+                return;
+            }
+            try {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+            } catch (RuntimeException failure) {
+                plugin.getLogger().warning("AegisPacketShield: configured punish command failed ("
+                        + failure.getClass().getSimpleName() + ")");
+            }
+        });
     }
 
     public void reload(Settings newSettings, MessageService newMessages) {

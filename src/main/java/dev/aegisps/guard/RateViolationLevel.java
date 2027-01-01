@@ -1,9 +1,10 @@
 package dev.aegisps.guard;
 
 /**
- * Per-session violation level for rate-limit drops. Levels rise by at most one
- * point per configured episode regardless of how many excess packets/frames
- * that episode drops, and decay by one point per configured quiet interval.
+ * Violation level for rate-limit drops. Levels rise at most once per configured
+ * episode regardless of how many excess packets/frames that episode drops,
+ * by the configured weight with an optional minimum floor, and decay by one
+ * point per configured quiet interval.
  */
 public final class RateViolationLevel {
     private int level;
@@ -12,6 +13,17 @@ public final class RateViolationLevel {
 
     public synchronized int add(
             int weight,
+            int kickAt,
+            long episodeNanos,
+            long decayNanos,
+            long nowNanos
+    ) {
+        return add(weight, 0, kickAt, episodeNanos, decayNanos, nowNanos);
+    }
+
+    public synchronized int add(
+            int weight,
+            int minVl,
             int kickAt,
             long episodeNanos,
             long decayNanos,
@@ -27,7 +39,9 @@ public final class RateViolationLevel {
         }
         lastAwardedAtNanos = nowNanos;
         long cap = Math.max(1, kickAt);
-        level = (int) Math.min(cap, (long) level + Math.max(1, weight));
+        long next = (long) level + Math.max(1, weight);
+        long floor = Math.max(0L, Math.min(cap, minVl));
+        level = (int) Math.max(floor, Math.min(cap, next));
         return level;
     }
 
